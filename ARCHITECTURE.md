@@ -56,7 +56,9 @@ presentation progression, Facebook composition, or LED composition. Pairing
 must use laptop approval and local transport. Account tokens belong in
 Windows-protected storage, never the browser, camera signaling or logs.
 Setlist synchronization needs account scoping, an outbox, version checks and
-visible conflict handling. The lyrics download API is not yet available.
+visible conflict handling. The website now documents authenticated lyrics
+manifest/download endpoints; desktop authentication and synchronization are
+not yet implemented or verified against a live account.
 
 Sermon, announcements, additional output orientations, audio, updates and
 service preparation should build on those boundaries in later phases, after

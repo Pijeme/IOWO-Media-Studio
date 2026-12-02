@@ -13,7 +13,9 @@ let quickDeviceId=null,quickSaving=false,pendingPairSlot=null;
 let lastViewTime=0,dragView=null,sliderView=null,lastViewControlsKey=null;
 const bySlot=slot=>sources.get(devices.find(d=>d.slot===slot)?.id);
 const switcher=new CameraSwitcher(slot=>!!bySlot(slot)&&(demo||(bySlot(slot).live&&performance.now()-bySlot(slot).lastFrame<2500)));
-const notice=(text,error=false)=>{$('notice').textContent=text;$('notice').classList.toggle('error',error);};
+let noticeTimer=null;
+const notice=(text,error=false)=>{const box=$('notice');if(!error&&!box.hidden&&box.classList.contains('error'))return;clearTimeout(noticeTimer);$('noticeText').textContent=text;box.classList.toggle('error',error);box.hidden=false;if(!error)noticeTimer=setTimeout(()=>{box.hidden=true;},4000);};
+$('noticeClose').onclick=()=>{clearTimeout(noticeTimer);$('notice').hidden=true;};
 const send=message=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(message));};
 function buildCards(){for(const slot of slots){
   const card=document.createElement('article');card.className='source';card.id='source'+slot;

@@ -59,8 +59,8 @@ target. You can also preview and take a PNG, JPEG, or WebP image live; images
 fit with bars and are available for the current session only. Camera buttons or
 numpad keys return that output to a camera. Saved colors are local; image folder
 indexing, persistent image presets, video loops and multi-layer scenes are not
-yet implemented. The lyrics synchronization API and church-account sync are future
-phases and the local library does not currently sync to the cloud.
+yet implemented. The website documents an authenticated lyrics synchronization
+API, but the desktop client does not yet connect to it or sync songs.
 
 Private song packs are not part of the repository or installer. The database,
 like pairing credentials, lives in the ignored local `.state` directory.
