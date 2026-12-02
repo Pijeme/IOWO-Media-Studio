@@ -42,6 +42,7 @@ namespace Iowo {
         private static Dictionary<string,object> Object(object value,string label){var result=value as Dictionary<string,object>;if(result==null)throw new ArgumentException(label+" must be an object.");return result;}
         private static object[] ArrayValue(object value,string label){var a=value as object[];if(a!=null)return a;var list=value as ArrayList;if(list!=null)return list.ToArray();throw new ArgumentException(label+" must be a list.");}
         private static string Required(Dictionary<string,object> obj,string key){object value;if(!obj.TryGetValue(key,out value)||!(value is string)||String.IsNullOrWhiteSpace((string)value))throw new ArgumentException("Missing "+key+".");return (string)value;}
+        private static string Artist(Dictionary<string,object> song){object value;if(!song.TryGetValue("artist",out value)||value==null){song["artist"]="";return "";}if(!(value is string))throw new ArgumentException("Artist must be text.");return (string)value;}
         public SongLibrary(string file){path=file;Directory.CreateDirectory(Path.GetDirectoryName(path));using(var db=Open()){} }
         private SqliteDatabase Open(){
             var db=new SqliteDatabase(path);
@@ -82,7 +83,7 @@ namespace Iowo {
             var pending=new List<Dictionary<string,object>>();var seen=new HashSet<string>(StringComparer.Ordinal);
             foreach(string language in Languages){object group;if(!groups.TryGetValue(language,out group))continue;
                 foreach(var value in ArrayValue(group,language)){
-                    var song=Object(value,"Song");string id=Required(song,"songId");Required(song,"title");Required(song,"artist");if(Required(song,"language")!=language||!seen.Add(id))throw new ArgumentException("Duplicate song ID or inconsistent language.");
+                    var song=Object(value,"Song");string id=Required(song,"songId");Required(song,"title");Artist(song);if(Required(song,"language")!=language||!seen.Add(id))throw new ArgumentException("Duplicate song ID or inconsistent language.");
                     object sectionValue,arrangementValue;if(!song.TryGetValue("sections",out sectionValue)||!song.TryGetValue("arrangement",out arrangementValue))throw new ArgumentException("Song requires sections and arrangement.");
                     var sections=ArrayValue(sectionValue,"Sections");var arrangement=ArrayValue(arrangementValue,"Arrangement");if(sections.Length==0||arrangement.Length==0)throw new ArgumentException("Song sections and arrangement cannot be empty.");
                     var ids=new HashSet<string>(StringComparer.Ordinal);foreach(var item in sections){var section=Object(item,"Section");if(!ids.Add(Required(section,"id")))throw new ArgumentException("Duplicate section ID.");object lyrics;if(!section.TryGetValue("lyrics",out lyrics)||ArrayValue(lyrics,"Lyrics").Any(x=>!(x is string)))throw new ArgumentException("Lyrics must be text lines.");}
@@ -92,10 +93,10 @@ namespace Iowo {
             }
             using(var db=Open()){
                 db.Execute("BEGIN IMMEDIATE");
-                try{foreach(var song in pending){string id=Required(song,"songId"),title=Required(song,"title"),artist=Required(song,"artist"),language=Required(song,"language");
+                try{foreach(var song in pending){string id=Required(song,"songId"),title=Required(song,"title"),artist=Artist(song),language=Required(song,"language");
                     var existing=db.Query("SELECT source_json FROM songs WHERE id=?",id);
                     if(!allowUpdate&&existing.Count>0&&existing[0][0]!=json.Serialize(song))throw new ArgumentException("Song "+id+" already exists with different content. Import stopped to protect your edits.");
-                    db.Execute("INSERT OR IGNORE INTO artists(name) VALUES(?)",artist);
+                    if(!String.IsNullOrWhiteSpace(artist))db.Execute("INSERT OR IGNORE INTO artists(name) VALUES(?)",artist);
                     db.Execute("INSERT OR IGNORE INTO songs(id,title,artist,language,source_json) VALUES(?,?,?,?,?)",id,title,artist,language,json.Serialize(song));
                     db.Execute("UPDATE songs SET title=?,artist=?,language=?,source_json=? WHERE id=?",title,artist,language,json.Serialize(song),id);
                     db.Execute("DELETE FROM song_arrangements WHERE song_id=?",id);db.Execute("DELETE FROM song_sections WHERE song_id=?",id);

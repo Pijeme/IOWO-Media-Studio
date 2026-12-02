@@ -34,6 +34,10 @@ Up/Down select sections; shortcuts do not run while editing text or a dialog
 is open. After the final page, Next advances to the following setlist entry;
 select the desired setlist entry when a song appears more than once.
 Select a song and use **Edit selected song** below Add Song to correct lyrics.
+In the song editor, paste complete lyrics to detect section headings such as
+`Verse 1`, `Cho.` and `Chorus:`. Review the detected sections and select
+**Use detected sections**; replacing lyrics already in the editor asks for
+confirmation. A title is required, while the artist is optional.
 **Delete selected song** asks for confirmation before removing the song and its
 entries from local setlists. Deleting a song also deletes its local edits.
 **Clear** removes the words while keeping the current background.
