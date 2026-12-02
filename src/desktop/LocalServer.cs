@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+namespace Iowo {
+    internal static class Json {
+        public static string Encode(object value){return new JavaScriptSerializer().Serialize(value);}
+        public static Dictionary<string,object> Decode(string value){return new JavaScriptSerializer { MaxJsonLength=131072 }.Deserialize<Dictionary<string,object>>(value);}
+        public static string Text(Dictionary<string,object> value,string key){object item;return value.TryGetValue(key,out item)?Convert.ToString(item):"";}
+    }
+    internal static class LanConnection {
+        public static bool HasEthernet(string selectedAddress=null){
+            try{foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces()){
+                if(adapter.NetworkInterfaceType!=NetworkInterfaceType.Ethernet || adapter.OperationalStatus!=OperationalStatus.Up)continue;
+                foreach(var entry in adapter.GetIPProperties().UnicastAddresses){var address=entry.Address;
+                    if(address.AddressFamily==AddressFamily.InterNetwork && !IPAddress.IsLoopback(address) && !address.ToString().StartsWith("169.254.") && address.ToString()!="0.0.0.0" && (selectedAddress==null || address.ToString()==selectedAddress))return true;
+                }
+            }}catch(NetworkInformationException){}
+            return false;
+        }
+    }
+    internal sealed class NetworkConfig {
+        public string Address { get; set; }
+        public int Port=8443;
+        public int CertificatePort=8080;
+        public string Pfx { get; set; }
+        public string Password { get; set; }
+    }
+    internal sealed class LocalServer : IDisposable {
+        private readonly TcpListener tlsListener, certificateListener;
+        private readonly X509Certificate2 certificate;
+        private readonly string webRoot, certificatePath;
+        private readonly IPAddress address, mask;
+        private readonly object gate=new object();
+        private readonly object logGate=new object();
+        private readonly HashSet<TcpClient> clients=new HashSet<TcpClient>();
+        private readonly Dictionary<string,Peer> phones=new Dictionary<string,Peer>();
+        private readonly Dictionary<string,Peer> pendingPhones=new Dictionary<string,Peer>();
+        private Peer studio;
+        private volatile bool stopping;
+        public readonly string OperatorToken=Token();
+        public readonly DeviceStore Devices;
+        public string[] PhoneTokens {get{return Devices.PhoneTokens;}}
+        public event Action<string> Log;
+        public readonly NetworkConfig Config;
+        public static string Token(){var bytes=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(bytes);return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant();}
+        public LocalServer(NetworkConfig config,string web,string rootCertificate,DeviceStore devices=null) {
+            Devices=devices??new DeviceStore(Path.Combine(Path.GetDirectoryName(rootCertificate),"devices.json"));
+            Config=config;address=IPAddress.Parse(config.Address);webRoot=web;certificatePath=rootCertificate;
+            foreach(var nic in NetworkInterface.GetAllNetworkInterfaces())foreach(var item in nic.GetIPProperties().UnicastAddresses)
+                if(item.Address.Equals(address)) mask=item.IPv4Mask;
+            if(mask==null)throw new InvalidOperationException("Selected Ethernet address is no longer assigned. Run Setup-Network.ps1 again.");
+            certificate=new X509Certificate2(config.Pfx,config.Password,X509KeyStorageFlags.UserKeySet);
+            tlsListener=new TcpListener(address,config.Port);certificateListener=new TcpListener(address,config.CertificatePort);
+        }
+        public static bool SameSubnet(IPAddress local,IPAddress mask,IPAddress remote) {
+            if(remote.AddressFamily!=AddressFamily.InterNetwork)return false;
+            var a=local.GetAddressBytes();var b=remote.GetAddressBytes();var m=mask.GetAddressBytes();
+            for(int i=0;i<4;i++)if((a[i]&m[i])!=(b[i]&m[i]))return false;return true;
+        }
+        public void Start() {
+            try { tlsListener.Start(48);certificateListener.Start(8); }
+            catch {tlsListener.Stop();certificateListener.Stop();throw;}
+            Task.Run(()=>Accept(tlsListener,true));Task.Run(()=>Accept(certificateListener,false));
+        }
+        private async Task Accept(TcpListener listener,bool secure) {
+            while(!stopping)try {
+                var client=await listener.AcceptTcpClientAsync();
+                var remote=((IPEndPoint)client.Client.RemoteEndPoint).Address;
+                bool allowed=SameSubnet(address,mask,remote);
+                lock(gate){if(!allowed || clients.Count>=48){client.Close();continue;}clients.Add(client);}
+                ThreadPool.QueueUserWorkItem(state=>Handle(client,secure));
+            } catch(ObjectDisposedException){break;}catch(SocketException){if(stopping)break;}
+        }
+        private void WriteLog(string message){try{lock(logGate){var handler=Log;if(handler!=null)handler(message);}}catch(Exception){/* Diagnostics must never escape a connection thread. */}}
+        private void Handle(TcpClient client,bool secure) {
+            Peer peer=null;
+            try {
+                client.NoDelay=true;client.ReceiveTimeout=15000;client.SendTimeout=5000;
+                Stream stream=client.GetStream();
+                if(secure){var ssl=new SslStream(stream,false);ssl.AuthenticateAsServer(certificate,false,SslProtocols.Tls12,false);stream=ssl;}
+                var header=ReadHeader(stream);string[] lines=header.Split(new[]{"\r\n"},StringSplitOptions.None);
+                var request=lines[0].Split(' ');if(request.Length!=3 || request[0]!="GET")throw new IOException("GET required");
+                var headers=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                foreach(var line in lines.Skip(1)){int colon=line.IndexOf(':');if(colon>0)headers[line.Substring(0,colon).Trim()]=line.Substring(colon+1).Trim();}
+                string host;headers.TryGetValue("Host",out host);
+                int port=secure?Config.Port:Config.CertificatePort;
+                if(host!=Config.Address+":"+port) {Respond(stream,403,"text/plain",Encoding.UTF8.GetBytes("Invalid local host"));return;}
+                string route=request[1].Split('?')[0];
+                if(!secure){
+                    if(route=="/root.cer"){Respond(stream,200,"application/x-x509-ca-cert",File.ReadAllBytes(certificatePath));return;}
+                    if(route!="/"){Respond(stream,404,"text/plain",new byte[0]);return;}
+                    string page="<!doctype html><meta name='viewport' content='width=device-width'><title>IOWO phone setup</title><h1>IOWO Media Studio</h1><p>Install and trust the certificate from your own laptop, then scan the camera pairing QR in Studio.</p><p><a href='/root.cer'>Download IOWO local certificate</a></p><p>This setup page carries no camera video or pairing secrets. See the phone setup instructions on the laptop.</p>";
+                    Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
+                }
+                if(route!="/signal"){
+                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"}};
+                    string filename;if(!routes.TryGetValue(route,out filename)){Respond(stream,404,"text/plain",new byte[0]);return;}
+                    string mime=filename.EndsWith(".js")?"text/javascript":filename.EndsWith(".css")?"text/css":"text/html";
+                    Respond(stream,200,mime+"; charset=utf-8",File.ReadAllBytes(Path.Combine(webRoot,filename)));return;
+                }
+                string key,upgrade,origin,version;
+                headers.TryGetValue("Sec-WebSocket-Key",out key);headers.TryGetValue("Upgrade",out upgrade);
+                headers.TryGetValue("Origin",out origin);headers.TryGetValue("Sec-WebSocket-Version",out version);
+                if(!string.Equals(upgrade,"websocket",StringComparison.OrdinalIgnoreCase) || version!="13" || key==null || Convert.FromBase64String(key).Length!=16 ||
+                    (origin!="https://studio.iowo.local" && origin!="https://"+host))throw new IOException("Invalid WebSocket origin or handshake");
+                string accept;using(var sha=SHA1.Create())accept=Convert.ToBase64String(sha.ComputeHash(Encoding.ASCII.GetBytes(key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+                byte[] reply=Encoding.ASCII.GetBytes("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "+accept+"\r\n\r\n");stream.Write(reply,0,reply.Length);
+                peer=new Peer(client,stream);var hello=Json.Decode(peer.ReadText());
+                string role=Json.Text(hello,"role"),token=Json.Text(hello,"token");int camera=0;
+                CameraDevice device=role=="phone"?Devices.FindToken(token):null;
+                if(Json.Text(hello,"type")!="hello")throw new IOException("Pairing required");
+                if(role=="requestPair" && origin=="https://"+host){
+                    string requestId=Token();Peer currentStudio;lock(gate){if(pendingPhones.Count>=9)throw new IOException("Too many waiting phones");pendingPhones[requestId]=peer;currentStudio=studio;}
+                    client.ReceiveTimeout=30000;peer.Send(new{type="pairWaiting"});
+                    try{
+                        if(currentStudio==null){peer.Send(new{type="pairingUnavailable",message="Open IOWO Media Studio and try again."});return;}
+                        currentStudio.Send(new{type="pairRequest",requestId=requestId,name=Json.Text(hello,"name")});
+                        while(!stopping){var pending=Json.Decode(peer.ReadText());if(Json.Text(pending,"type")=="ping")peer.Send(new{type="pong"});}
+                    }
+                    finally{lock(gate){pendingPhones.Remove(requestId);}}
+                    return;
+                }
+                if(role=="studio" && token==OperatorToken && origin=="https://studio.iowo.local"){
+                    lock(gate){if(studio!=null)studio.Close();studio=peer;peer.IsStudio=true;}
+                }else if(device!=null && origin=="https://"+host){
+                    Devices.Remember(device.Id,Json.Text(hello,"name"));camera=device.Slot;
+                    lock(gate){Peer old;if(phones.TryGetValue(device.Id,out old))old.Close();phones[device.Id]=peer;peer.Camera=camera;peer.DeviceId=device.Id;}
+                }else {peer.Send(new{type="authError",message="This phone link is not paired. Import its old link in Studio Settings or scan a new pairing code."});throw new IOException("Invalid pairing token");}
+                client.ReceiveTimeout=30000;peer.Send(new{type="hello",role=role,camera=camera,deviceId=peer.DeviceId});SendPresence();
+                while(!stopping){var message=Json.Decode(peer.ReadText());string type=Json.Text(message,"type");
+                    if(type=="ping"){peer.Send(new{type="pong"});continue;}
+                    if(peer.IsStudio&&type=="approvePair"){
+                        Peer applicant;string requestId=Json.Text(message,"requestId");lock(gate){pendingPhones.TryGetValue(requestId,out applicant);pendingPhones.Remove(requestId);}
+                        if(applicant!=null){var deviceForSlot=Devices.PairShared(Convert.ToInt32(message["slot"]),Json.Text(message,"name"));DisconnectDevice(deviceForSlot.Id);applicant.Send(new{type="pairApproved",token=deviceForSlot.Token,deviceId=deviceForSlot.Id,slot=deviceForSlot.Slot});}continue;
+                    }
+                    if(peer.IsStudio&&type=="rejectPair"){
+                        Peer applicant;string requestId=Json.Text(message,"requestId");lock(gate){pendingPhones.TryGetValue(requestId,out applicant);pendingPhones.Remove(requestId);}
+                        if(applicant!=null){applicant.Send(new{type="pairingUnavailable",message="The laptop declined this request. Tap Start camera to try again."});applicant.Close();}continue;
+                    }
+                    if((type=="cameraZoomSet"||type=="cameraZoomRequest")&&!peer.IsStudio)continue;
+                    if(type=="cameraZoomStatus"&&peer.IsStudio)continue;
+                    if(type!="offer" && type!="answer" && type!="candidate" && type!="tally" && type!="restart" && type!="cameraZoomSet" && type!="cameraZoomRequest" && type!="cameraZoomStatus")continue;
+                    Peer destination=null;
+                    lock(gate){
+                        if(peer.IsStudio){string target=Json.Text(message,"deviceId");if(target.Length==0){int slot;if(int.TryParse(Json.Text(message,"camera"),out slot)){var found=Devices.Snapshot().Devices.FirstOrDefault(d=>d.Slot==slot);if(found!=null)target=found.Id;}}if(target.Length>0)phones.TryGetValue(target,out destination);}
+                        else {var current=Devices.FindId(peer.DeviceId);message["camera"]=current==null?peer.Camera:current.Slot;message["deviceId"]=peer.DeviceId;destination=studio;}
+                    }
+                    if(destination!=null)try{destination.Send(message);}catch(Exception){destination.Close();}
+                }
+            }catch(Exception error){if(!stopping && !(error is EndOfStreamException))WriteLog("Local connection: "+error.Message);}
+            finally {
+                lock(gate){clients.Remove(client);if(peer!=null){if(studio==peer)studio=null;Peer current;if(peer.DeviceId!=null && phones.TryGetValue(peer.DeviceId,out current) && current==peer)phones.Remove(peer.DeviceId);}}
+                client.Close();if(peer!=null)SendPresence();
+            }
+        }
+        public void RefreshDevices(){SendPresence();}
+        public void DisconnectDevice(string id){lock(gate){Peer peer;if(phones.TryGetValue(id,out peer))peer.Close();}}
+        private void SendPresence(){Peer op;Peer[] connected;lock(gate){op=studio;connected=phones.Values.ToArray();}
+            var snapshot=Devices.Snapshot();
+            if(op!=null)try{op.Send(new{type="presence",cameras=connected.Select(p=>snapshot.Devices.First(d=>d.Id==p.DeviceId).Slot).ToArray(),connectedDevices=connected.Select(p=>p.DeviceId).ToArray(),devices=Devices.PublicDevices()});}catch{op.Close();}
+            foreach(var phone in connected)try{var device=snapshot.Devices.First(d=>d.Id==phone.DeviceId);phone.Send(new{type="assignment",camera=device.Slot,deviceId=device.Id,name=device.Name,placement=device.Placement,resolution=device.Resolution,bitrate=device.Bitrate,facingMode=device.FacingMode});phone.Send(new{type="studio",connected=op!=null});}catch{phone.Close();}
+        }
+        private static string ReadHeader(Stream stream){var buffer=new List<byte>();int value;while((value=stream.ReadByte())>=0){buffer.Add((byte)value);if(buffer.Count>16384)throw new IOException("Headers too large");int n=buffer.Count;if(n>=4 && buffer[n-4]==13 && buffer[n-3]==10 && buffer[n-2]==13 && buffer[n-1]==10)return Encoding.ASCII.GetString(buffer.ToArray());}throw new EndOfStreamException();}
+        private static void Respond(Stream stream,int status,string mime,byte[] data){var header=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+" "+(status==200?"OK":"Error")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+data.Length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nPermissions-Policy: camera=(self), microphone=()\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n");stream.Write(header,0,header.Length);stream.Write(data,0,data.Length);}
+        public void Dispose(){stopping=true;tlsListener.Stop();certificateListener.Stop();lock(gate){foreach(var client in clients.ToArray())client.Close();}certificate.Dispose();}
+        internal sealed class Peer {
+            private readonly TcpClient client;private readonly Stream stream;private readonly object sendGate=new object();
+            public bool IsStudio;public int Camera;public string DeviceId;
+            public Peer(TcpClient client,Stream stream){this.client=client;this.stream=stream;}
+            public void Close(){client.Close();}
+            private byte[] Read(int length){var data=new byte[length];for(int done=0;done<length;){int n=stream.Read(data,done,length-done);if(n==0)throw new EndOfStreamException();done+=n;}return data;}
+            public string ReadText(){using(var message=new MemoryStream()){bool started=false;while(true){var head=Read(2);bool final=(head[0]&128)!=0;int opcode=head[0]&15;
+                if((head[0]&112)!=0 || (head[1]&128)==0)throw new IOException("Invalid WebSocket frame");
+                ulong length=(uint)(head[1]&127);if(length==126){var n=Read(2);length=(uint)(n[0]*256+n[1]);}else if(length==127){var n=Read(8);length=0;foreach(byte b in n)length=(length<<8)|b;}
+                if(length>65536 || message.Length+(long)length>65536)throw new IOException("Signaling message too large");
+                if(opcode>=8 && (!final || length>125))throw new IOException("Invalid WebSocket control frame");
+                var mask=Read(4);var payload=Read((int)length);for(int i=0;i<payload.Length;i++)payload[i]^=mask[i%4];
+                if(opcode==8)throw new EndOfStreamException();if(opcode==9){SendFrame(10,payload);continue;}if(opcode==10)continue;
+                if((!started && opcode!=1) || (started && opcode!=0))throw new IOException("Text signaling required");started=true;message.Write(payload,0,payload.Length);
+                if(final)return new UTF8Encoding(false,true).GetString(message.ToArray());
+            }}}
+            public void Send(object value){SendFrame(1,Encoding.UTF8.GetBytes(Json.Encode(value)));}
+            private void SendFrame(int opcode,byte[] payload){lock(sendGate){using(var frame=new MemoryStream()){frame.WriteByte((byte)(128|opcode));if(payload.Length<126)frame.WriteByte((byte)payload.Length);else{frame.WriteByte(126);frame.WriteByte((byte)(payload.Length>>8));frame.WriteByte((byte)payload.Length);}frame.Write(payload,0,payload.Length);var bytes=frame.ToArray();stream.Write(bytes,0,bytes.Length);}}}
+        }
+    }
+}

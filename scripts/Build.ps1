@@ -1,0 +1,36 @@
+param([switch]$SkipNative)
+$ErrorActionPreference='Stop'
+$projectRoot=Split-Path -Parent $PSScriptRoot
+Push-Location -LiteralPath $projectRoot
+try {
+    New-Item -ItemType Directory -Path 'build' -Force | Out-Null
+    $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    if(!(Test-Path -LiteralPath $compiler)){throw 'The Windows .NET Framework C# compiler is missing.'}
+    $sdk=Join-Path $projectRoot 'vendor\webview2'
+    if(!(Test-Path -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll")){throw 'Run scripts\Get-Dependencies.ps1 first.'}
+    $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll',('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll')),('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll')))
+    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\IOWOLiveStudio.exe @refs src\desktop\StudioForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs
+    if($LASTEXITCODE -ne 0){throw 'Desktop compilation failed.'}
+    Copy-Item -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll","$sdk\lib\net462\Microsoft.Web.WebView2.WinForms.dll","$sdk\runtimes\win-x64\native\WebView2Loader.dll" -Destination 'build' -Force
+    if(!$SkipNative){
+        $clang=Join-Path $projectRoot '.tools\llvm-mingw-20241217-ucrt-x86_64\bin\clang++.exe'
+        if(!(Test-Path -LiteralPath $clang)){throw 'Portable C++ compiler missing. Run Get-Dependencies.ps1.'}
+        $flags=@('-std=c++17','-O2','-static','-DUNICODE','-D_UNICODE','-D_WIN32_WINNT=0x0A00','-Wno-dll-attribute-on-redeclaration')
+        $libs=@('-lmfplat','-lmf','-lmfuuid','-lole32','-luuid','-lksuser','-Wl,--no-insert-timestamp')
+        & $clang @flags -shared src/native/MediaSource.cpp -o build/IOWOMediaSource.dll @libs
+        if($LASTEXITCODE -ne 0){throw 'Native media source compilation failed.'}
+        & $clang @flags -municode src/native/CameraControl.cpp -o build/IOWOCamera.exe @libs
+        if($LASTEXITCODE -ne 0){throw 'Camera controller compilation failed.'}
+        & $clang @flags -municode -DIOWO_NATIVE_TEST src/native/MediaSource.cpp -o build/NativeTests.exe @libs
+        if($LASTEXITCODE -ne 0){throw 'Native verification compilation failed.'}
+    }
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\ProtocolTests.exe /r:System.Web.Extensions.dll tests\ProtocolTests.cs src\desktop\LocalServer.cs src\desktop\FrameMailbox.cs src\desktop\DeviceStore.cs
+    if($LASTEXITCODE -ne 0){throw 'Protocol verification compilation failed.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\BrowserTests.exe @refs tests\BrowserTests.cs
+    if($LASTEXITCODE -ne 0){throw 'Browser verification compilation failed.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\NetworkTests.exe @refs tests\NetworkTests.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs
+    if($LASTEXITCODE -ne 0){throw 'Network verification compilation failed.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\CameraBrowserTests.exe @refs tests\CameraBrowserTests.cs src\desktop\LocalServer.cs src\desktop\FrameMailbox.cs src\desktop\DeviceStore.cs
+    if($LASTEXITCODE -ne 0){throw 'Registered camera verification compilation failed.'}
+    Write-Output 'Build complete: build\IOWOLiveStudio.exe'
+}finally{Pop-Location}

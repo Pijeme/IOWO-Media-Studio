@@ -1,0 +1,52 @@
+# IOWO Media Studio
+
+IOWO Media Studio is a Windows desktop prototype for switching local phone
+cameras into one landscape virtual webcam. It uses Windows Media Foundation
+and WebView2; it does not require OBS or a streaming key.
+
+## Features
+
+- Up to nine phone cameras on the local network, with the laptop on Ethernet.
+- Shared phone pairing link and saved camera assignments.
+- Numpad 1–9 camera switching, 0 for standby, and adjustable crossfades.
+- 1280 × 720 landscape virtual-camera output for applications such as Facebook Live.
+- Phone-camera zoom when the browser supports it, with digital-zoom fallback.
+- Phone preview, program zoom and pan, and configurable capture quality.
+
+This is a prototype. Physical phone/browser behavior, performance, and actual
+broadcast continuity should be tested before relying on it for a live event.
+Phone-to-laptop video is designed to stay on the local network; broadcasting
+to Facebook requires internet access.
+
+## Build and setup
+
+Windows 11, Microsoft Edge WebView2 Runtime and PowerShell are required. From
+the project directory:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\Get-Dependencies.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\Build.ps1
+```
+
+Run `Setup.cmd` for initial setup, including the local HTTPS certificate,
+firewall and virtual-camera registration. Follow its prompts and use the
+laptop's current Ethernet address. The HTTPS certificate must be installed and
+trusted on each phone before its browser can access the camera. Then launch
+`Launch.cmd`, open Settings and use **Pair phone** to show the shared QR code.
+Approve each phone on the laptop and assign its camera number.
+
+The project keeps existing installation compatibility by retaining its previous
+internal Windows camera and data paths. The webcam is named **IOWO Virtual
+Camera**. Build tools and the WebView2 SDK are downloaded by the dependency
+script and are excluded from the repository.
+
+## Verification
+
+After building, run `build\ProtocolTests.exe` and `build\BrowserTests.exe`.
+The network tests require the local network and certificate setup; see
+`scripts\Test-Loopback.ps1` for the local simulated-phone test.
+
+Local runtime data in `.state` includes pairing credentials and private HTTPS
+keys. It is excluded from version control. Do not publish those files.
+
+See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for dependency licenses.
