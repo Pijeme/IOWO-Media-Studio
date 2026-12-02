@@ -236,9 +236,10 @@ namespace Iowo {
         public string Username{get{return username.Text;}} public string Password{get{return password.Text;}}
         public void ClearPassword(){password.Clear();}
         public AccountCredentialsDialog(){Text="Connect church account";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;MinimizeBox=false;MaximizeBox=false;ClientSize=new Size(380,170);ShowInTaskbar=false;
-            var userLabel=new Label{Text="Pastor username",Left=16,Top=20,Width=135};username.SetBounds(155,17,205,25);username.MaxLength=200;
+            var userLabel=new Label{Text="Username",Left=16,Top=20,Width=135};username.SetBounds(155,17,205,25);username.MaxLength=200;
             var passLabel=new Label{Text="Password",Left=16,Top=58,Width=135};password.SetBounds(155,55,205,25);password.MaxLength=500;password.UseSystemPasswordChar=true;
-            var connect=new Button{Text="Connect",DialogResult=DialogResult.OK,Left=195,Top=112,Width=80};var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=280,Top=112,Width=80};Controls.AddRange(new Control[]{userLabel,username,passLabel,password,connect,cancel});AcceptButton=connect;CancelButton=cancel;
+            var showPassword=new CheckBox{Text="Show password",Left=155,Top=84,Width=150,AutoSize=true};showPassword.CheckedChanged+=(s,e)=>password.UseSystemPasswordChar=!showPassword.Checked;
+            var connect=new Button{Text="Connect",DialogResult=DialogResult.OK,Left=195,Top=112,Width=80};var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=280,Top=112,Width=80};Controls.AddRange(new Control[]{userLabel,username,passLabel,password,showPassword,connect,cancel});AcceptButton=connect;CancelButton=cancel;
         }
         protected override void Dispose(bool disposing){if(disposing)password.Clear();base.Dispose(disposing);}
     }

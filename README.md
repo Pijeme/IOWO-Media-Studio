@@ -63,7 +63,8 @@ yet implemented. Under **Settings → Church account**, you can connect a Pastor
 account, check it online, or disconnect this device. The password is entered in
 a Windows dialog and is not saved; the device token is protected by Windows
 DPAPI for the current user. Disconnect requires internet access and retains the
-local token if server revocation fails. Song synchronization is not implemented
+local token if server revocation fails. Area Overseer support requires the
+corresponding website change to be deployed. Song synchronization is not implemented
 yet; connecting an account does not change the local library or setlists.
 
 Private song packs are not part of the repository or installer. The database,
