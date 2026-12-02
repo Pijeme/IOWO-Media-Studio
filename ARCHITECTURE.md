@@ -36,10 +36,10 @@ virtual camera. It is drawn after camera transitions so the lyrics stay stable.
   do not imply those features or online synchronization are implemented.
 - **Backgrounds:** saved color backgrounds are local `scenes` records with a
   `color` kind. A color preview is applied only by Take Live and respects the
-  Facebook/LED/Both target. PNG, JPEG and WebP images can be previewed and taken
-  live for the current session; they are not yet persisted. Live lyrics remain
-  a separate composited layer. Multi-layer scenes, image indexing and video
-  loops are not yet implemented.
+  Facebook/LED/Both target. PNG, JPEG and WebP images and muted MP4/WebM loops
+  can be previewed and taken live for the current session; they are not yet
+  persisted. Unused video loops pause. Live lyrics remain a separate composited
+  layer. Multi-layer scenes and media folder indexing are not yet implemented.
 
 ## Future contracts
 

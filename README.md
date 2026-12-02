@@ -12,6 +12,7 @@ and WebView2; it does not require OBS or a streaming key.
 - 1280 × 720 landscape virtual-camera output for applications such as Facebook Live.
 - Phone-camera zoom when the browser supports it, with digital-zoom fallback.
 - Phone preview, program zoom, and configurable capture quality.
+- Startup screen showing completed preparation steps and rotating tips.
 
 This is a prototype. Physical phone/browser behavior, performance, and actual
 broadcast continuity should be tested before relying on it for a live event.
@@ -58,10 +59,12 @@ remote controllers, church-account sync and Sermon Mode remain future work.
 
 **Backgrounds** opens the initial background editor. Preview a color, save it
 locally for reuse, then choose **Take Live** to apply it to the current output
-target. You can also preview and take a PNG, JPEG, or WebP image live; images
-fit with bars and are available for the current session only. Camera buttons or
-numpad keys return that output to a camera. Saved colors are local; image folder
-indexing, persistent image presets, video loops and multi-layer scenes are not
+target. You can also preview and take a PNG, JPEG, or WebP image or an MP4/WebM
+video loop live. Media fits with bars and is available for the current session
+only; video loops are muted and depend on the installed browser's codecs. A loop
+pauses when it is not being previewed or used by an active output. Camera buttons
+or numpad keys return that output to a camera. Saved colors are local; image and
+video folder indexing, persistent media presets and multi-layer scenes are not
 yet implemented. Under **Settings → Church account**, you can connect a Pastor
 or Area Overseer account, check it online, or disconnect this device. The password is entered in
 a Windows dialog and is not saved; the device token is protected by Windows
