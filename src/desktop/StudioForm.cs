@@ -152,6 +152,8 @@ namespace Iowo {
                     }
                 }else if(type=="accountCheck"){
                     Post(new{type="accountBusy",message="Checking account…"});try{string name=await Task.Run(()=>Account().Check());PostAccount("Account verified: "+name+". Song sync is not available yet.");}catch(Exception){PostAccount("Could not verify the account. Check your internet connection or reconnect if the account was revoked.");}
+                }else if(type=="accountCatalog"){
+                    Post(new{type="accountBusy",message="Checking online songs…"});try{string summary=await Task.Run(()=>Account().OnlineSongCounts());PostAccount(summary);}catch(Exception){PostAccount("Could not check online songs. Check the internet, account access, and whether sharing is enabled.");}
                 }else if(type=="accountDisconnect"){
                     Post(new{type="accountBusy",message="Disconnecting account…"});try{await Task.Run(()=>Account().Disconnect());PostAccount("Account disconnected.");}catch(Exception){PostAccount("Could not disconnect online. The saved account remains on this computer.");}
                 }else if(type=="backgroundSave"){

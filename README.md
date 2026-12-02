@@ -35,9 +35,8 @@ is open. After the final page, Next advances to the following setlist entry;
 select the desired setlist entry when a song appears more than once.
 Select a song and use **Edit selected song** below Add Song to correct lyrics.
 In the song editor, paste complete lyrics to detect section headings such as
-`Verse 1`, `Cho.` and `Chorus:`. Review the detected sections and select
-**Use detected sections**; replacing lyrics already in the editor asks for
-confirmation. A title is required, while the artist is optional.
+`Verse 1`, `Cho.` and `Chorus:`. The detected order is shown automatically and
+saved with the song. A title is required, while the artist is optional.
 **Delete selected song** asks for confirmation before removing the song and its
 entries from local setlists. Deleting a song also deletes its local edits.
 **Clear** removes the words while keeping the current background.
@@ -68,8 +67,9 @@ or Area Overseer account, check it online, or disconnect this device. The passwo
 a Windows dialog and is not saved; the device token is protected by Windows
 DPAPI for the current user. Disconnect requires internet access and retains the
 local token if server revocation fails. The website accepts Pastor and Area
-Overseer accounts. Song synchronization is not implemented
-yet; connecting an account does not change the local library or setlists.
+Overseer accounts. **Check online songs** checks available catalog counts;
+it does not download lyrics. Song synchronization is not implemented yet;
+connecting an account does not change the local library or setlists.
 
 Private song packs are not part of the repository or installer. The database,
 like pairing credentials, lives in the ignored local `.state` directory.

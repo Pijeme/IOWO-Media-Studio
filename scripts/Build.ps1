@@ -30,9 +30,9 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Song library verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\CloudCatalogTests.exe /r:System.Web.Extensions.dll tests\CloudCatalogTests.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Cloud catalog verification compilation failed.'}
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\ChurchAccountTests.exe /r:System.Web.Extensions.dll /r:System.Security.dll tests\ChurchAccountTests.cs src\desktop\ChurchAccount.cs
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\ChurchAccountTests.exe /r:System.Web.Extensions.dll /r:System.Security.dll tests\ChurchAccountTests.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Church account verification compilation failed.'}
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SongStudioIntegration /out:build\SongStudioIntegration.exe @refs tests\SongStudioIntegration.cs src\desktop\StudioForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\ChurchAccount.cs
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SongStudioIntegration /out:build\SongStudioIntegration.exe @refs tests\SongStudioIntegration.cs src\desktop\StudioForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Song application integration compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\BrowserTests.exe @refs tests\BrowserTests.cs
     if($LASTEXITCODE -ne 0){throw 'Browser verification compilation failed.'}

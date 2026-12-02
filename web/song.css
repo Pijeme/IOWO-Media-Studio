@@ -26,3 +26,5 @@ body[data-workspace='song']>main{grid-template-rows:minmax(0,1fr) minmax(170px,c
 @media(max-height:700px){body[data-workspace='song']>main{grid-template-rows:minmax(0,1fr) minmax(170px,38%) 46px}}
 
 .paste-lyrics{margin:10px 0;padding:8px;border:1px solid #31445b;border-radius:6px}.paste-lyrics label{margin:0 0 4px;font-size:11px}.paste-lyrics textarea{display:block;width:100%;min-height:110px;resize:vertical;background:#0c1522;border:1px solid #35445a;border-radius:5px;color:white;padding:7px;font:12px 'Segoe UI',sans-serif}.paste-lyrics .editor-section-head{margin-top:6px}.paste-lyrics #pastePreview{color:#b8c8d8;font-size:11px;overflow-wrap:anywhere}.paste-lyrics button{flex:none;font-size:11px;padding:5px 9px}
+
+.paste-lyrics textarea{height:clamp(260px,48vh,560px);min-height:220px}.paste-lyrics #pastePreview{min-height:1.5em;margin:6px 0 0}
