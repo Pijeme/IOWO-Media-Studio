@@ -19,9 +19,14 @@ virtual camera. It is drawn after camera transitions so the lyrics stay stable.
   host message bridge. File paths and private database contents are not sent
   to remote phones.
 - **Song workspace:** `web/song.js` manages library, song editor, local
-  setlists, a paginated section preview and an explicitly committed lyric
-  layer. Clear removes that layer without changing the camera. The initial
+  setlists and a paginated live lyric layer. Selecting a song or section and
+  navigating pages updates that layer immediately; Clear removes it without
+  changing the camera. The initial
   fixed layouts do not yet implement custom or saved lyric presets.
+- **LED output:** a dedicated fullscreen window displays a throttled copy of
+  the program on a selected non-primary Windows display. It does not decode
+  phone streams again. This first output shares Facebook's composition; it is
+  not yet an independently styled or controlled LED output.
 - **Schema extension points:** SQLite tables are reserved for lyric presets,
   scenes, settings, sync queue/history and pending submissions. Reserved tables
   do not imply those features or online synchronization are implemented.
@@ -30,8 +35,8 @@ virtual camera. It is drawn after camera transitions so the lyrics stay stable.
 
 Later phases should use stable, typed content references (song section, Bible
 verse, slide or media item) and a shared progression cursor. Preview state
-should be separate from each output's committed program state. Take Live must
-be an explicit transition. LED and Facebook outputs should each have their own
+should be separate from each output's committed background state. Background
+Take Live must be an explicit transition. LED and Facebook outputs should each have their own
 composition and styling while following the same approved content progression.
 Scene layers and background sources should be independent of content progression
 so camera changes and announcements cannot advance or clear lyrics.

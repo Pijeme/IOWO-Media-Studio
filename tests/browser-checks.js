@@ -61,10 +61,10 @@
     assert(Math.abs(spring.zoom-1.6)<1e-8,'Locked framing holds its zoom and pan');
     spring.locked=false;spring.interacting=true;IOWOView.step(spring,5);assert(Math.abs(spring.zoom-1.6)<1e-8,'Framing does not return while an operator is holding a control');
     spring.interacting=false;IOWOView.step(spring,20);assert(spring.zoom===1&&spring.panX===0&&spring.panY===0&&IOWOView.zoomFromSlider(0)===1,'Unlocked framing settles exactly at normal zoom and center');
-    t.select(1);const view=t.activeView();document.getElementById('viewLock').click();const zoom=document.getElementById('zoomSlider');zoom.value='50';zoom.dispatchEvent(new Event('input'));const pan=document.getElementById('panSlider');pan.value='40';pan.dispatchEvent(new Event('input'));
-    assert(view.locked&&view.zoom===2&&view.panX===.4&&document.getElementById('viewLock').getAttribute('aria-pressed')==='true','Zoom slider center is normal and the lock holds framing changes');
+    t.select(1);const view=t.activeView();document.getElementById('viewLock').click();const zoom=document.getElementById('zoomSlider');zoom.value='50';zoom.dispatchEvent(new Event('input'));
+    assert(view.locked&&view.zoom===2&&document.getElementById('viewLock').getAttribute('aria-pressed')==='true','Zoom slider center is normal and the lock holds framing changes');
     t.select(2);assert(t.activeView().zoom===1&&t.activeView()!==view,'Each camera has independent framing');t.select(1);assert(t.activeView()===view&&view.zoom===2,'Switching back restores locked framing for the same phone');
-    document.getElementById('viewReset').click();assert(view.zoom===1&&view.panX===0&&view.panY===0,'Center resets zoom and both pan directions');document.getElementById('viewLock').click();
+    zoom.value='0';zoom.dispatchEvent(new Event('input'));assert(view.zoom===1&&!document.getElementById('panSlider'),'Center zoom works and panning controls are removed');document.getElementById('viewLock').click();
     t.openSettings();assert(document.querySelectorAll('#deviceRows tr').length===9,'Settings exposes nine phone assignments');
     assert(document.querySelectorAll('#deviceRows .framing').length===0&&document.querySelectorAll('#deviceRows .pair-phone-setting').length===9,'Pair phone replaces the framing selector in Settings');
     assert(document.querySelectorAll('#deviceRows .resolution,#deviceRows .bitrate,#deviceRows .facing-mode').length===27&&document.getElementById('tab-cameras').textContent==='Camera settings'&&!document.getElementById('tab-capture'),'Pairing and capture controls share the Camera settings tab');

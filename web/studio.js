@@ -83,12 +83,12 @@ function refreshViewControls(){const view=activeView();
   const source=bySlot(switcher.active),phone=usesPhoneZoom(source)?source.phoneZoom:null;
   const key=[source?.id||'',view?.zoom,view?.panX,view?.panY,view?.locked,phone?.min,phone?.max].join('|');
   if(key===lastViewControlsKey)return;lastViewControlsKey=key;
-  for(const id of ['zoomSlider','panSlider','viewLock','viewReset'])$(id).disabled=!view;
+  for(const id of ['zoomSlider','viewLock'])$(id).disabled=!view;
   $('zoomSlider').min=-100;$('zoomSlider').max=100;
-  $('zoomSlider').value=view?zoomToSlider(source,view.zoom):0;$('panSlider').value=(view?.panX||0)*100;
+  $('zoomSlider').value=view?zoomToSlider(source,view.zoom):0;
   $('zoomValue').textContent=(view?.zoom||1).toFixed(2)+'×';$('viewLock').setAttribute('aria-pressed',String(!!view?.locked));
-  $('viewLock').setAttribute('aria-label',view?.locked?'Unlock zoom and pan':'Lock zoom and pan');
-  $('viewLock').title=view?.locked?'Locked · framing stays where you set it':'Unlocked · framing returns to normal at 70% per second';
+  $('viewLock').setAttribute('aria-label',view?.locked?'Unlock zoom':'Lock zoom');
+  $('viewLock').title=view?.locked?'Locked · zoom stays where you set it':'Unlocked · zoom returns to normal at 70% per second';
   $('viewLockShackle').setAttribute('d',view?.locked?'M8 10V6a4 4 0 0 1 8 0v4':'M8 10V6a4 4 0 0 1 8 0');
   $('programWrap').classList.toggle('view-active',!!view);
 }
@@ -244,6 +244,7 @@ function message(m){
   else if(m.type==='captureSaved'){quickSaving=false;applyDevices(devices.map(d=>d.id===m.deviceId?{...d,resolution:m.resolution,bitrate:m.bitrate,facingMode:m.facingMode}:d));notice(m.message);}
   else if(m.type==='error'){quickSaving=false;refreshQuickCapture();notice(m.message,true);$('settingsStatus').textContent=m.message;}
   else if(m.type==='cameraResult'){$('startCamera').disabled=!config.installed;$('stopCamera').disabled=false;$('cameraStatus').textContent=m.ok?(m.command==='start'?'Running · 16:9 landscape output':m.command==='stop'?'Virtual camera stopped':m.message):m.message;notice(m.ok?m.message:'Camera operation failed: '+m.message,!m.ok);}
+  else if(m.type==='ledDisplays'){const picker=$('ledDisplay'),selected=m.selected||picker.value;picker.replaceChildren();if(!m.displays.length)picker.appendChild(option('','No LED display'));for(const display of m.displays)picker.appendChild(option(display.id,display.name));if([...picker.options].some(o=>o.value===selected))picker.value=selected;$('startLed').disabled=!!m.active||!picker.value;$('stopLed').disabled=!m.active;picker.disabled=!!m.active;}
 }
 host.addEventListener('sharedbufferreceived',event=>{shared=new Uint8Array(event.getBuffer());});host.addEventListener('message',event=>message(event.data));
 buildCards();applyDevices(devices);$('standby').onclick=()=>select(0);$('demoButton').onclick=()=>toggleDemo();$('settingsButton').onclick=openSettings;$('saveSettings').onclick=saveSettings;
@@ -251,22 +252,20 @@ document.querySelectorAll('[data-settings-tab]').forEach(button=>button.onclick=
 $('quickCamera').onchange=()=>{quickDeviceId=$('quickCamera').value;refreshQuickCapture();};
 for(const id of ['quickResolution','quickBitrate','quickLens'])$(id).onchange=saveQuickCapture;
 $('quickCapture').addEventListener('focusin',()=>editing(true));$('quickCapture').addEventListener('focusout',()=>queueMicrotask(()=>{if(!$('quickCapture').contains(document.activeElement)&&!$('settingsDialog').open)editing(false);}));
-for(const id of ['zoomSlider','panSlider']){
+for(const id of ['zoomSlider']){
   $(id).addEventListener('pointerdown',()=>{sliderView=activeView();if(sliderView)sliderView.interacting=true;});
   $(id).addEventListener('keydown',()=>{sliderView=activeView();if(sliderView)sliderView.interacting=true;});
   $(id).addEventListener('keyup',endViewInteraction);
-  $(id).addEventListener('input',()=>{const view=activeView();if(!view)return;if(id==='zoomSlider')view.zoom=sliderToZoom(bySlot(switcher.active),$(id).value);else view.panX=Number($(id).value)/100;refreshViewControls();});
+  $(id).addEventListener('input',()=>{const view=activeView();if(!view)return;view.zoom=sliderToZoom(bySlot(switcher.active),$(id).value);refreshViewControls();});
 }
 $('viewLock').onclick=()=>{const view=activeView();if(view){view.locked=!view.locked;refreshViewControls();}};
-$('viewReset').onclick=()=>{const view=activeView();if(view){IOWOView.reset(view,normalZoom(bySlot(switcher.active)));refreshViewControls();}};
-canvas.addEventListener('pointerdown',event=>{const view=activeView();if(!view||event.button!==0)return;endViewInteraction();view.interacting=true;dragView={view,x:event.clientX,y:event.clientY,panX:view.panX,panY:view.panY};canvas.setPointerCapture(event.pointerId);$('programWrap').classList.add('dragging');});
-canvas.addEventListener('pointermove',event=>{if(!dragView)return;const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/1280,r.height/720);dragView.view.panX=Math.max(-1,Math.min(1,dragView.panX+2*(event.clientX-dragView.x)/(1280*scale)));dragView.view.panY=Math.max(-1,Math.min(1,dragView.panY+2*(event.clientY-dragView.y)/(720*scale)));refreshViewControls();});
 canvas.addEventListener('wheel',event=>{const view=activeView(),source=bySlot(switcher.active);if(!view)return;event.preventDefault();const range=usesPhoneZoom(source)?source.phoneZoom:{min:.25,max:4};view.zoom=Math.max(range.min,Math.min(range.max,view.zoom*Math.exp(-event.deltaY*.001)));refreshViewControls();},{passive:false});
 window.addEventListener('pointerup',endViewInteraction);window.addEventListener('pointercancel',endViewInteraction);window.addEventListener('blur',endViewInteraction);canvas.addEventListener('lostpointercapture',endViewInteraction);
 for(const id of ['settingsDialog','pairDialog','lanDialog'])$(id).addEventListener('close',()=>editing(['settingsDialog','pairDialog','lanDialog'].some(key=>$(key).open)));document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$(button.dataset.close).close());
 $('checkLan').onclick=()=>{if(pendingPairSlot)pair(pendingPairSlot);};
 $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($('legacySlot').value),link:$('legacyLink').value.trim()});
 for(const command of ['start','stop'])$(command+'Camera').onclick=()=>{$('startCamera').disabled=true;$('stopCamera').disabled=true;host.postMessage({type:'camera',command});};
+$('startLed').onclick=()=>host.postMessage({type:'ledStart',display:$('ledDisplay').value});$('stopLed').onclick=()=>host.postMessage({type:'ledStop'});$('ledDisplay').onfocus=()=>host.postMessage({type:'ledRefresh'});
 setInterval(()=>send({type:'ping'}),10000);setInterval(readStats,1000);setInterval(()=>{if(!demo)for(const slot of slots)displaySource(slot);},1000);window.addEventListener('beforeunload',()=>{closed=true;socket?.close();});
 window.iowoTest={select,toggleDemo,render,switcher,canvas,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight}:null}))};
 paintStandby(ctx);backgroundContext.drawImage(canvas,0,0);requestAnimationFrame(loop);host.postMessage({type:'ready'});

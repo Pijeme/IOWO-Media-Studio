@@ -14,6 +14,9 @@ internal sealed class SongStudioIntegration : Form {
     public SongStudioIntegration(){Opacity=0;ShowInTaskbar=false;Load+=async(s,e)=>await Run();}
     private async Task<bool> WaitFor(Func<Task<bool>> check){for(int i=0;i<60;i++){if(await check())return true;await Task.Delay(150);}return false;}
     private async Task Run(){try{
+        var pixels=new byte[FrameMailbox.Bytes];pixels[0]=255;pixels[3]=255;pixels[4+2]=255;pixels[4+3]=255;IntPtr ptr=System.Runtime.InteropServices.Marshal.AllocHGlobal(pixels.Length);
+        try{System.Runtime.InteropServices.Marshal.Copy(pixels,0,ptr,pixels.Length);using(var led=new LedOutputForm(new System.Drawing.Rectangle(0,0,640,360))){led.UpdateFrame(ptr);var frame=(System.Drawing.Bitmap)typeof(LedOutputForm).GetField("frame",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(led);var red=frame.GetPixel(0,0);var blue=frame.GetPixel(1,0);if(red.R!=255||red.B!=0||blue.R!=0||blue.B!=255)throw new Exception("LED frame color conversion failed.");}}
+        finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(ptr);}Console.WriteLine("LED program frame conversion: PASS");
         sandbox=Path.Combine(Path.GetTempPath(),"iowo-song-app-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.Combine(sandbox,"web"));Directory.CreateDirectory(Path.Combine(sandbox,".state"));
         foreach(var file in Directory.GetFiles(Path.Combine(root,"web")))File.Copy(file,Path.Combine(sandbox,"web",Path.GetFileName(file)));
         app=new StudioForm(sandbox);app.Opacity=0;app.ShowInTaskbar=false;app.Show();

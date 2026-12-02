@@ -11,7 +11,7 @@ and WebView2; it does not require OBS or a streaming key.
 - Numpad 1–9 camera switching, 0 for standby, and adjustable crossfades.
 - 1280 × 720 landscape virtual-camera output for applications such as Facebook Live.
 - Phone-camera zoom when the browser supports it, with digital-zoom fallback.
-- Phone preview, program zoom and pan, and configurable capture quality.
+- Phone preview, program zoom, and configurable capture quality.
 
 This is a prototype. Physical phone/browser behavior, performance, and actual
 broadcast continuity should be tested before relying on it for a live event.
@@ -27,16 +27,20 @@ choose the language to import or select all languages present in the file.
 When a compatible `manifest.json` is alongside the file, its size and checksum
 are checked. Imports reject conflicting existing IDs to protect local edits.
 
-Select a song and section, choose a basic upper, lower or full-screen layout,
-and use **Take Live** to overlay the previewed lines on the virtual-camera
-program. Previous and Next navigate lyric pages without changing the live
-output. **Clear** removes the words while keeping the current background.
-Camera switches retain the live lyrics. These are initial fixed layouts, not
-the planned customizable preset editor.
+Select a song and section to display the lyrics on the program immediately.
+Previous and Next navigate lyric pages and update the program. While the Song
+workspace has keyboard focus, Left/Right (or </>) move between pages and
+Up/Down select sections; shortcuts do not run while editing text or a dialog
+is open. **Clear** removes the words while keeping the current background.
+Camera switches retain the live lyrics. The upper, lower and full-screen
+layouts are fixed; the customizable preset editor is still planned.
 
-Independent LED wall output, separate output compositions, scene editing,
-remote controllers, church-account sync and Sermon Mode are future milestones
-and are not active in this build.
+For a first LED wall output, connect an extended Windows display, select it in
+the output toolbar and choose **Show LED**. It mirrors the current 16:9 program
+with fit-and-bars at up to approximately 15 frames per second. Stop it using
+**Stop LED** or Escape on that display. This is an initial same-program output;
+independent LED compositions, scene editing, remote controllers, church-account
+sync and Sermon Mode are not active in this build.
 
 Private song packs are not part of the repository or installer. The database,
 like pairing credentials, lives in the ignored local `.state` directory.
