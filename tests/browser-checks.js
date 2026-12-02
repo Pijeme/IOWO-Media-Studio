@@ -69,6 +69,9 @@
     assert(document.querySelectorAll('#deviceRows .framing').length===0&&document.querySelectorAll('#deviceRows .pair-phone-setting').length===9,'Pair phone replaces the framing selector in Settings');
     assert(document.querySelectorAll('#deviceRows .resolution,#deviceRows .bitrate,#deviceRows .facing-mode').length===27&&document.getElementById('tab-cameras').textContent==='Camera settings'&&!document.getElementById('tab-capture'),'Pairing and capture controls share the Camera settings tab');
     assert(!document.querySelector('#deviceRows .rotation,#deviceRows .placement,.source-position'),'Position and rotation controls and position labels are removed');
+    t.select(1);const beforeMode=t.switcher.active;document.getElementById('songMode').click();
+    assert(document.body.dataset.workspace==='song'&&!document.getElementById('songWorkspace').hidden&&t.switcher.active===beforeMode,'Song workspace opens without changing the active camera');
+    document.getElementById('liveMode').click();assert(document.body.dataset.workspace==='live'&&document.getElementById('songWorkspace').hidden&&t.switcher.active===beforeMode,'Returning to Live retains the active camera');
     const firstRow=document.querySelector('#deviceRows tr');firstRow.querySelector('.resolution').value='540';firstRow.querySelector('.bitrate').value='1500000';firstRow.querySelector('.facing-mode').value='user';t.saveSettings();
     document.getElementById('settingsDialog').close();
     t.toggleDemo(false);const clean=t.devices();for(const device of clean){device.paired=device.slot<=2;device.rotation=0;if(device.slot===1)device.name='iPhone 13';if(device.slot===2)device.name='OPPO A57';}t.applyDevices(clean);
