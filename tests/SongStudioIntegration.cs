@@ -29,6 +29,12 @@ internal sealed class SongStudioIntegration : Form {
         await web.CoreWebView2.ExecuteScriptAsync("chrome.webview.postMessage({type:'songSetlistSave',id:'integration-list',name:'Integration set',items:['"+id+"']})");
         if(!await WaitFor(async()=>{await Task.Yield();return new SongLibrary(db).Setlists().Length==1;}))throw new Exception("Setlist did not persist through the actual app bridge.");
         if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('setlistSelect').textContent.includes('Integration set')")=="true"))throw new Exception("Saved setlist did not reach the user interface.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('clearLyrics').click();document.querySelector('#setlistItems .setlist-song').click()");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('selectedSongTitle').textContent==='Integration test song'&&document.getElementById('lyricLiveStatus').textContent.includes('LYRICS LIVE')&&document.getElementById('previewLyric').textContent==='An original test line'")=="true"))throw new Exception("Selecting the setlist song did not load its live lyrics.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('clearLyrics').click();document.querySelector('#setlistItems button[title=\"Remove from setlist\"]').click()");
+        if(!await WaitFor(async()=>{await Task.Yield();var lists=new SongLibrary(db).Setlists();return lists.Length==1&&((string[])lists[0].GetType().GetProperty("items").GetValue(lists[0],null)).Length==0;}))throw new Exception("Remove from setlist did not save.");
+        if(await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('lyricLiveStatus').textContent==='LYRICS CLEAR'")!="true")throw new Exception("Removing an item unexpectedly put lyrics live.");
+        Console.WriteLine("Actual app setlist selection, live lyrics and remove control: PASS");
         Console.WriteLine("Actual app setlist bridge and UI refresh: PASS");
         Console.WriteLine("Actual app song editor persisted to private SQLite: PASS");
         Close();Environment.ExitCode=0;
