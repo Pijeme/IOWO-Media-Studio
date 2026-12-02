@@ -9,7 +9,7 @@ try {
     $sdk=Join-Path $projectRoot 'vendor\webview2'
     if(!(Test-Path -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll")){throw 'Run scripts\Get-Dependencies.ps1 first.'}
     $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll')),('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll')))
-    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\IOWOLiveStudio.exe @refs src\desktop\StudioForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\CloudCatalog.cs src\desktop\ChurchAccount.cs
+    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:web\studio.ico /out:build\IOWOLiveStudio.exe @refs src\desktop\StudioForm.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\CloudCatalog.cs src\desktop\ChurchAccount.cs
     if($LASTEXITCODE -ne 0){throw 'Desktop compilation failed.'}
     Copy-Item -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll","$sdk\lib\net462\Microsoft.Web.WebView2.WinForms.dll","$sdk\runtimes\win-x64\native\WebView2Loader.dll" -Destination 'build' -Force
     if(!$SkipNative){
@@ -32,8 +32,12 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Cloud catalog verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\ChurchAccountTests.exe /r:System.Web.Extensions.dll /r:System.Security.dll tests\ChurchAccountTests.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Church account verification compilation failed.'}
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SongStudioIntegration /out:build\SongStudioIntegration.exe @refs tests\SongStudioIntegration.cs src\desktop\StudioForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\SplashTests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll tests\SplashTests.cs src\desktop\SplashForm.cs
+    if($LASTEXITCODE -ne 0){throw 'Splash verification compilation failed.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SongStudioIntegration /out:build\SongStudioIntegration.exe @refs tests\SongStudioIntegration.cs src\desktop\StudioForm.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Song application integration compilation failed.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SplashStartupTests /out:build\SplashStartupTests.exe @refs tests\SplashStartupTests.cs src\desktop\StudioForm.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
+    if($LASTEXITCODE -ne 0){throw 'Splash startup verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\BrowserTests.exe @refs tests\BrowserTests.cs
     if($LASTEXITCODE -ne 0){throw 'Browser verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\NetworkTests.exe @refs tests\NetworkTests.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs
