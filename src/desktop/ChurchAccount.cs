@@ -1,0 +1,38 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web.Script.Serialization;
+using System.Collections.Generic;
+
+namespace Iowo {
+    // Credentials are supplied through a native dialog; only a DPAPI-protected device token is stored.
+    internal sealed class ChurchAccount {
+        private const string BaseUrl="https://iowod4tool.coresite.pro/api/v1/media-studio/";
+        private readonly string path;
+        private readonly Func<string,string,string,string> transport;
+        private static JavaScriptSerializer Json(){return new JavaScriptSerializer{MaxJsonLength=1048576};}
+        public ChurchAccount(string folder,Func<string,string,string,string> request=null){path=Path.Combine(folder,"church-account.dat");transport=request??Post;}
+        private static string Post(string route,string body,string token){
+            if(route!="activate"&&route!="status"&&route!="deactivate")throw new InvalidOperationException("Unsupported account request.");
+            ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+            var request=(HttpWebRequest)WebRequest.Create(BaseUrl+route);request.Method="POST";request.AllowAutoRedirect=false;request.Timeout=15000;request.ReadWriteTimeout=15000;request.ContentType="application/json";if(!String.IsNullOrEmpty(token))request.Headers[HttpRequestHeader.Authorization]="Bearer "+token;
+            var bytes=Encoding.UTF8.GetBytes(body);request.ContentLength=bytes.Length;using(var stream=request.GetRequestStream())stream.Write(bytes,0,bytes.Length);
+            using(var response=(HttpWebResponse)request.GetResponse()){if(response.ContentLength>1048576)throw new InvalidDataException("Account response is too large.");using(var reader=new StreamReader(response.GetResponseStream(),Encoding.UTF8)){var text=new StringBuilder();var buffer=new char[4096];int count;while((count=reader.Read(buffer,0,buffer.Length))>0){if(text.Length+count>1048576)throw new InvalidDataException("Account response is too large.");text.Append(buffer,0,count);}return text.ToString();}}
+        }
+        private static Dictionary<string,object> Object(object value){var obj=value as Dictionary<string,object>;if(obj==null)throw new InvalidDataException("Invalid account response.");return obj;}
+        private static string Text(Dictionary<string,object> obj,string key){object value;if(!obj.TryGetValue(key,out value)||!(value is string)||String.IsNullOrWhiteSpace((string)value))throw new InvalidDataException("Incomplete account response.");return (string)value;}
+        private Dictionary<string,object> Load(){if(!File.Exists(path))return null;var protectedData=File.ReadAllBytes(path);if(protectedData.Length>1048576)throw new InvalidDataException("Account file is too large.");var raw=ProtectedData.Unprotect(protectedData,null,DataProtectionScope.CurrentUser);try{return Object(Json().DeserializeObject(Encoding.UTF8.GetString(raw)));}finally{Array.Clear(raw,0,raw.Length);}}
+        public string AccountName(){var saved=Load();return saved==null?null:Text(Object(saved["profile"]),"username");}
+        public void Activate(string username,string password,string deviceName){
+            if(File.Exists(path))throw new InvalidOperationException("A church account is already connected on this computer.");
+            if(String.IsNullOrWhiteSpace(username)||String.IsNullOrEmpty(password))throw new ArgumentException("Enter the account username and password.");
+            var response=Object(Json().DeserializeObject(transport("activate",Json().Serialize(new{username=username.Trim(),password,device_name=deviceName}),null)));object ok;if(!response.TryGetValue("ok",out ok)||!(ok is bool)||(bool)ok==false)throw new InvalidDataException("Account activation failed.");
+            string token=Text(response,"token"),device=Text(response,"device_id");object profileValue;if(!response.TryGetValue("profile",out profileValue))throw new InvalidDataException("Incomplete account response.");var profile=Object(profileValue);Text(profile,"username");Text(profile,"account_id");
+            byte[] raw=Encoding.UTF8.GetBytes(Json().Serialize(new{token,device_id=device,profile}));try{var encrypted=ProtectedData.Protect(raw,null,DataProtectionScope.CurrentUser);Directory.CreateDirectory(Path.GetDirectoryName(path));using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(encrypted,0,encrypted.Length);}finally{Array.Clear(raw,0,raw.Length);}
+        }
+        public string Check(){var saved=Load();if(saved==null)throw new InvalidOperationException("Connect a church account first.");string token=Text(saved,"token");var response=Object(Json().DeserializeObject(transport("status","{}",token)));object ok;if(!response.TryGetValue("ok",out ok)||!(ok is bool)||(bool)ok==false)throw new InvalidDataException("Account status was not confirmed.");var profile=Object(response["profile"]);if(Text(response,"device_id")!=Text(saved,"device_id")||Text(profile,"account_id")!=Text(Object(saved["profile"]),"account_id"))throw new InvalidDataException("The server returned a different account or device.");return Text(profile,"username");}
+        public void Disconnect(){var saved=Load();if(saved==null)throw new InvalidOperationException("No account is connected.");var response=Object(Json().DeserializeObject(transport("deactivate","{}",Text(saved,"token"))));object ok;if(!response.TryGetValue("ok",out ok)||!(ok is bool)||(bool)ok==false)throw new InvalidDataException("Account disconnection was not confirmed.");File.Delete(path);}
+    }
+}

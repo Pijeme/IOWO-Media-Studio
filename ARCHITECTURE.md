@@ -56,9 +56,11 @@ presentation progression, Facebook composition, or LED composition. Pairing
 must use laptop approval and local transport. Account tokens belong in
 Windows-protected storage, never the browser, camera signaling or logs.
 Setlist synchronization needs account scoping, an outbox, version checks and
-visible conflict handling. The website now documents authenticated lyrics
-manifest/download endpoints; desktop authentication and synchronization are
-not yet implemented or verified against a live account.
+visible conflict handling. The desktop can activate and check one Pastor
+account over HTTPS and stores its device token using current-user Windows
+DPAPI. Account disconnect requires confirmed server revocation. These flows
+have only been tested with a simulated server; account-specific storage and
+lyrics/setlist synchronization are not yet implemented or verified live.
 
 Sermon, announcements, additional output orientations, audio, updates and
 service preparation should build on those boundaries in later phases, after

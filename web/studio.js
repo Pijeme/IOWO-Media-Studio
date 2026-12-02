@@ -238,7 +238,7 @@ async function readStats(){for(const source of sources.values()){
 }}
 function loadPreferences(m){if(m.phoneTokens)config.phoneTokens=m.phoneTokens;if(m.devices)applyDevices(m.devices);if(m.fadeDuration){switcher.duration=Number(m.fadeDuration);$('fadeDuration').value=m.fadeDuration;$('fadeLabel').textContent=m.fadeDuration+' ms crossfade';}if(typeof m.shortcutsEnabled==='boolean')$('shortcutsEnabled').checked=m.shortcutsEnabled;}
 function editing(open){host.postMessage({type:'editingSettings',open});}
-function settingsTab(name){for(const key of ['cameras','recovery']){$('panel-'+key).hidden=key!==name;$('tab-'+key).setAttribute('aria-selected',String(key===name));}}
+function settingsTab(name){for(const key of ['cameras','recovery','account']){$('panel-'+key).hidden=key!==name;$('tab-'+key).setAttribute('aria-selected',String(key===name));}if(name==='account')host.postMessage({type:'accountInfo'});}
 function openSettings(){renderSettings();settingsTab('cameras');$('settingsStatus').textContent='';editing(true);$('settingsDialog').showModal();}
 function message(m){
   if(m.type==='config'){config=m;loadPreferences(m);$('networkInfo').textContent=m.error||`Ethernet ${m.network?.Address} · Saved phones reconnect at this address`;$('startCamera').disabled=!m.installed;if(!m.installed)$('cameraStatus').textContent='Install the virtual camera component to use Facebook';if(m.error)notice(m.error,true);else connect();}
@@ -252,6 +252,8 @@ function message(m){
   else if(m.type==='captureSaved'){quickSaving=false;applyDevices(devices.map(d=>d.id===m.deviceId?{...d,resolution:m.resolution,bitrate:m.bitrate,facingMode:m.facingMode}:d));notice(m.message);}
   else if(m.type==='error'){quickSaving=false;refreshQuickCapture();notice(m.message,true);$('settingsStatus').textContent=m.message;}
   else if(m.type==='cameraResult'){$('startCamera').disabled=!config.installed;$('stopCamera').disabled=false;$('cameraStatus').textContent=m.ok?(m.command==='start'?'Running · 16:9 landscape output':m.command==='stop'?'Virtual camera stopped':m.message):m.message;notice(m.ok?m.message:'Camera operation failed: '+m.message,!m.ok);}
+  else if(m.type==='accountState'){$('accountStatus').textContent=m.message;$('connectAccount').disabled=!!m.connected;$('checkAccount').disabled=!m.connected;$('disconnectAccount').disabled=!m.connected;}
+  else if(m.type==='accountBusy'){$('accountStatus').textContent=m.message;for(const id of ['connectAccount','checkAccount','disconnectAccount'])$(id).disabled=true;}
   else if(m.type==='backgrounds'){backgrounds=Array.isArray(m.items)?m.items:[];const picker=$('backgroundSelect'),selected=picker.value;picker.replaceChildren(option('','Select saved color'));for(const item of backgrounds)picker.appendChild(option(item.id,item.name));picker.value=backgrounds.some(item=>item.id===selected)?selected:'';$('deleteBackground').disabled=!picker.value;if($('backgroundKind').value==='color')$('backgroundStatus').textContent=backgrounds.length+' saved colors';}
   else if(m.type==='ledDisplays'){ledActive=!!m.active;lastLedPaint=0;const picker=$('ledDisplay'),selected=m.selected||picker.value;picker.replaceChildren();if(!m.displays.length)picker.appendChild(option('','No LED display'));for(const display of m.displays)picker.appendChild(option(display.id,display.name));if([...picker.options].some(o=>o.value===selected))picker.value=selected;$('startLed').disabled=!!m.active||!picker.value;$('stopLed').disabled=!m.active;picker.disabled=!!m.active;}
 }
@@ -268,6 +270,7 @@ $('deleteBackground').onclick=()=>{const item=backgrounds.find(x=>x.id===$('back
 $('takeBackground').onclick=()=>{if($('backgroundKind').value==='image'){if(!draftImage)return;takeVisual(null,draftImage);}else takeVisual($('backgroundColor').value,null);$('backgroundsDialog').close();};
 $('quickOutputs').addEventListener('focusin',()=>editing(true));$('quickOutputs').addEventListener('focusout',finishQuickEditing);
 document.querySelectorAll('[data-settings-tab]').forEach(button=>button.onclick=()=>settingsTab(button.dataset.settingsTab));
+$('connectAccount').onclick=()=>host.postMessage({type:'accountConnect'});$('checkAccount').onclick=()=>host.postMessage({type:'accountCheck'});$('disconnectAccount').onclick=()=>{if(window.confirm('Disconnect this laptop from the church account? This requires an internet connection. Local songs and setlists will remain.'))host.postMessage({type:'accountDisconnect'});};
 $('quickCamera').onchange=()=>{quickDeviceId=$('quickCamera').value;refreshQuickCapture();};
 for(const id of ['quickResolution','quickBitrate','quickLens'])$(id).onchange=saveQuickCapture;
 function finishQuickEditing(){queueMicrotask(()=>{if(!document.activeElement.matches('input,select,textarea,[contenteditable="true"]')&&!document.querySelector('dialog[open]'))editing(false);});}

@@ -36,6 +36,9 @@ namespace Iowo {
         private NetworkConfig network;
         private readonly DeviceStore devices;
         private SongLibrary songLibrary;
+        private ChurchAccount churchAccount;
+        private ChurchAccount Account(){return churchAccount??(churchAccount=new ChurchAccount(Path.Combine(root,".state")));}
+        private void PostAccount(string message=null){string name=Account().AccountName();Post(new{type="accountState",connected=name!=null,name=name??"",message=message??(name==null?"No church account connected.":"Connected as "+name+". Song sync is not available yet.")});}
         private SongLibrary Songs(){return songLibrary??(songLibrary=new SongLibrary(Path.Combine(root,".state","songs.db")));}
         private void PostSongs(){Post(new{type="songLibrary",songs=Songs().List("","",""),setlists=Songs().Setlists()});}
         private string networkError="Phone setup has not been configured. Run scripts\\Setup-Network.ps1.";
@@ -136,6 +139,21 @@ namespace Iowo {
                     PostSongs();
                 }else if(type=="backgroundList"){
                     Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
+                }else if(type=="accountInfo"){
+                    PostAccount();
+                }else if(type=="accountConnect"){
+                    if(Account().AccountName()!=null){PostAccount("An account is already connected. Disconnect it before connecting another.");return;}
+                    using(var dialog=new AccountCredentialsDialog()){
+                        if(dialog.ShowDialog(this)!=DialogResult.OK){PostAccount("Account connection cancelled.");return;}
+                        string username=dialog.Username,password=dialog.Password;dialog.ClearPassword();Post(new{type="accountBusy",message="Connecting account…"});
+                        try{await Task.Run(()=>Account().Activate(username,password,Environment.MachineName));PostAccount("Church account connected. Song sync is not available yet.");}
+                        catch(Exception){PostAccount("Could not connect. Check your credentials, internet connection and server availability.");}
+                        finally{password=null;}
+                    }
+                }else if(type=="accountCheck"){
+                    Post(new{type="accountBusy",message="Checking account…"});try{string name=await Task.Run(()=>Account().Check());PostAccount("Account verified: "+name+". Song sync is not available yet.");}catch(Exception){PostAccount("Could not verify the account. Check your internet connection or reconnect if the account was revoked.");}
+                }else if(type=="accountDisconnect"){
+                    Post(new{type="accountBusy",message="Disconnecting account…"});try{await Task.Run(()=>Account().Disconnect());PostAccount("Account disconnected.");}catch(Exception){PostAccount("Could not disconnect online. The saved account remains on this computer.");}
                 }else if(type=="backgroundSave"){
                     Songs().SaveColorBackground(Json.Text(message,"id"),Json.Text(message,"name"),Json.Text(message,"color"));Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
                 }else if(type=="backgroundDelete"){
@@ -212,6 +230,17 @@ namespace Iowo {
             closing=true;for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
             if(ledOutput!=null)ledOutput.Close();if(server!=null)server.Dispose();browser.Dispose();if(shared!=null)shared.Dispose();if(ledShared!=null)ledShared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
         }
+    }
+    internal sealed class AccountCredentialsDialog : Form {
+        private readonly TextBox username=new TextBox(),password=new TextBox();
+        public string Username{get{return username.Text;}} public string Password{get{return password.Text;}}
+        public void ClearPassword(){password.Clear();}
+        public AccountCredentialsDialog(){Text="Connect church account";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;MinimizeBox=false;MaximizeBox=false;ClientSize=new Size(380,170);ShowInTaskbar=false;
+            var userLabel=new Label{Text="Pastor username",Left=16,Top=20,Width=135};username.SetBounds(155,17,205,25);username.MaxLength=200;
+            var passLabel=new Label{Text="Password",Left=16,Top=58,Width=135};password.SetBounds(155,55,205,25);password.MaxLength=500;password.UseSystemPasswordChar=true;
+            var connect=new Button{Text="Connect",DialogResult=DialogResult.OK,Left=195,Top=112,Width=80};var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=280,Top=112,Width=80};Controls.AddRange(new Control[]{userLabel,username,passLabel,password,connect,cancel});AcceptButton=connect;CancelButton=cancel;
+        }
+        protected override void Dispose(bool disposing){if(disposing)password.Clear();base.Dispose(disposing);}
     }
     internal sealed class LedOutputForm : Form {
         private readonly Bitmap frame=new Bitmap(FrameMailbox.Width,FrameMailbox.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
