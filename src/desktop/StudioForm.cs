@@ -19,11 +19,17 @@ namespace Iowo {
             AppDomain.CurrentDomain.UnhandledException+=(s,e)=>AppLog.Write(Path.Combine(root,".state","startup.log"),Convert.ToString(e.ExceptionObject));
             try { using(var singleInstance=new System.Threading.Mutex(true,"Local\\IOWOLiveStudio",out created)) {
                 if(!created){MessageBox.Show("IOWO Media Studio is already running.");return;}
-                bool smoke=Array.IndexOf(args,"--smoke")>=0,screenshot=Array.IndexOf(args,"--song-screenshot")>=0;
-                using(var splash=smoke||screenshot?null:new SplashForm(root)){if(splash!=null){splash.Show();splash.Report(0,"Preparing application…");Application.DoEvents();}Application.Run(new StudioForm(root,smoke,screenshot,splash));}
+                bool splashSmoke=Array.IndexOf(args,"--splash-smoke")>=0,smoke=Array.IndexOf(args,"--smoke")>=0||splashSmoke,screenshot=Array.IndexOf(args,"--song-screenshot")>=0;
+                if(splashSmoke||(!smoke&&!screenshot))Application.Run(new StudioApplicationContext(root,splashSmoke));
+                else Application.Run(new StudioForm(root,smoke,screenshot));
             }}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),error.ToString());MessageBox.Show(error.Message,"IOWO Media Studio could not start");}
         }
         private static bool created;
+    }
+    internal sealed class StudioApplicationContext : ApplicationContext {
+        private readonly string root;private readonly bool test;
+        public StudioApplicationContext(string folder,bool smokeTest=false){root=folder;test=smokeTest;var splash=new SplashForm(root);if(test){splash.Opacity=0;splash.ShowInTaskbar=false;}MainForm=splash;splash.Shown+=(s,e)=>Start(splash);splash.Show();}
+        private void Start(SplashForm splash){try{var studio=new StudioForm(root,test,false,splash,test);MainForm=studio;studio.Show();}catch(Exception error){if(test)File.WriteAllText(Path.Combine(root,".state","splash-smoke-error.txt"),error.ToString());else MessageBox.Show(error.Message,"IOWO Media Studio could not start");splash.Close();ExitThread();}}
     }
     internal sealed class StudioForm : Form {
         private readonly string root;
@@ -56,7 +62,7 @@ namespace Iowo {
         private string shortcutStatus="";
         [DllImport("user32.dll",SetLastError=true)] private static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window,int id);
-        public StudioForm(string folder,bool smokeTest=false,bool captureSong=false,SplashForm startupSplash=null) {
+        public StudioForm(string folder,bool smokeTest=false,bool captureSong=false,SplashForm startupSplash=null,bool isolatedMailbox=false) {
             smoke=smokeTest;songScreenshot=captureSong;splash=startupSplash;if(smoke||songScreenshot||splash!=null){Opacity=0;if(smoke||songScreenshot)ShowInTaskbar=false;}
             root=folder;Text="IOWO Media Studio — Prototype";
             try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
@@ -69,7 +75,7 @@ namespace Iowo {
             for(int slot=0;slot<=DeviceStore.Capacity;slot++)shortcuts[slot]=slot;
             BackColor=Color.FromArgb(13,17,24);browser.Dock=DockStyle.Fill;Controls.Add(browser);
             string installed=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"IOWO Live Studio");
-            string frame=Directory.Exists(installed)?Path.Combine(installed,"program.frame"):Path.Combine(root,".state","program.frame");
+            string frame=!isolatedMailbox&&Directory.Exists(installed)?Path.Combine(installed,"program.frame"):Path.Combine(root,".state","program.frame");
             mailbox=new FrameMailbox(frame);
             StartupStep(2,"Video output prepared");
             string config=Path.Combine(root,".state","network.json");
@@ -85,7 +91,7 @@ namespace Iowo {
             startupTimeout.Interval=30000;startupTimeout.Tick+=(s,e)=>{startupTimeout.Stop();FinishStartup();MessageBox.Show("The studio interface is taking longer than expected. Check WebView2 and reopen the application if it remains blank.","IOWO Media Studio");};
             Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();await InitializeBrowser();};
         }
-        private void StartupStep(int stage,string message){if(splash!=null&&!splash.IsDisposed){splash.Report(stage,message);Application.DoEvents();}}
+        private void StartupStep(int stage,string message){if(splash!=null&&!splash.IsDisposed)splash.Report(stage,message);}
         private void FinishStartup(){startupTimeout.Stop();if(splash!=null){if(!splash.IsDisposed)splash.Close();if(!smoke&&!songScreenshot){Opacity=1;Activate();}}}
         private async Task InitializeBrowser() {
             try {
@@ -105,7 +111,7 @@ namespace Iowo {
                 shared=environment.CreateSharedBuffer((ulong)FrameMailbox.Bytes);
                 ledShared=environment.CreateSharedBuffer((ulong)FrameMailbox.Bytes);
                 browser.Source=new Uri("https://studio.iowo.local/studio.html");
-            }catch(Exception error){FinishStartup();MessageBox.Show("Desktop browser could not start: "+error.Message,"IOWO Media Studio");}
+            }catch(Exception error){FinishStartup();if(smoke){File.WriteAllText(Path.Combine(root,".state","splash-smoke-error.txt"),error.ToString());Close();}else MessageBox.Show("Desktop browser could not start: "+error.Message,"IOWO Media Studio");}
         }
         private void Post(object value){if(!closing && browser.CoreWebView2!=null)browser.CoreWebView2.PostWebMessageAsJson(Json.Encode(value));}
         private void ConfigureShortcuts(bool enabled) {
