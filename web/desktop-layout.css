@@ -71,3 +71,5 @@ body[data-source-count="3"]>main,body[data-source-count="4"]>main{grid-template-
 #lanDialog{width:min(500px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:20px;overflow:auto}#lanMessage{line-height:1.6;font-size:13px}#lanDialog #checkLan{margin-top:8px;font-size:12px;padding:8px 14px}
 #phoneRequestDialog{width:min(480px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:20px;overflow:auto}#phoneRequestDialog label{margin:12px 0 4px}#requestCamera{max-width:100%;width:100%;margin:0;padding:8px}.request-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #zoomMode{font-size:8px;line-height:10px;text-align:center;white-space:normal;max-width:36px;color:#b9d8ce}
+
+.program-heading{grid-template-columns:minmax(0,1fr) auto auto auto}#quickOutputs{display:flex;align-items:center;gap:4px;letter-spacing:normal}#quickOutputs select{height:22px;margin:0;padding:1px 3px;border-radius:4px;font-size:10px;max-width:none}#outputMode{width:105px}#outputTarget{width:76px}@media(max-width:1100px){#quickOutputs{gap:3px}#quickOutputs select{font-size:9px}#outputMode{width:93px}#outputTarget{width:68px}}

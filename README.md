@@ -42,11 +42,11 @@ For LED output, connect an extended Windows display, select it in the output
 toolbar and choose **Show LED**. The picture is fit with bars at up to about
 15 frames per second. Stop it using **Stop LED** or Escape on that display.
 
-In **Outputs**, choose **Same output** to mirror the Facebook program, or
-**Separate outputs** to choose a different camera and lyric position for the
-LED wall. In separate mode, set the camera switch target to Facebook, LED wall
-or Both before using the camera buttons or numpad. Lyrics and their pages remain
-the same on both outputs. Separate LED camera switches currently cut rather
+Above the program picture, choose **Same output** to mirror the Facebook program,
+or **Separate outputs** to choose a different camera for the LED wall.
+In separate mode, set the camera switch target to Facebook, LED wall
+or Both before using the camera buttons or numpad. Lyrics, their layout, and
+their pages remain the same on both outputs. Separate LED camera switches currently cut rather
 than crossfade, and output selections reset to Same output on restart. Custom
 layouts, independently selected line counts, scenes and video backgrounds,
 remote controllers, church-account sync and Sermon Mode remain future work.

@@ -25,8 +25,8 @@ virtual camera. It is drawn after camera transitions so the lyrics stay stable.
   fixed layouts do not yet implement custom or saved lyric presets.
 - **LED output:** a dedicated fullscreen window displays a throttled 16:9
   program on a selected non-primary Windows display. Same mode copies the
-  Facebook frame; separate mode composes a selected camera and independent
-  lyric position into a second shared frame. Camera buttons and numpad shortcuts
+  Facebook frame; separate mode composes a selected camera and shared
+  lyric layout into a second shared frame. Camera buttons and numpad shortcuts
   can target Facebook, LED or both. It reuses decoded phone streams, and the
   lyric lines always come from the same progression. Separate LED switching is
   currently a cut; custom styles, independent page sizes and scenes are future
