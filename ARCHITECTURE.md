@@ -2,9 +2,9 @@
 
 The active camera compositor, phone pairing, network transport and virtual
 camera remain the live path. The Song workspace runs in the same WebView and
-does not restart that path when switching workspaces. Song preparation does
-not put lyrics on air in this milestone. The existing program output continues
-to show the camera compositor.
+does not restart that path when switching workspaces. A basic lyric layer is
+composited over the existing camera program before it is published to the
+virtual camera. It is drawn after camera transitions so the lyrics stay stable.
 
 ## Implemented boundaries
 
@@ -19,8 +19,9 @@ to show the camera compositor.
   host message bridge. File paths and private database contents are not sent
   to remote phones.
 - **Song workspace:** `web/song.js` manages library, song editor, local
-  setlists, and a preparation-only section preview. Its state is separate
-  from camera and program state. Unimplemented on-air controls are disabled.
+  setlists, a paginated section preview and an explicitly committed lyric
+  layer. Clear removes that layer without changing the camera. The initial
+  fixed layouts do not yet implement custom or saved lyric presets.
 - **Schema extension points:** SQLite tables are reserved for lyric presets,
   scenes, settings, sync queue/history and pending submissions. Reserved tables
   do not imply those features or online synchronization are implemented.

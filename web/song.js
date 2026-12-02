@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
   const byId=id=>document.getElementById(id);
-  let songs=[],selectedId='',selectedSong=null,setlists=[],selectedSetlist='',draft=null,arrangement=[],previewIndex=0;
+  let songs=[],selectedId='',selectedSong=null,setlists=[],selectedSetlist='',draft=null,arrangement=[],previewIndex=0,previewPage=0,liveLyrics=null;
   const host=window.chrome.webview;
   function displaySongs(){
     const query=byId('songSearch').value.trim().toLocaleLowerCase(),language=byId('songLanguage').value,artist=byId('songArtist').value;
@@ -13,16 +13,22 @@
   function showSong(song){
     selectedSong=song;byId('editSong').disabled=false;
     byId('selectedSongTitle').textContent=song.title||'';
-    previewIndex=0;renderSongPreview();
+    previewIndex=0;previewPage=0;renderSongPreview();
   }
+  function pageSize(){const layout=byId('lyricLayout').value;return layout.endsWith('1')?1:layout==='full'?6:2;}
+  function sectionPages(section){const lines=(section?.lyrics||[]).filter(line=>line.trim());const size=pageSize(),pages=[];for(let i=0;i<lines.length;i+=size)pages.push(lines.slice(i,i+size));return pages.length?pages:[[]];}
   function renderSongPreview(){
     const song=selectedSong;if(!song)return;
     const list=byId('songSections');list.replaceChildren();const sections=new Map((song.sections||[]).map(s=>[s.id,s]));
-    (song.arrangement||[]).forEach((id,index)=>{const section=sections.get(id);if(!section)return;const box=document.createElement('button');box.type='button';box.className='song-section';box.classList.toggle('selected',index===previewIndex);const title=document.createElement('strong');title.textContent=section.name||section.label||id;const lines=document.createElement('div');lines.textContent=(section.lyrics||[]).join('\n');box.append(title,lines);box.onclick=()=>{previewIndex=index;renderSongPreview();};list.appendChild(box);});
-    const section=sections.get((song.arrangement||[])[previewIndex]);byId('previewSection').textContent=section?.name||section?.label||section?.id||'No section';byId('previewLyric').textContent=(section?.lyrics||[]).join('\n');byId('previousSection').disabled=previewIndex<=0;byId('nextSection').disabled=previewIndex>=(song.arrangement||[]).length-1;
+    (song.arrangement||[]).forEach((id,index)=>{const section=sections.get(id);if(!section)return;const box=document.createElement('button');box.type='button';box.className='song-section';box.classList.toggle('selected',index===previewIndex);const title=document.createElement('strong');title.textContent=section.name||section.label||id;const lines=document.createElement('div');lines.textContent=(section.lyrics||[]).join('\n');box.append(title,lines);box.onclick=()=>{previewIndex=index;previewPage=0;renderSongPreview();};list.appendChild(box);});
+    const section=sections.get((song.arrangement||[])[previewIndex]),pages=sectionPages(section);previewPage=Math.min(previewPage,pages.length-1);byId('previewSection').textContent=(section?.name||section?.label||section?.id||'No section')+(pages.length>1?' · '+(previewPage+1)+' / '+pages.length:'');byId('previewLyric').textContent=pages[previewPage].join('\n');byId('previousSection').disabled=previewIndex<=0&&previewPage<=0;byId('nextSection').disabled=previewIndex>=(song.arrangement||[]).length-1&&previewPage>=pages.length-1;byId('takeLyrics').disabled=!pages[previewPage].length;
   }
-  byId('previousSection').onclick=()=>{if(previewIndex>0){previewIndex--;renderSongPreview();}};
-  byId('nextSection').onclick=()=>{if(selectedSong&&previewIndex<selectedSong.arrangement.length-1){previewIndex++;renderSongPreview();}};
+  byId('previousSection').onclick=()=>{if(!selectedSong)return;if(previewPage>0)previewPage--;else if(previewIndex>0){previewIndex--;const id=selectedSong.arrangement[previewIndex];previewPage=sectionPages(selectedSong.sections.find(s=>s.id===id)).length-1;}renderSongPreview();};
+  byId('nextSection').onclick=()=>{if(!selectedSong)return;const id=selectedSong.arrangement[previewIndex],pages=sectionPages(selectedSong.sections.find(s=>s.id===id));if(previewPage<pages.length-1)previewPage++;else if(previewIndex<selectedSong.arrangement.length-1){previewIndex++;previewPage=0;}renderSongPreview();};
+  byId('lyricLayout').onchange=()=>{previewPage=0;if(selectedSong)renderSongPreview();};
+  byId('takeLyrics').onclick=()=>{if(!selectedSong)return;const id=selectedSong.arrangement[previewIndex],section=selectedSong.sections.find(s=>s.id===id),lines=sectionPages(section)[previewPage];if(!lines.length)return;liveLyrics={lines:[...lines],layout:byId('lyricLayout').value};byId('lyricLiveStatus').textContent='LYRICS LIVE · '+selectedSong.title;byId('clearLyrics').disabled=false;};
+  byId('clearLyrics').onclick=()=>{liveLyrics=null;byId('lyricLiveStatus').textContent='LYRICS CLEAR';byId('clearLyrics').disabled=true;};
+  function drawLyrics(context){if(!liveLyrics)return;const {lines,layout}=liveLyrics;context.save();let size=layout==='full'?64:58;context.textAlign='center';context.textBaseline='middle';context.lineJoin='round';context.font='bold '+size+'px Segoe UI';const widest=Math.max(...lines.map(line=>context.measureText(line).width),1);size=Math.max(20,Math.min(size,size*1120/widest));context.font='bold '+size+'px Segoe UI';const spacing=size*1.22,height=(lines.length-1)*spacing,start=layout.startsWith('upper')?85:layout==='full'?(720-height)/2:635-height;context.lineWidth=Math.max(3,size*.10);context.strokeStyle='rgba(0,0,0,.95)';context.fillStyle='#fff';context.shadowColor='rgba(0,0,0,.85)';context.shadowBlur=8;lines.forEach((line,i)=>{context.strokeText(line,640,start+i*spacing,1120);context.fillText(line,640,start+i*spacing,1120);});context.restore();}
   function saveSetlist(list){host.postMessage({type:'songSetlistSave',id:list.id,name:list.name,items:list.items});}
   function showSetlists(){
     const picker=byId('setlistSelect');picker.replaceChildren(new Option('Choose a setlist',''));
@@ -85,5 +91,5 @@
     else if(m.type==='songSaved'){selectedId=m.id;editor.close();host.postMessage({type:'songGet',id:m.id});}
     else if(m.type==='songImportResult'){byId('songStatus').textContent=m.message;if(editor.open)byId('songEditorError').textContent=m.message;}
   });
-  window.iowoSongWorkspace={workspace};
+  window.iowoSongWorkspace={workspace,drawLyrics};
 })();

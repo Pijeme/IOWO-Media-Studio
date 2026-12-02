@@ -18,7 +18,7 @@ broadcast continuity should be tested before relying on it for a live event.
 Phone-to-laptop video is designed to stay on the local network; broadcasting
 to Facebook requires internet access.
 
-## Song Mode: preparation milestone
+## Song Mode: library and initial lyric presentation
 
 Song Mode provides an offline SQLite song library, text/language/artist search,
 song editing, sections and arrangements, and local worship setlists. Import a
@@ -27,10 +27,16 @@ choose the language to import or select all languages present in the file.
 When a compatible `manifest.json` is alongside the file, its size and checksum
 are checked. Imports reject conflicting existing IDs to protect local edits.
 
-Lyrics preview navigation is available for preparation. Lyric output, Take
-Live, independent LED wall output, remote controllers, church-account sync and
-Sermon Mode are future milestones and are not active in this build. The camera
-program and virtual webcam remain independent of song preparation.
+Select a song and section, choose a basic upper, lower or full-screen layout,
+and use **Take Live** to overlay the previewed lines on the virtual-camera
+program. Previous and Next navigate lyric pages without changing the live
+output. **Clear** removes the words while keeping the current background.
+Camera switches retain the live lyrics. These are initial fixed layouts, not
+the planned customizable preset editor.
+
+Independent LED wall output, separate output compositions, scene editing,
+remote controllers, church-account sync and Sermon Mode are future milestones
+and are not active in this build.
 
 Private song packs are not part of the repository or installer. The database,
 like pairing credentials, lives in the ignored local `.state` directory.

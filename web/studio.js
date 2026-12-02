@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id),host=window.chrome.webview;
 const slots=Array.from({length:9},(_,i)=>i+1),canvas=$('program'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
 const previous=document.createElement('canvas');previous.width=1280;previous.height=720;const old=previous.getContext('2d',{alpha:false});
+const background=document.createElement('canvas');background.width=1280;background.height=720;const backgroundContext=background.getContext('2d',{alpha:false});
 const sources=new Map(),demos={},sourceColors=['#124b62','#5b2749','#254e37','#553e21','#303b70','#4c315f','#275258','#644144','#3b4e28'];
 let devices=slots.map(slot=>({id:'slot-'+slot,slot,name:'Camera '+slot,rotation:0,landscape:true,framing:'fit',paired:false}));
 let config=null,socket=null,shared=null,frameBusy=false,demo=false,closed=false,lastRender=0,frames=0,published=0,rateStart=performance.now(),settingsDirty=false,totalPublished=0;
@@ -108,7 +109,7 @@ function saveQuickCapture(){if(!quickDeviceId||quickSaving)return;const device=d
   quickSaving=true;for(const control of $('quickCapture').querySelectorAll('select'))control.disabled=true;
   notice(`Applying camera settings to ${device.slot} · ${device.name}…`);host.postMessage(change);
 }
-function select(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const result=switcher.select(slot,performance.now());if(result.error){notice(result.error,true);return;}if(result.changed){endViewInteraction();old.drawImage(canvas,0,0);if(slot)quickDeviceId=bySlot(slot)?.id;tally();if(slot)notice(usesPhoneZoom(bySlot(slot))?'Using phone camera zoom.':'Using digital zoom.');}}
+function select(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const result=switcher.select(slot,performance.now());if(result.error){notice(result.error,true);return;}if(result.changed){endViewInteraction();old.drawImage(background,0,0);if(slot)quickDeviceId=bySlot(slot)?.id;tally();if(slot)notice(usesPhoneZoom(bySlot(slot))?'Using phone camera zoom.':'Using digital zoom.');}}
 function paintStandby(context){context.fillStyle='#0b1422';context.fillRect(0,0,1280,720);context.strokeStyle='#1d3047';context.lineWidth=1;for(let x=0;x<1280;x+=80){context.beginPath();context.moveTo(x,0);context.lineTo(x,720);context.stroke();}context.fillStyle='#67e4c2';context.fillRect(570,237,140,5);context.textAlign='center';context.fillStyle='#eef5ff';context.font='600 56px Segoe UI';context.fillText('IOWO MEDIA STUDIO',640,340);context.fillStyle='#9aadc6';context.font='24px Segoe UI';context.fillText('STANDBY',640,395);context.font='18px Segoe UI';context.fillText('16:9 LANDSCAPE · SELECT NUMPAD 1–9',640,450);context.textAlign='left';}
 function paintDemo(source,now){const slot=source.patternSlot,d=source.demo.getContext('2d');d.fillStyle=sourceColors[slot-1];d.fillRect(0,0,640,360);d.fillStyle=slot%2?'#4cd9c0':'#ffbd7b';d.beginPath();d.arc(320+Math.sin(now/1100+slot)*180,175,65,0,Math.PI*2);d.fill();d.fillStyle='#fff';d.font='600 34px Segoe UI';d.fillText('TEST CAMERA '+slot,32,57);d.font='18px Segoe UI';d.fillText('16:9 landscape',32,310);d.fillText((now/1000).toFixed(1)+' s',510,310);}
 function render(now,force=false){
@@ -118,6 +119,7 @@ function render(now,force=false){
   ctx.globalAlpha=1;const current=bySlot(switcher.active);
   if(current){ctx.fillStyle='#000';ctx.fillRect(0,0,1280,720);IOWOFraming.draw(ctx,demo?current.demo:current.video,{...current.device,...current.view,zoom:usesPhoneZoom(current)?1:current.view.zoom});}else paintStandby(ctx);
   const progress=switcher.progress(now);if(progress<1){ctx.globalAlpha=1-progress;ctx.drawImage(previous,0,0);ctx.globalAlpha=1;}
+  backgroundContext.drawImage(canvas,0,0);window.iowoSongWorkspace?.drawLyrics(ctx);
   if(shared&&!frameBusy){shared.set(ctx.getImageData(0,0,1280,720).data);frameBusy=true;host.postMessage({type:'frame'});published++;totalPublished++;}
   frames++;if(now-rateStart>=1000){$('frameRate').textContent=`Program ${(frames*1000/(now-rateStart)).toFixed(1)} FPS · Published ${(published*1000/(now-rateStart)).toFixed(1)} FPS`;frames=0;published=0;rateStart=now;}
 }
@@ -267,4 +269,4 @@ $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($(
 for(const command of ['start','stop'])$(command+'Camera').onclick=()=>{$('startCamera').disabled=true;$('stopCamera').disabled=true;host.postMessage({type:'camera',command});};
 setInterval(()=>send({type:'ping'}),10000);setInterval(readStats,1000);setInterval(()=>{if(!demo)for(const slot of slots)displaySource(slot);},1000);window.addEventListener('beforeunload',()=>{closed=true;socket?.close();});
 window.iowoTest={select,toggleDemo,render,switcher,canvas,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight}:null}))};
-paintStandby(ctx);requestAnimationFrame(loop);host.postMessage({type:'ready'});
+paintStandby(ctx);backgroundContext.drawImage(canvas,0,0);requestAnimationFrame(loop);host.postMessage({type:'ready'});
