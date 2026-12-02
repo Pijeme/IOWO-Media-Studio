@@ -46,6 +46,18 @@ internal sealed class SongStudioIntegration : Form {
         if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('selectedSongTitle').textContent==='Second integration song'&&document.getElementById('previewLyric').textContent==='Another original test line'&&document.getElementById('nextSection').disabled")=="true"))throw new Exception("Next shortcut did not advance to the final song and stop there.");
         if(await web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#songWorkspace .song-column:first-child').contains(document.getElementById('editSong'))")!="true")throw new Exception("Edit song is not in the song library.");
         Console.WriteLine("Setlist progression including repeated songs and final song: PASS");
+        await web.CoreWebView2.ExecuteScriptAsync("window.confirm=()=>false;document.getElementById('deleteSong').click()");await Task.Delay(200);
+        if(library.List("Second integration song","","").Length!=1)throw new Exception("Cancelling deletion removed the song.");
+        await web.CoreWebView2.ExecuteScriptAsync("window.confirm=()=>true;document.getElementById('deleteSong').click()");
+        if(!await WaitFor(async()=>{await Task.Yield();return library.List("Second integration song","","").Length==0;}))throw new Exception("Confirmed song deletion did not persist.");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('lyricLiveStatus').textContent==='LYRICS CLEAR'&&document.getElementById('deleteSong').disabled")=="true"))throw new Exception("Deleting the live song did not clear its lyrics.");
+        var savedList=library.Setlists()[0];var remaining=(string[])savedList.GetType().GetProperty("items").GetValue(savedList,null);if(remaining.Length!=2||remaining[0]!=id||remaining[1]!=id||library.List("Integration test song","","").Length!=1)throw new Exception("Song deletion damaged unrelated setlist entries.");Console.WriteLine("Song deletion confirmation, setlist cleanup and live clearing: PASS");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('backgroundsButton').click();document.getElementById('backgroundName').value='Test background';document.getElementById('backgroundColor').value='#123456';document.getElementById('backgroundColor').dispatchEvent(new Event('input'));document.getElementById('saveBackground').click()");
+        if(!await WaitFor(async()=>{await Task.Yield();return library.ColorBackgrounds().Length==1;}))throw new Exception("Background was not saved to the local library.");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('backgroundSelect').options.length===2")=="true"))throw new Exception("Saved background did not reach the UI.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('backgroundColor').value='#ffffff';document.getElementById('backgroundSelect').selectedIndex=1;document.getElementById('backgroundSelect').dispatchEvent(new Event('change'));document.getElementById('takeBackground').click()");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("(()=>{const p=iowoTest.canvas.getContext('2d').getImageData(0,0,1,1).data;return p[0]===18&&p[1]===52&&p[2]===86})()")=="true"))throw new Exception("Saved color background did not reach the program.");
+        Console.WriteLine("Saved color background preview and program output: PASS");
         Console.WriteLine("Actual app setlist selection, live lyrics and remove control: PASS");
         Console.WriteLine("Actual app setlist bridge and UI refresh: PASS");
         Console.WriteLine("Actual app song editor persisted to private SQLite: PASS");

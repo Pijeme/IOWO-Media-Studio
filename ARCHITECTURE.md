@@ -34,6 +34,10 @@ virtual camera. It is drawn after camera transitions so the lyrics stay stable.
 - **Schema extension points:** SQLite tables are reserved for lyric presets,
   scenes, settings, sync queue/history and pending submissions. Reserved tables
   do not imply those features or online synchronization are implemented.
+- **Backgrounds:** saved color backgrounds are local `scenes` records with a
+  `color` kind. A color preview is applied only by Take Live and respects the
+  Facebook/LED/Both target. Live lyrics remain a separate composited layer.
+  Multi-layer scenes, image indexing and video loops are not yet implemented.
 
 ## Future contracts
 

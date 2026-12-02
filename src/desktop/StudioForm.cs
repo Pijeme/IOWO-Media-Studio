@@ -134,10 +134,18 @@ namespace Iowo {
                     if(ledOutput!=null)ledOutput.Close();ledDevice=id;ledOutput=new LedOutputForm(target.Bounds);ledOutput.FormClosed+=(s,e)=>{ledOutput=null;ledDevice=null;PostDisplays();};ledOutput.Show();PostDisplays();
                 }else if(type=="songList"){
                     PostSongs();
+                }else if(type=="backgroundList"){
+                    Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
+                }else if(type=="backgroundSave"){
+                    Songs().SaveColorBackground(Json.Text(message,"id"),Json.Text(message,"name"),Json.Text(message,"color"));Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
+                }else if(type=="backgroundDelete"){
+                    Songs().DeleteColorBackground(Json.Text(message,"id"));Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
                 }else if(type=="songGet"){
                     Post(new{type="songDetails",song=Songs().Get(Json.Text(message,"id"))});
                 }else if(type=="songSave"){
                     Songs().SaveSong(message["song"]);PostSongs();Post(new{type="songSaved",id=Json.Text((Dictionary<string,object>)message["song"],"songId")});
+                }else if(type=="songDelete"){
+                    string id=Json.Text(message,"id");Songs().DeleteSong(id);Post(new{type="songDeleted",id=id});PostSongs();
                 }else if(type=="songSetlistSave"){
                     var raw=message["items"] as System.Collections.IList;if(raw==null)throw new ArgumentException("Setlist items must be a list.");var items=new string[raw.Count];for(int i=0;i<raw.Count;i++)items[i]=Convert.ToString(raw[i]);Songs().SaveSetlist(Json.Text(message,"id"),Json.Text(message,"name"),items);PostSongs();Post(new{type="songImportResult",message="Setlist saved."});
                 }else if(type=="songSetlistDelete"){

@@ -34,6 +34,8 @@ Up/Down select sections; shortcuts do not run while editing text or a dialog
 is open. After the final page, Next advances to the following setlist entry;
 select the desired setlist entry when a song appears more than once.
 Select a song and use **Edit selected song** below Add Song to correct lyrics.
+**Delete selected song** asks for confirmation before removing the song and its
+entries from local setlists. Deleting a song also deletes its local edits.
 **Clear** removes the words while keeping the current background.
 Camera switches retain the live lyrics. The upper, lower and full-screen
 layouts are fixed; the customizable preset editor is still planned.
@@ -48,8 +50,15 @@ In separate mode, set the camera switch target to Facebook, LED wall
 or Both before using the camera buttons or numpad. Lyrics, their layout, and
 their pages remain the same on both outputs. Separate LED camera switches currently cut rather
 than crossfade, and output selections reset to Same output on restart. Custom
-layouts, independently selected line counts, scenes and video backgrounds,
+layouts, independently selected line counts, multi-layer scenes and video backgrounds,
 remote controllers, church-account sync and Sermon Mode remain future work.
+
+**Backgrounds** opens the initial background editor. Preview a color, save it
+locally for reuse, then choose **Take Live** to apply it to the current output
+target. Camera buttons or numpad keys return that output to a camera. Saved
+colors are local; image folders, video loops and multi-layer scenes are not yet
+implemented. The lyrics synchronization API and church-account sync are future
+phases and the local library does not currently sync to the cloud.
 
 Private song packs are not part of the repository or installer. The database,
 like pairing credentials, lives in the ignored local `.state` directory.

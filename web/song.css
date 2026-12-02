@@ -12,3 +12,5 @@ body[data-workspace="song"] #songWorkspace{grid-column:1/-1;display:grid;grid-te
 body[data-workspace="song"] .source{grid-template-rows:minmax(0,1fr) 30px 16px}body[data-workspace="song"] .source-meta{padding:2px 5px}body[data-workspace="song"] .source-meta-bottom{margin:0;height:11px}body[data-workspace="song"] .source-stats{height:16px;line-height:11px;padding:1px 5px;font-size:8px}body[data-workspace="song"] .view-zoom{height:calc(100% - 12px);max-height:230px;padding:2px 4px;gap:1px}body[data-workspace="song"] .view-zoom>span[aria-hidden]{display:none}body[data-workspace="song"] .view-zoom input{min-height:12px}body[data-workspace="song"] .view-zoom button{height:23px}
 
 .song-edit-actions{justify-content:flex-end}
+
+#backgroundPreview{height:100px;border:1px solid #40526b;border-radius:6px;background:#000}#backgroundName{background:#0c1522;border:1px solid #35445a;border-radius:5px;color:white;padding:6px}#backgroundsDialog label{margin:10px 0}.background-actions{display:flex;gap:6px;flex-wrap:wrap}#backgroundStatus{min-height:1em}
