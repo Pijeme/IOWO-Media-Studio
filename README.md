@@ -60,11 +60,11 @@ fit with bars and are available for the current session only. Camera buttons or
 numpad keys return that output to a camera. Saved colors are local; image folder
 indexing, persistent image presets, video loops and multi-layer scenes are not
 yet implemented. Under **Settings → Church account**, you can connect a Pastor
-account, check it online, or disconnect this device. The password is entered in
+or Area Overseer account, check it online, or disconnect this device. The password is entered in
 a Windows dialog and is not saved; the device token is protected by Windows
 DPAPI for the current user. Disconnect requires internet access and retains the
-local token if server revocation fails. Area Overseer support requires the
-corresponding website change to be deployed. Song synchronization is not implemented
+local token if server revocation fails. The website accepts Pastor and Area
+Overseer accounts. Song synchronization is not implemented
 yet; connecting an account does not change the local library or setlists.
 
 Private song packs are not part of the repository or installer. The database,

@@ -8,11 +8,11 @@ rejects any `sheet_accounts_cache.position` other than `Pastor` in
 `sex` field as `church_id`. Some overseer records may not have a church ID,
 so expanding the role check alone may still reject a valid overseer.
 
-The website change is prepared in
+The website change was merged in
 [District 4 Tool PR #7](https://github.com/Pijeme/district4-tool/pull/7).
 The PR allows `Area Overseer` and `AO` accounts with a nonempty area, keeps
 existing Pastor account IDs, and scopes overseer accounts to their own username
-and area. It has not yet been merged or deployed to the live website.
+and area. The automatic production deployment completed successfully.
 
 The implementation and review should address:
 
@@ -35,6 +35,5 @@ The implementation and review should address:
 5. Deploy the website change and verify with an authorized AO account. Do not
    put real account passwords or device tokens in source files or test logs.
 
-The existing website checkout with unrelated edits was not modified. The live
-service was not modified. Cloud song synchronization remains a separate
-unfinished desktop feature.
+The existing website checkout with unrelated edits was not modified. Cloud
+song synchronization remains a separate unfinished desktop feature.
