@@ -31,7 +31,10 @@ Select a song and section to display the lyrics on the program immediately.
 Previous and Next navigate lyric pages and update the program. While the Song
 workspace has keyboard focus, Left/Right (or </>) move between pages and
 Up/Down select sections; shortcuts do not run while editing text or a dialog
-is open. **Clear** removes the words while keeping the current background.
+is open. After the final page, Next advances to the following setlist entry;
+select the desired setlist entry when a song appears more than once.
+Select a song and use **Edit selected song** below Add Song to correct lyrics.
+**Clear** removes the words while keeping the current background.
 Camera switches retain the live lyrics. The upper, lower and full-screen
 layouts are fixed; the customizable preset editor is still planned.
 

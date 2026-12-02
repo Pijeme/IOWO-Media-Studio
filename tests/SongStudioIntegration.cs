@@ -34,6 +34,17 @@ internal sealed class SongStudioIntegration : Form {
         await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('clearLyrics').click();document.querySelector('#setlistItems button[title=\"Remove from setlist\"]').click()");
         if(!await WaitFor(async()=>{await Task.Yield();var lists=new SongLibrary(db).Setlists();return lists.Length==1&&((string[])lists[0].GetType().GetProperty("items").GetValue(lists[0],null)).Length==0;}))throw new Exception("Remove from setlist did not save.");
         if(await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('lyricLiveStatus').textContent==='LYRICS CLEAR'")!="true")throw new Exception("Removing an item unexpectedly put lyrics live.");
+        var library=new SongLibrary(db);var second=(System.Collections.Generic.Dictionary<string,object>)library.Get(id);second["songId"]="second-integration-song";second["title"]="Second integration song";var sections=(System.Collections.IList)second["sections"];var first=(System.Collections.Generic.Dictionary<string,object>)sections[0];first["lyrics"]=new string[]{"Another original test line"};library.SaveSong(second);
+        await web.CoreWebView2.ExecuteScriptAsync("chrome.webview.postMessage({type:'songList'});chrome.webview.postMessage({type:'songSetlistSave',id:'integration-list',name:'Integration set',items:['"+id+"','"+id+"','second-integration-song']})");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('#setlistItems .setlist-song').length===3")=="true"))throw new Exception("Repeated-song setlist did not load.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#setlistItems .setlist-song').click()");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('previewLyric').textContent==='An original test line'&&!document.getElementById('nextSection').disabled")=="true"))throw new Exception("First occurrence did not load.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('nextSection').click()");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('#setlistItems .setlist-item')[1].classList.contains('selected')&&!document.getElementById('nextSection').disabled")=="true"))throw new Exception("Next did not select the repeated occurrence.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('selectedSongTitle').textContent==='Second integration song'&&document.getElementById('previewLyric').textContent==='Another original test line'&&document.getElementById('nextSection').disabled")=="true"))throw new Exception("Next shortcut did not advance to the final song and stop there.");
+        if(await web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#songWorkspace .song-column:first-child').contains(document.getElementById('editSong'))")!="true")throw new Exception("Edit song is not in the song library.");
+        Console.WriteLine("Setlist progression including repeated songs and final song: PASS");
         Console.WriteLine("Actual app setlist selection, live lyrics and remove control: PASS");
         Console.WriteLine("Actual app setlist bridge and UI refresh: PASS");
         Console.WriteLine("Actual app song editor persisted to private SQLite: PASS");
