@@ -18,6 +18,25 @@ broadcast continuity should be tested before relying on it for a live event.
 Phone-to-laptop video is designed to stay on the local network; broadcasting
 to Facebook requires internet access.
 
+## Song Mode: preparation milestone
+
+Song Mode provides an offline SQLite song library, text/language/artist search,
+song editing, sections and arrangements, and local worship setlists. Import a
+version-1 Master Lyrics JSON or an individual language pack via **Import JSON**;
+choose the language to import or select all languages present in the file.
+When a compatible `manifest.json` is alongside the file, its size and checksum
+are checked. Imports reject conflicting existing IDs to protect local edits.
+
+Lyrics preview navigation is available for preparation. Lyric output, Take
+Live, independent LED wall output, remote controllers, church-account sync and
+Sermon Mode are future milestones and are not active in this build. The camera
+program and virtual webcam remain independent of song preparation.
+
+Private song packs are not part of the repository or installer. The database,
+like pairing credentials, lives in the ignored local `.state` directory.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for implemented boundaries and planned
+extension points.
+
 ## Build and setup
 
 Windows 11, Microsoft Edge WebView2 Runtime and PowerShell are required. From
@@ -43,6 +62,7 @@ script and are excluded from the repository.
 ## Verification
 
 After building, run `build\ProtocolTests.exe` and `build\BrowserTests.exe`.
+Run `build\SongLibraryTests.exe` for offline database/import checks.
 The network tests require the local network and certificate setup; see
 `scripts\Test-Loopback.ps1` for the local simulated-phone test.
 

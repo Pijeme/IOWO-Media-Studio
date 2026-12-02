@@ -1,0 +1,34 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.WinForms;
+using Iowo;
+internal sealed class SongStudioIntegration : Form {
+    private readonly string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,".."));
+    private string sandbox;
+    private StudioForm app;
+    private WebView2 web;
+    [STAThread] private static int Main(){Application.EnableVisualStyles();Application.Run(new SongStudioIntegration());return Environment.ExitCode;}
+    public SongStudioIntegration(){Opacity=0;ShowInTaskbar=false;Load+=async(s,e)=>await Run();}
+    private async Task<bool> WaitFor(Func<Task<bool>> check){for(int i=0;i<60;i++){if(await check())return true;await Task.Delay(150);}return false;}
+    private async Task Run(){try{
+        sandbox=Path.Combine(Path.GetTempPath(),"iowo-song-app-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.Combine(sandbox,"web"));Directory.CreateDirectory(Path.Combine(sandbox,".state"));
+        foreach(var file in Directory.GetFiles(Path.Combine(root,"web")))File.Copy(file,Path.Combine(sandbox,"web",Path.GetFileName(file)));
+        app=new StudioForm(sandbox);app.Opacity=0;app.ShowInTaskbar=false;app.Show();
+        web=(WebView2)typeof(StudioForm).GetField("browser",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(app);
+        if(!await WaitFor(async()=>web.CoreWebView2!=null&&await web.CoreWebView2.ExecuteScriptAsync("typeof window.iowoSongWorkspace")=="\"object\""))throw new Exception("App did not initialize.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click();document.getElementById('addSong').click();document.getElementById('editTitle').value='Integration test song';document.getElementById('editArtist').value='Integration artist';const a=document.querySelector('#editSections textarea');a.value='An original test line';a.dispatchEvent(new Event('input'));document.getElementById('saveSong').click()");
+        string db=Path.Combine(sandbox,".state","songs.db");
+        if(!await WaitFor(async()=>{await Task.Yield();return File.Exists(db)&&new SongLibrary(db).List("Integration test song","","").Length==1;}))throw new Exception("Song editor did not persist through the actual app bridge.");
+        var song=new SongLibrary(db).List("Integration test song","","")[0];string id=Convert.ToString(song.GetType().GetProperty("id").GetValue(song,null));
+        await web.CoreWebView2.ExecuteScriptAsync("chrome.webview.postMessage({type:'songSetlistSave',id:'integration-list',name:'Integration set',items:['"+id+"']})");
+        if(!await WaitFor(async()=>{await Task.Yield();return new SongLibrary(db).Setlists().Length==1;}))throw new Exception("Setlist did not persist through the actual app bridge.");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('setlistSelect').textContent.includes('Integration set')")=="true"))throw new Exception("Saved setlist did not reach the user interface.");
+        Console.WriteLine("Actual app setlist bridge and UI refresh: PASS");
+        Console.WriteLine("Actual app song editor persisted to private SQLite: PASS");
+        Close();Environment.ExitCode=0;
+    }catch(Exception error){Console.Error.WriteLine("FAIL "+error);Environment.ExitCode=1;Close();}}
+    protected override void OnFormClosed(FormClosedEventArgs e){if(app!=null)app.Close();base.OnFormClosed(e);try{if(!String.IsNullOrEmpty(sandbox)&&Path.GetFileName(sandbox).StartsWith("iowo-song-app-test-",StringComparison.Ordinal)&&Path.GetFullPath(sandbox).StartsWith(Path.GetFullPath(Path.GetTempPath()),StringComparison.OrdinalIgnoreCase))Directory.Delete(sandbox,true);}catch(IOException){}}
+}

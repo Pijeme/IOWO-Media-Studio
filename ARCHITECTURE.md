@@ -1,0 +1,48 @@
+# Media Studio architecture and staged work
+
+The active camera compositor, phone pairing, network transport and virtual
+camera remain the live path. The Song workspace runs in the same WebView and
+does not restart that path when switching workspaces. Song preparation does
+not put lyrics on air in this milestone. The existing program output continues
+to show the camera compositor.
+
+## Implemented boundaries
+
+- **Song library:** `SongLibrary` owns versioned local SQLite storage. Songs
+  retain their stable IDs and complete source JSON; sections and arrangement
+  order are also indexed separately. Local setlists reference song IDs, not
+  copied lyric strings. Import validates the full input before a transaction,
+  checks an accompanying version-1 manifest when present, and rejects changes
+  that would overwrite existing song edits.
+- **Desktop bridge:** `StudioForm` owns file selection and database calls.
+  The web workspace asks for song/list operations through the existing local
+  host message bridge. File paths and private database contents are not sent
+  to remote phones.
+- **Song workspace:** `web/song.js` manages library, song editor, local
+  setlists, and a preparation-only section preview. Its state is separate
+  from camera and program state. Unimplemented on-air controls are disabled.
+- **Schema extension points:** SQLite tables are reserved for lyric presets,
+  scenes, settings, sync queue/history and pending submissions. Reserved tables
+  do not imply those features or online synchronization are implemented.
+
+## Future contracts
+
+Later phases should use stable, typed content references (song section, Bible
+verse, slide or media item) and a shared progression cursor. Preview state
+should be separate from each output's committed program state. Take Live must
+be an explicit transition. LED and Facebook outputs should each have their own
+composition and styling while following the same approved content progression.
+Scene layers and background sources should be independent of content progression
+so camera changes and announcements cannot advance or clear lyrics.
+
+Remote controllers should receive only the commands permitted for their role:
+presentation progression, Facebook composition, or LED composition. Pairing
+must use laptop approval and local transport. Account tokens belong in
+Windows-protected storage, never the browser, camera signaling or logs.
+Setlist synchronization needs account scoping, an outbox, version checks and
+visible conflict handling. The lyrics download API is not yet available.
+
+Sermon, announcements, additional output orientations, audio, updates and
+service preparation should build on those boundaries in later phases, after
+their individual behaviors and compatibility are tested. Windows 10 virtual
+camera support has not been implemented.

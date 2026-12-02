@@ -10,7 +10,7 @@ internal static class BrowserTests {
     private sealed class TestForm : Form {
         private readonly WebView2 web=new WebView2();
         private readonly string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,".."));
-        private CoreWebView2SharedBuffer buffer;private bool testing;private int frames;private bool settingsSaveOk;private int pairingChecks;
+        private CoreWebView2SharedBuffer buffer;private bool testing;private int frames;private bool settingsSaveOk;private int pairingChecks;private bool songSaveReceived,setlistSaveReceived;
         public TestForm(){Width=1280;Height=1000;Opacity=0;ShowInTaskbar=false;web.Dock=DockStyle.Fill;Controls.Add(web);Load+=async(s,e)=>await Run();}
         private async Task Run(){try{
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","test-webview"),new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
@@ -28,6 +28,15 @@ internal static class BrowserTests {
                     pairingChecks++;
                     if(pairingChecks<3)web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"pairingBlocked\",\"lanMissing\":true,\"message\":\"Connect the laptop to your router with a LAN cable, then check again.\"}");
                     else web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"pairingReady\",\"title\":\"1 · Test phone\",\"certificateUrl\":\"http://192.168.1.40:8080/\",\"url\":\"https://192.168.1.40:8443/phone.html#camera=1&token=test\"}");
+                }else if(json.Contains("\"songSave\"")){
+                    var saved=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);
+                    var song=(System.Collections.Generic.Dictionary<string,object>)saved["song"];var order=(System.Collections.ArrayList)song["arrangement"];songSaveReceived=Convert.ToString(song["title"])=="Local test song"&&Convert.ToString(song["artist"])=="Test artist"&&order.Count==2&&Convert.ToString(order[0])=="Section 2";
+                    web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"songSaved\",\"id\":\""+song["songId"]+"\"}");
+                }else if(json.Contains("\"songSetlistSave\"")){
+                    var saved=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);
+                    setlistSaveReceived=Convert.ToString(saved["id"])=="fixture-list"&&((System.Collections.ArrayList)saved["items"]).Count==1;
+                }else if(json.Contains("\"songGet\"")){
+                    web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"songDetails\",\"song\":{\"songId\":\"fixture-song\",\"title\":\"Fixture song\",\"artist\":\"Fixture artist\",\"language\":\"English\",\"sections\":[{\"id\":\"Verse 1\",\"lyrics\":[\"A made-up test line\"]},{\"id\":\"Chorus\",\"lyrics\":[\"Another test line\"]}],\"arrangement\":[\"Verse 1\",\"Chorus\"]}}");
                 }else if(json.Contains("\"saveDevices\"")){
                     var saved=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);
                     var rows=(System.Collections.ArrayList)saved["devices"];settingsSaveOk=rows.Count==9;
@@ -35,11 +44,11 @@ internal static class BrowserTests {
                     var first=(System.Collections.Generic.Dictionary<string,object>)rows[0];settingsSaveOk&=Convert.ToInt32(first["Resolution"])==540&&Convert.ToInt32(first["Bitrate"])==1500000&&(string)first["FacingMode"]=="user";
                     Console.WriteLine("Merged camera settings save payload: "+(settingsSaveOk?"PASS":"FAIL"));
                 }else if(json.Contains("\"testResult\"")){
-                    bool pointerOk=await CheckViewPointerInteraction();bool layoutOk=await CheckLayoutSizes();
+                    bool songUiOk=await CheckSongInterface();bool pointerOk=await CheckViewPointerInteraction();bool layoutOk=await CheckLayoutSizes();
                     File.WriteAllText(Path.Combine(root,".state","browser-results.json"),json);
                     using(var image=File.Create(Path.Combine(root,".state","studio-preview.png")))await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
                     var result=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);
-                    bool ok=Convert.ToBoolean(result["ok"]) && frames>3 && Marshal.ReadByte(buffer.Buffer,3)==255 && layoutOk && settingsSaveOk && pointerOk;
+                    bool ok=Convert.ToBoolean(result["ok"]) && frames>3 && Marshal.ReadByte(buffer.Buffer,3)==255 && layoutOk && settingsSaveOk && pointerOk && songUiOk;
                     Console.WriteLine("Browser render/crossfade/QR/shared-buffer checks: "+(ok?"PASS":"FAIL")+"; published frames: "+frames);
                     Console.WriteLine(json);Environment.ExitCode=ok?0:1;Close();
                 }
@@ -47,6 +56,17 @@ internal static class BrowserTests {
             web.Source=new Uri("https://studio.iowo.local/studio.html");
             var timer=new Timer{Interval=45000};timer.Tick+=(s,e)=>{Console.Error.WriteLine("Browser tests timed out");Environment.ExitCode=1;timer.Stop();Close();};timer.Start();
         }catch(Exception error){Console.Error.WriteLine(error);Environment.ExitCode=1;Close();}}
+        private async Task<bool> CheckSongInterface(){
+            await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click()");
+            web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"songLibrary\",\"songs\":[{\"id\":\"fixture-song\",\"title\":\"Fixture song\",\"artist\":\"Fixture artist\",\"language\":\"English\"},{\"id\":\"fixture-other\",\"title\":\"Gugma fixture\",\"artist\":\"Other artist\",\"language\":\"Cebuano\"}],\"setlists\":[{\"id\":\"fixture-list\",\"name\":\"Sunday test\",\"items\":[]}]}");await Task.Delay(150);
+            string checks=await web.CoreWebView2.ExecuteScriptAsync("(()=>{const q=document.getElementById('songSearch');q.value='gugma';q.dispatchEvent(new Event('input'));const found=document.querySelectorAll('#songList .song-item');const filtered=found.length===1&&found[0].textContent==='Gugma fixture';q.value='';q.dispatchEvent(new Event('input'));document.querySelector('#songList .song-item').click();return filtered})()");
+            await Task.Delay(150);bool details=await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('songSections').textContent.includes('A made-up test line')")=="true";
+            bool preview=await web.CoreWebView2.ExecuteScriptAsync("(()=>{document.getElementById('nextSection').click();const next=document.getElementById('previewLyric').textContent==='Another test line';document.getElementById('previousSection').click();return next&&document.getElementById('previewLyric').textContent==='A made-up test line'&&document.querySelector('.song-actions button[title]')?.disabled})()")=="true";
+            await web.CoreWebView2.ExecuteScriptAsync("(()=>{const dt=new DataTransfer(),item=document.querySelector('#songList .song-item'),list=document.getElementById('setlistItems');item.dispatchEvent(new DragEvent('dragstart',{dataTransfer:dt,bubbles:true}));list.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true}));document.getElementById('addSong').click();document.getElementById('editTitle').value='Local test song';document.getElementById('editArtist').value='Test artist';const lines=document.querySelector('#editSections textarea');lines.value='A line made for testing';lines.dispatchEvent(new Event('input'));document.getElementById('addSection').click();document.getElementById('arrangementChoice').value='Section 2';document.getElementById('addArrangement').click();const a=document.querySelectorAll('#editArrangement .arrangement-item'),move=new DataTransfer();a[0].dispatchEvent(new DragEvent('dragstart',{dataTransfer:move,bubbles:true}));a[1].dispatchEvent(new DragEvent('drop',{dataTransfer:move,bubbles:true}));document.getElementById('saveSong').click()})()");await Task.Delay(250);
+            bool ok=checks=="true"&&details&&preview&&songSaveReceived&&setlistSaveReceived;
+            Console.WriteLine("Song search, preview, editor and drag-and-drop arrangements/setlist: "+(ok?"PASS":"FAIL"));
+            await web.CoreWebView2.ExecuteScriptAsync("if(document.getElementById('songEditor').open)document.getElementById('songEditor').close();document.getElementById('liveMode').click()");return ok;
+        }
         private async Task<bool> CheckViewPointerInteraction(){
             await web.CoreWebView2.ExecuteScriptAsync("iowoTest.toggleDemo(true);iowoTest.select(1);if(!iowoTest.activeView().locked)document.getElementById('viewLock').click()");
             var raw=await web.CoreWebView2.ExecuteScriptAsync("(()=>{const r=iowoTest.canvas.getBoundingClientRect();return {x:r.left+r.width*.4,y:r.top+r.height*.4}})()");
@@ -86,6 +106,12 @@ internal static class BrowserTests {
                     if(size[0]==984&&tab=="cameras")using(var image=File.Create(Path.Combine(root,".state","settings-preview.png")))await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
                 }
                 await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('settingsDialog').close()");
+                await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click()");await Task.Delay(50);
+                var songLayout=await web.CoreWebView2.ExecuteScriptAsync(File.ReadAllText(Path.Combine(root,"tests","layout-checks.js")));
+                var songParsed=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(songLayout);
+                bool songOk=Convert.ToBoolean(songParsed["ok"]);all&=songOk;Console.WriteLine("Song workspace "+size[0]+"x"+size[1]+": "+(songOk?"PASS":"FAIL "+songLayout));
+                if(size[0]==1280)using(var image=File.Create(Path.Combine(root,".state","song-workspace-preview.png")))await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
+                await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('liveMode').click()");
             }
             await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride","{}");
             await web.CoreWebView2.ExecuteScriptAsync("(()=>{const d=iowoTest.devices().sort((a,b)=>a.slot-b.slot);d.forEach((x,i)=>x.paired=i<2);iowoTest.applyDevices(d)})()");await Task.Delay(60);

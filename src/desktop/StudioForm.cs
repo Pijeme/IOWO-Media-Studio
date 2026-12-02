@@ -19,7 +19,7 @@ namespace Iowo {
             AppDomain.CurrentDomain.UnhandledException+=(s,e)=>AppLog.Write(Path.Combine(root,".state","startup.log"),Convert.ToString(e.ExceptionObject));
             try { using(var singleInstance=new System.Threading.Mutex(true,"Local\\IOWOLiveStudio",out created)) {
                 if(!created){MessageBox.Show("IOWO Media Studio is already running.");return;}
-                Application.Run(new StudioForm(root,Array.IndexOf(args,"--smoke")>=0));
+                Application.Run(new StudioForm(root,Array.IndexOf(args,"--smoke")>=0,Array.IndexOf(args,"--song-screenshot")>=0));
             }}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),error.ToString());MessageBox.Show(error.Message,"IOWO Media Studio could not start");}
         }
         private static bool created;
@@ -32,18 +32,22 @@ namespace Iowo {
         private LocalServer server;
         private NetworkConfig network;
         private readonly DeviceStore devices;
+        private SongLibrary songLibrary;
+        private SongLibrary Songs(){return songLibrary??(songLibrary=new SongLibrary(Path.Combine(root,".state","songs.db")));}
+        private void PostSongs(){Post(new{type="songLibrary",songs=Songs().List("","",""),setlists=Songs().Setlists()});}
         private string networkError="Phone setup has not been configured. Run scripts\\Setup-Network.ps1.";
         private readonly Dictionary<int,int> shortcuts=new Dictionary<int,int>();
         private bool rendererReady,closing;
         private bool editingSettings;
         private readonly bool smoke;
+        private readonly bool songScreenshot;
         private int smokeFrames;
         private readonly Stopwatch smokeClock=new Stopwatch();
         private string shortcutStatus="";
         [DllImport("user32.dll",SetLastError=true)] private static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window,int id);
-        public StudioForm(string folder,bool smokeTest=false) {
-            smoke=smokeTest;if(smoke){Opacity=0;ShowInTaskbar=false;}
+        public StudioForm(string folder,bool smokeTest=false,bool captureSong=false) {
+            smoke=smokeTest;songScreenshot=captureSong;if(smoke||songScreenshot){Opacity=0;ShowInTaskbar=false;}
             root=folder;Text="IOWO Media Studio — Prototype";
             var workingArea=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1240,workingArea.Width);Height=Math.Min(860,workingArea.Height);
@@ -101,6 +105,7 @@ namespace Iowo {
                     Post(new{type="config",error=networkError,network=network==null?null:new {Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort},operatorToken=server==null?"":server.OperatorToken,
                         phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,installed=mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
+                    if(songScreenshot)CaptureSongScreenshot();
                 }else if(type=="frame") {
                     mailbox.Publish(shared.Buffer);Post(new{type="frameAck"});
                     if(smoke){
@@ -109,6 +114,24 @@ namespace Iowo {
                             var report=new{ok=true,frames=smokeFrames,programFps=60.0/smokeClock.Elapsed.TotalSeconds,shortcuts=shortcutStatus,mailbox=mailbox.Path,ethernetConnected=LanConnection.HasEthernet()};
                             File.WriteAllText(Path.Combine(root,".state","app-smoke.json"),Json.Encode(report));Close();
                         }
+                    }
+                }else if(type=="songList"){
+                    PostSongs();
+                }else if(type=="songGet"){
+                    Post(new{type="songDetails",song=Songs().Get(Json.Text(message,"id"))});
+                }else if(type=="songSave"){
+                    Songs().SaveSong(message["song"]);PostSongs();Post(new{type="songSaved",id=Json.Text((Dictionary<string,object>)message["song"],"songId")});
+                }else if(type=="songSetlistSave"){
+                    var raw=message["items"] as System.Collections.IList;if(raw==null)throw new ArgumentException("Setlist items must be a list.");var items=new string[raw.Count];for(int i=0;i<raw.Count;i++)items[i]=Convert.ToString(raw[i]);Songs().SaveSetlist(Json.Text(message,"id"),Json.Text(message,"name"),items);PostSongs();Post(new{type="songImportResult",message="Setlist saved."});
+                }else if(type=="songSetlistDelete"){
+                    Songs().DeleteSetlist(Json.Text(message,"id"));PostSongs();Post(new{type="songImportResult",message="Setlist deleted."});
+                }else if(type=="songImport"){
+                    string language=Json.Text(message,"language");
+                    using(var picker=new OpenFileDialog{Title="Choose Master Lyrics JSON",Filter="JSON files (*.json)|*.json",CheckFileExists=true,Multiselect=false}){
+                        if(picker.ShowDialog(this)!=DialogResult.OK){Post(new{type="songImportResult",message="Import cancelled."});return;}
+                        string file=picker.FileName;Post(new{type="songImportResult",message="Importing songs…"});
+                        var library=Songs();int count=await Task.Run(()=>library.Import(file,language));
+                        Post(new{type="songImportResult",message="Imported "+count+" songs."});PostSongs();
                     }
                 }else if(type=="pairPhone"){
                     int slot=Convert.ToInt32(message["slot"]);if(slot<1||slot>DeviceStore.Capacity)return;
@@ -139,7 +162,15 @@ namespace Iowo {
                 }else if(type=="editingSettings"){
                     editingSettings=Convert.ToBoolean(message["open"]);ConfigureShortcuts(!editingSettings&&devices.Snapshot().ShortcutsEnabled);
                 }
-            }catch(Exception error){Post(new{type="error",message=error.Message});}
+            }catch(Exception error){string failedType="";try{failedType=Json.Text(Json.Decode(args.WebMessageAsJson),"type");}catch{}if(failedType.StartsWith("song",StringComparison.Ordinal))Post(new{type="songImportResult",message="Song library: "+error.Message});else Post(new{type="error",message=error.Message});}
+        }
+        private async void CaptureSongScreenshot(){
+            try{await Task.Delay(600);await browser.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click()");await Task.Delay(700);
+                using(var file=File.Create(Path.Combine(root,".state","song-app-screenshot.png")))await browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+                await browser.CoreWebView2.ExecuteScriptAsync("document.querySelector('#songList .song-item')?.click()");await Task.Delay(500);
+                using(var file=File.Create(Path.Combine(root,".state","song-preview-screenshot.png")))await browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+            }catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),"Song screenshot: "+error.Message);}
+            finally{Close();}
         }
         private Task<Tuple<int,string>> RunCamera(string command){return Task.Run(()=>{
             string installed=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"IOWO Live Studio","IOWOCamera.exe");

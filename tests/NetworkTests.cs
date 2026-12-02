@@ -119,6 +119,10 @@ internal static class NetworkTests {
             if(fullView!="true")throw new Exception("Mobile camera does not fill the browser viewport.");
             var firstConnection=(await Connections()).First(c=>Json.Text(c,"camera")=="1");
             await studio.CoreWebView2.ExecuteScriptAsync("iowoTest.select(1)");await Task.Delay(400);
+            var framesBefore=published;await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click()");await Task.Delay(1200);
+            if(published<=framesBefore||await studio.CoreWebView2.ExecuteScriptAsync("iowoTest.switcher.active")!="1"||(await Connections()).Count(c=>Json.Text(c,"state")=="connected"&&Convert.ToBoolean(c["live"]))!=cameraCount)throw new Exception("Song Mode interrupted the live camera output.");
+            await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('liveMode').click()");
+            Console.WriteLine("Song/Live mode switching keeps both phone cameras and output active: PASS");
             await phones[0].CoreWebView2.ExecuteScriptAsync("(()=>{const t=stream.getVideoTracks()[0];window.zoomMock={track:t,cap:t.getCapabilities,settings:t.getSettings,apply:t.applyConstraints,value:1};t.getCapabilities=()=>({zoom:{min:.5,max:3,step:.1}});t.getSettings=()=>({zoom:window.zoomMock.value});t.getConstraints=()=>({width:{ideal:640},advanced:[{exposureMode:'continuous'}]});t.applyConstraints=async c=>{if(c.width.ideal!==640||c.advanced[0].exposureMode!=='continuous')throw Error('Lost existing constraints');window.zoomMock.value=c.advanced[c.advanced.length-1].zoom;};reportCameraZoom()})()");
             bool zoomAvailable=false;for(int i=0;i<20;i++){await Task.Delay(100);if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('zoomMode').textContent==='Phone zoom'")=="true"){zoomAvailable=true;break;}}
             if(!zoomAvailable)throw new Exception("Phone zoom capability did not reach Studio.");

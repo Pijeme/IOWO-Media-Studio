@@ -10,6 +10,11 @@ build/
 /DISCUSSION_NOTES.txt
 /PROJECT_PLAN.txt
 /ORIGINAL_PLAN.txt
+/Lyrics/
+**/master_lyrics.json
+**/cebuano.json
+**/english.json
+**/tagalog.json
 .codex_video_inspect/
 vendor/webview2/
 .codex_video_inspect/
