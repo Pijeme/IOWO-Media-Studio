@@ -3,9 +3,11 @@ const $=id=>document.getElementById(id),host=window.chrome.webview;
 const slots=Array.from({length:9},(_,i)=>i+1),canvas=$('program'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
 const previous=document.createElement('canvas');previous.width=1280;previous.height=720;const old=previous.getContext('2d',{alpha:false});
 const background=document.createElement('canvas');background.width=1280;background.height=720;const backgroundContext=background.getContext('2d',{alpha:false});
+const ledCanvas=document.createElement('canvas');ledCanvas.width=1280;ledCanvas.height=720;const ledContext=ledCanvas.getContext('2d',{alpha:false,willReadFrequently:true});
 const sources=new Map(),demos={},sourceColors=['#124b62','#5b2749','#254e37','#553e21','#303b70','#4c315f','#275258','#644144','#3b4e28'];
 let devices=slots.map(slot=>({id:'slot-'+slot,slot,name:'Camera '+slot,rotation:0,landscape:true,framing:'fit',paired:false}));
 let config=null,socket=null,shared=null,frameBusy=false,demo=false,closed=false,lastRender=0,frames=0,published=0,rateStart=performance.now(),settingsDirty=false,totalPublished=0;
+let ledShared=null,ledActive=false,ledDeviceId=null,lastLedPaint=0,ledFrameReady=false;
 let quickDeviceId=null,quickSaving=false,pendingPairSlot=null;
 let lastViewTime=0,dragView=null,sliderView=null,lastViewControlsKey=null;
 const bySlot=slot=>sources.get(devices.find(d=>d.slot===slot)?.id);
@@ -15,9 +17,9 @@ const send=message=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.str
 function buildCards(){for(const slot of slots){
   const card=document.createElement('article');card.className='source';card.id='source'+slot;
   card.innerHTML=`<button class="source-preview" data-camera="${slot}" title="Switch to camera ${slot}"><div class="source-media" id="media${slot}"></div><span class="empty" id="empty${slot}">${String(slot).padStart(2,'0')}<small>Waiting for phone</small></span><span class="source-tally" id="tally${slot}">STANDBY</span></button><div class="source-meta"><strong class="source-name" id="name${slot}"></strong><div class="source-meta-bottom"><small id="status${slot}">Disconnected</small></div></div><div class="source-stats" id="stats${slot}">Waiting for phone</div>`;
-  card.querySelector('[data-camera]').onclick=()=>select(slot);$('sourceGrid').appendChild(card);
+  card.querySelector('[data-camera]').onclick=()=>selectTarget(slot);$('sourceGrid').appendChild(card);
   const test=document.createElement('canvas');test.width=640;test.height=360;test.id='demo'+slot;test.hidden=true;demos[slot]=test;
-  const button=document.createElement('button');button.id='switch'+slot;button.title='Camera '+slot;button.innerHTML=`<kbd>${slot}</kbd>`;button.onclick=()=>select(slot);$('switchControls').appendChild(button);
+  const button=document.createElement('button');button.id='switch'+slot;button.title='Camera '+slot;button.innerHTML=`<kbd>${slot}</kbd>`;button.onclick=()=>selectTarget(slot);$('switchControls').appendChild(button);
   const option=document.createElement('option');option.value=slot;option.textContent=slot;$('legacySlot').appendChild(option);
 }}
 function sourceFor(device){let source=sources.get(device.id);if(!source){const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.muted=true;video.disablePictureInPicture=true;video.setAttribute('playsinline','');video.setAttribute('muted','');source={id:device.id,device,video,demo:demos[device.slot],patternSlot:device.slot,view:IOWOView.create(),previewRotation:null,pc:null,live:false,lastFrame:0,queue:[],lastStats:null,generation:0,signalQueue:Promise.resolve()};video.addEventListener('resize',()=>orientSource(source));video.addEventListener('loadedmetadata',()=>orientSource(source));sources.set(device.id,source);}source.device=device;return source;}
@@ -49,7 +51,7 @@ function tally(){
   const active=bySlot(switcher.active)?.device;$('onAir').textContent=active?`${active.slot} · ${active.name}`:'STANDBY';$('onAir').classList.toggle('live',!!active);
   for(const slot of slots){const s=bySlot(slot);$('source'+slot).classList.toggle('active',switcher.active===slot);$('switch'+slot).classList.toggle('active',switcher.active===slot);$('tally'+slot).textContent=switcher.active===slot?'ON AIR':'STANDBY';if(s)send({type:'tally',deviceId:s.id,camera:slot,onAir:switcher.active===slot});}
   refreshQuickCapture();
-  refreshViewControls();refreshPhoneZoom();
+  refreshViewControls();refreshPhoneZoom();updateOutputControls();
 }
 function activeView(){return bySlot(switcher.active)?.view;}
 function usesPhoneZoom(source){return !!source&&!demo&&!source.zoomFailed&&source.phoneZoom?.supported&&source.pc?.connectionState==='connected';}
@@ -110,6 +112,8 @@ function saveQuickCapture(){if(!quickDeviceId||quickSaving)return;const device=d
   notice(`Applying camera settings to ${device.slot} · ${device.name}…`);host.postMessage(change);
 }
 function select(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const result=switcher.select(slot,performance.now());if(result.error){notice(result.error,true);return;}if(result.changed){endViewInteraction();old.drawImage(background,0,0);if(slot)quickDeviceId=bySlot(slot)?.id;tally();if(slot)notice(usesPhoneZoom(bySlot(slot))?'Using phone camera zoom.':'Using digital zoom.');}}
+function selectTarget(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const separate=$('outputMode').value==='separate',target=separate?$('outputTarget').value:'facebook';if(slot&&!switcher.available(slot)){notice('That camera is not connected. The current output is unchanged.',true);return;}if(target==='facebook'||target==='both')select(slot);if(separate&&(target==='led'||target==='both')){ledDeviceId=slot?bySlot(slot).id:null;lastLedPaint=0;updateOutputControls();notice(slot?'LED wall camera '+slot+' selected.':'LED wall set to standby.');}}
+function updateOutputControls(){const separate=$('outputMode').value==='separate',source=ledDeviceId?sources.get(ledDeviceId):null;$('outputTarget').disabled=!separate;$('ledLyricLayout').disabled=!separate;$('outputInfo').textContent=separate?'Facebook: '+(switcher.active?'camera '+switcher.active:'standby')+' · LED: '+(source?'camera '+source.device.slot:'standby')+' · Camera target: '+$('outputTarget').selectedOptions[0].textContent:'Both displays show the same program.';$('outputQuick').textContent=separate?'FB '+(switcher.active||'–')+' · LED '+(source?.device.slot||'–')+' · Target: '+$('outputTarget').selectedOptions[0].textContent:'';}
 function paintStandby(context){context.fillStyle='#0b1422';context.fillRect(0,0,1280,720);context.strokeStyle='#1d3047';context.lineWidth=1;for(let x=0;x<1280;x+=80){context.beginPath();context.moveTo(x,0);context.lineTo(x,720);context.stroke();}context.fillStyle='#67e4c2';context.fillRect(570,237,140,5);context.textAlign='center';context.fillStyle='#eef5ff';context.font='600 56px Segoe UI';context.fillText('IOWO MEDIA STUDIO',640,340);context.fillStyle='#9aadc6';context.font='24px Segoe UI';context.fillText('STANDBY',640,395);context.font='18px Segoe UI';context.fillText('16:9 LANDSCAPE · SELECT NUMPAD 1–9',640,450);context.textAlign='left';}
 function paintDemo(source,now){const slot=source.patternSlot,d=source.demo.getContext('2d');d.fillStyle=sourceColors[slot-1];d.fillRect(0,0,640,360);d.fillStyle=slot%2?'#4cd9c0':'#ffbd7b';d.beginPath();d.arc(320+Math.sin(now/1100+slot)*180,175,65,0,Math.PI*2);d.fill();d.fillStyle='#fff';d.font='600 34px Segoe UI';d.fillText('TEST CAMERA '+slot,32,57);d.font='18px Segoe UI';d.fillText('16:9 landscape',32,310);d.fillText((now/1000).toFixed(1)+' s',510,310);}
 function render(now,force=false){
@@ -120,7 +124,7 @@ function render(now,force=false){
   if(current){ctx.fillStyle='#000';ctx.fillRect(0,0,1280,720);IOWOFraming.draw(ctx,demo?current.demo:current.video,{...current.device,...current.view,zoom:usesPhoneZoom(current)?1:current.view.zoom});}else paintStandby(ctx);
   const progress=switcher.progress(now);if(progress<1){ctx.globalAlpha=1-progress;ctx.drawImage(previous,0,0);ctx.globalAlpha=1;}
   backgroundContext.drawImage(canvas,0,0);window.iowoSongWorkspace?.drawLyrics(ctx);
-  if(shared&&!frameBusy){shared.set(ctx.getImageData(0,0,1280,720).data);frameBusy=true;host.postMessage({type:'frame'});published++;totalPublished++;}
+  if(shared&&!frameBusy){const separate=ledActive&&$('outputMode').value==='separate'&&!!ledShared;if(separate&&(!ledFrameReady||now-lastLedPaint>=67)){const ledSource=ledDeviceId?sources.get(ledDeviceId):null;if(ledSource&&switcher.available(ledSource.device.slot)){ledContext.fillStyle='#000';ledContext.fillRect(0,0,1280,720);IOWOFraming.draw(ledContext,demo?ledSource.demo:ledSource.video,{...ledSource.device,...ledSource.view,zoom:usesPhoneZoom(ledSource)?1:ledSource.view.zoom});}else paintStandby(ledContext);window.iowoSongWorkspace?.drawLyrics(ledContext,$('ledLyricLayout').value);ledShared.set(ledContext.getImageData(0,0,1280,720).data);lastLedPaint=now;ledFrameReady=true;}shared.set(ctx.getImageData(0,0,1280,720).data);frameBusy=true;host.postMessage({type:'frame',ledSeparate:separate&&ledFrameReady});published++;totalPublished++;}
   frames++;if(now-rateStart>=1000){$('frameRate').textContent=`Program ${(frames*1000/(now-rateStart)).toFixed(1)} FPS · Published ${(published*1000/(now-rateStart)).toFixed(1)} FPS`;frames=0;published=0;rateStart=now;}
 }
 function loop(now){render(now);requestAnimationFrame(loop);}
@@ -238,16 +242,17 @@ function message(m){
   else if(m.type==='pairingBlocked'){$('lanTitle').textContent=m.lanMissing?'LAN connection required':'Phone network needs attention';$('lanMessage').textContent=m.message;editing(true);if(!$('lanDialog').open)$('lanDialog').showModal();}
   else if(m.type==='pairingReady')showPairing(m);
   else if(m.type==='frameAck')frameBusy=false;
-  else if(m.type==='switch')select(m.camera);
+  else if(m.type==='switch')selectTarget(m.camera);
   else if(m.type==='shortcuts')$('shortcutStatus').textContent=m.status;
   else if(m.type==='settingsSaved'){$('settingsStatus').textContent=m.message;notice(m.message);settingsDirty=false;}
   else if(m.type==='captureSaved'){quickSaving=false;applyDevices(devices.map(d=>d.id===m.deviceId?{...d,resolution:m.resolution,bitrate:m.bitrate,facingMode:m.facingMode}:d));notice(m.message);}
   else if(m.type==='error'){quickSaving=false;refreshQuickCapture();notice(m.message,true);$('settingsStatus').textContent=m.message;}
   else if(m.type==='cameraResult'){$('startCamera').disabled=!config.installed;$('stopCamera').disabled=false;$('cameraStatus').textContent=m.ok?(m.command==='start'?'Running · 16:9 landscape output':m.command==='stop'?'Virtual camera stopped':m.message):m.message;notice(m.ok?m.message:'Camera operation failed: '+m.message,!m.ok);}
-  else if(m.type==='ledDisplays'){const picker=$('ledDisplay'),selected=m.selected||picker.value;picker.replaceChildren();if(!m.displays.length)picker.appendChild(option('','No LED display'));for(const display of m.displays)picker.appendChild(option(display.id,display.name));if([...picker.options].some(o=>o.value===selected))picker.value=selected;$('startLed').disabled=!!m.active||!picker.value;$('stopLed').disabled=!m.active;picker.disabled=!!m.active;}
+  else if(m.type==='ledDisplays'){ledActive=!!m.active;lastLedPaint=0;const picker=$('ledDisplay'),selected=m.selected||picker.value;picker.replaceChildren();if(!m.displays.length)picker.appendChild(option('','No LED display'));for(const display of m.displays)picker.appendChild(option(display.id,display.name));if([...picker.options].some(o=>o.value===selected))picker.value=selected;$('startLed').disabled=!!m.active||!picker.value;$('stopLed').disabled=!m.active;picker.disabled=!!m.active;}
 }
-host.addEventListener('sharedbufferreceived',event=>{shared=new Uint8Array(event.getBuffer());});host.addEventListener('message',event=>message(event.data));
-buildCards();applyDevices(devices);$('standby').onclick=()=>select(0);$('demoButton').onclick=()=>toggleDemo();$('settingsButton').onclick=openSettings;$('saveSettings').onclick=saveSettings;
+host.addEventListener('sharedbufferreceived',event=>{if(event.additionalData?.output==='led')ledShared=new Uint8Array(event.getBuffer());else shared=new Uint8Array(event.getBuffer());});host.addEventListener('message',event=>message(event.data));
+buildCards();applyDevices(devices);$('standby').onclick=()=>selectTarget(0);$('demoButton').onclick=()=>toggleDemo();$('settingsButton').onclick=openSettings;$('saveSettings').onclick=saveSettings;
+$('outputsButton').onclick=()=>{updateOutputControls();editing(true);$('outputsDialog').showModal();};$('outputMode').onchange=()=>{if($('outputMode').value==='separate')ledDeviceId=bySlot(switcher.active)?.id||null;lastLedPaint=0;updateOutputControls();};$('outputTarget').onchange=updateOutputControls;$('ledLyricLayout').onchange=()=>{lastLedPaint=0;};updateOutputControls();
 document.querySelectorAll('[data-settings-tab]').forEach(button=>button.onclick=()=>settingsTab(button.dataset.settingsTab));
 $('quickCamera').onchange=()=>{quickDeviceId=$('quickCamera').value;refreshQuickCapture();};
 for(const id of ['quickResolution','quickBitrate','quickLens'])$(id).onchange=saveQuickCapture;
@@ -261,11 +266,11 @@ for(const id of ['zoomSlider']){
 $('viewLock').onclick=()=>{const view=activeView();if(view){view.locked=!view.locked;refreshViewControls();}};
 canvas.addEventListener('wheel',event=>{const view=activeView(),source=bySlot(switcher.active);if(!view)return;event.preventDefault();const range=usesPhoneZoom(source)?source.phoneZoom:{min:.25,max:4};view.zoom=Math.max(range.min,Math.min(range.max,view.zoom*Math.exp(-event.deltaY*.001)));refreshViewControls();},{passive:false});
 window.addEventListener('pointerup',endViewInteraction);window.addEventListener('pointercancel',endViewInteraction);window.addEventListener('blur',endViewInteraction);canvas.addEventListener('lostpointercapture',endViewInteraction);
-for(const id of ['settingsDialog','pairDialog','lanDialog'])$(id).addEventListener('close',()=>editing(['settingsDialog','pairDialog','lanDialog'].some(key=>$(key).open)));document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$(button.dataset.close).close());
+for(const id of ['settingsDialog','pairDialog','lanDialog','outputsDialog'])$(id).addEventListener('close',()=>editing(['settingsDialog','pairDialog','lanDialog','outputsDialog'].some(key=>$(key).open)));document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$(button.dataset.close).close());
 $('checkLan').onclick=()=>{if(pendingPairSlot)pair(pendingPairSlot);};
 $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($('legacySlot').value),link:$('legacyLink').value.trim()});
 for(const command of ['start','stop'])$(command+'Camera').onclick=()=>{$('startCamera').disabled=true;$('stopCamera').disabled=true;host.postMessage({type:'camera',command});};
 $('startLed').onclick=()=>host.postMessage({type:'ledStart',display:$('ledDisplay').value});$('stopLed').onclick=()=>host.postMessage({type:'ledStop'});$('ledDisplay').onfocus=()=>host.postMessage({type:'ledRefresh'});
 setInterval(()=>send({type:'ping'}),10000);setInterval(readStats,1000);setInterval(()=>{if(!demo)for(const slot of slots)displaySource(slot);},1000);window.addEventListener('beforeunload',()=>{closed=true;socket?.close();});
-window.iowoTest={select,toggleDemo,render,switcher,canvas,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight}:null}))};
+window.iowoTest={select,selectTarget,toggleDemo,render,switcher,canvas,ledCanvas,outputBuffersReady:()=>!!shared&&!!ledShared,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight}:null}))};
 paintStandby(ctx);backgroundContext.drawImage(canvas,0,0);requestAnimationFrame(loop);host.postMessage({type:'ready'});

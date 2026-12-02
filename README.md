@@ -38,12 +38,18 @@ Select a song and use **Edit selected song** below Add Song to correct lyrics.
 Camera switches retain the live lyrics. The upper, lower and full-screen
 layouts are fixed; the customizable preset editor is still planned.
 
-For a first LED wall output, connect an extended Windows display, select it in
-the output toolbar and choose **Show LED**. It mirrors the current 16:9 program
-with fit-and-bars at up to approximately 15 frames per second. Stop it using
-**Stop LED** or Escape on that display. This is an initial same-program output;
-independent LED compositions, scene editing, remote controllers, church-account
-sync and Sermon Mode are not active in this build.
+For LED output, connect an extended Windows display, select it in the output
+toolbar and choose **Show LED**. The picture is fit with bars at up to about
+15 frames per second. Stop it using **Stop LED** or Escape on that display.
+
+In **Outputs**, choose **Same output** to mirror the Facebook program, or
+**Separate outputs** to choose a different camera and lyric position for the
+LED wall. In separate mode, set the camera switch target to Facebook, LED wall
+or Both before using the camera buttons or numpad. Lyrics and their pages remain
+the same on both outputs. Separate LED camera switches currently cut rather
+than crossfade, and output selections reset to Same output on restart. Custom
+layouts, independently selected line counts, scenes and video backgrounds,
+remote controllers, church-account sync and Sermon Mode remain future work.
 
 Private song packs are not part of the repository or installer. The database,
 like pairing credentials, lives in the ignored local `.state` directory.

@@ -22,6 +22,7 @@ internal sealed class SongStudioIntegration : Form {
         app=new StudioForm(sandbox);app.Opacity=0;app.ShowInTaskbar=false;app.Show();
         web=(WebView2)typeof(StudioForm).GetField("browser",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(app);
         if(!await WaitFor(async()=>web.CoreWebView2!=null&&await web.CoreWebView2.ExecuteScriptAsync("typeof window.iowoSongWorkspace")=="\"object\""))throw new Exception("App did not initialize.");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("iowoTest.outputBuffersReady()") == "true"))throw new Exception("Desktop host did not provide both output buffers.");Console.WriteLine("Desktop host delivers Facebook and LED frame buffers: PASS");
         await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click();document.getElementById('addSong').click();document.getElementById('editTitle').value='Integration test song';document.getElementById('editArtist').value='Integration artist';const a=document.querySelector('#editSections textarea');a.value='An original test line';a.dispatchEvent(new Event('input'));document.getElementById('saveSong').click()");
         string db=Path.Combine(sandbox,".state","songs.db");
         if(!await WaitFor(async()=>{await Task.Yield();return File.Exists(db)&&new SongLibrary(db).List("Integration test song","","").Length==1;}))throw new Exception("Song editor did not persist through the actual app bridge.");

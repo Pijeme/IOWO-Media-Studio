@@ -28,7 +28,7 @@ namespace Iowo {
         private readonly string root;
         private readonly WebView2 browser=new WebView2();
         private readonly FrameMailbox mailbox;
-        private CoreWebView2SharedBuffer shared;
+        private CoreWebView2SharedBuffer shared,ledShared;
         private LedOutputForm ledOutput;
         private string ledDevice;
         private readonly Stopwatch ledClock=Stopwatch.StartNew();
@@ -86,6 +86,7 @@ namespace Iowo {
                 browser.CoreWebView2.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
                 browser.CoreWebView2.WebMessageReceived+=OnMessage;
                 shared=environment.CreateSharedBuffer((ulong)FrameMailbox.Bytes);
+                ledShared=environment.CreateSharedBuffer((ulong)FrameMailbox.Bytes);
                 browser.Source=new Uri("https://studio.iowo.local/studio.html");
             }catch(Exception error){MessageBox.Show("Desktop browser could not start: "+error.Message,"IOWO Media Studio");}
         }
@@ -106,6 +107,7 @@ namespace Iowo {
                 if(type=="ready") {
                     rendererReady=true;
                     browser.CoreWebView2.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
+                    browser.CoreWebView2.PostSharedBufferToScript(ledShared,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\"}");
                     Post(new{type="config",error=networkError,network=network==null?null:new {Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort},operatorToken=server==null?"":server.OperatorToken,
                         phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,installed=mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
@@ -113,7 +115,7 @@ namespace Iowo {
                     if(songScreenshot)CaptureSongScreenshot();
                 }else if(type=="frame") {
                     mailbox.Publish(shared.Buffer);
-                    if(ledOutput!=null&&!ledOutput.IsDisposed&&ledClock.ElapsedMilliseconds>=67){ledClock.Restart();try{ledOutput.UpdateFrame(shared.Buffer);}catch(Exception error){ledOutput.Close();Post(new{type="error",message="LED output stopped: "+error.Message});}}
+                    if(ledOutput!=null&&!ledOutput.IsDisposed&&ledClock.ElapsedMilliseconds>=67){ledClock.Restart();try{object separate;bool useLed=message.TryGetValue("ledSeparate",out separate)&&Convert.ToBoolean(separate);ledOutput.UpdateFrame(useLed?ledShared.Buffer:shared.Buffer);}catch(Exception error){ledOutput.Close();Post(new{type="error",message="LED output stopped: "+error.Message});}}
                     Post(new{type="frameAck"});
                     if(smoke){
                         if(smokeFrames++==0)smokeClock.Start();
@@ -200,7 +202,7 @@ namespace Iowo {
         }
         protected override void OnFormClosed(FormClosedEventArgs args) {
             closing=true;for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
-            if(ledOutput!=null)ledOutput.Close();if(server!=null)server.Dispose();browser.Dispose();if(shared!=null)shared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
+            if(ledOutput!=null)ledOutput.Close();if(server!=null)server.Dispose();browser.Dispose();if(shared!=null)shared.Dispose();if(ledShared!=null)ledShared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
         }
     }
     internal sealed class LedOutputForm : Form {

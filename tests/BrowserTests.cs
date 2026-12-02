@@ -10,16 +10,17 @@ internal static class BrowserTests {
     private sealed class TestForm : Form {
         private readonly WebView2 web=new WebView2();
         private readonly string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,".."));
-        private CoreWebView2SharedBuffer buffer;private bool testing;private int frames;private bool settingsSaveOk;private int pairingChecks;private bool songSaveReceived,setlistSaveReceived;
+        private CoreWebView2SharedBuffer buffer,ledBuffer;private bool testing;private int frames;private bool settingsSaveOk;private int pairingChecks;private bool songSaveReceived,setlistSaveReceived;
         public TestForm(){Width=1280;Height=1000;Opacity=0;ShowInTaskbar=false;web.Dock=DockStyle.Fill;Controls.Add(web);Load+=async(s,e)=>await Run();}
         private async Task Run(){try{
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","test-webview"),new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
-            await web.EnsureCoreWebView2Async(env);buffer=env.CreateSharedBuffer(1280*720*4);
+            await web.EnsureCoreWebView2Async(env);buffer=env.CreateSharedBuffer(1280*720*4);ledBuffer=env.CreateSharedBuffer(1280*720*4);
             web.CoreWebView2.SetVirtualHostNameToFolderMapping("studio.iowo.local",Path.Combine(root,"web"),CoreWebView2HostResourceAccessKind.DenyCors);
             web.CoreWebView2.WebMessageReceived+=async(s,e)=>{
                 string json=e.WebMessageAsJson;
                 if(json.Contains("\"ready\"")){
                     web.CoreWebView2.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
+                    web.CoreWebView2.PostSharedBufferToScript(ledBuffer,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\"}");
                     web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"config\",\"error\":\"Automated browser verification\",\"network\":null,\"installed\":false}");
                 }else if(json.Contains("\"frame\"")){
                     frames++;web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"frameAck\"}");
@@ -44,11 +45,11 @@ internal static class BrowserTests {
                     var first=(System.Collections.Generic.Dictionary<string,object>)rows[0];settingsSaveOk&=Convert.ToInt32(first["Resolution"])==540&&Convert.ToInt32(first["Bitrate"])==1500000&&(string)first["FacingMode"]=="user";
                     Console.WriteLine("Merged camera settings save payload: "+(settingsSaveOk?"PASS":"FAIL"));
                 }else if(json.Contains("\"testResult\"")){
-                    bool songUiOk=await CheckSongInterface();bool pointerOk=await CheckViewPointerInteraction();bool layoutOk=await CheckLayoutSizes();
+                    bool songUiOk=await CheckSongInterface();bool outputsOk=await CheckSeparateOutputs();bool pointerOk=await CheckViewPointerInteraction();bool layoutOk=await CheckLayoutSizes();
                     File.WriteAllText(Path.Combine(root,".state","browser-results.json"),json);
                     using(var image=File.Create(Path.Combine(root,".state","studio-preview.png")))await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
                     var result=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);
-                    bool ok=Convert.ToBoolean(result["ok"]) && frames>3 && Marshal.ReadByte(buffer.Buffer,3)==255 && layoutOk && settingsSaveOk && pointerOk && songUiOk;
+                    bool ok=Convert.ToBoolean(result["ok"]) && frames>3 && Marshal.ReadByte(buffer.Buffer,3)==255 && layoutOk && settingsSaveOk && pointerOk && songUiOk && outputsOk;
                     Console.WriteLine("Browser render/crossfade/QR/shared-buffer checks: "+(ok?"PASS":"FAIL")+"; published frames: "+frames);
                     Console.WriteLine(json);Environment.ExitCode=ok?0:1;Close();
                 }
@@ -56,6 +57,19 @@ internal static class BrowserTests {
             web.Source=new Uri("https://studio.iowo.local/studio.html");
             var timer=new Timer{Interval=45000};timer.Tick+=(s,e)=>{Console.Error.WriteLine("Browser tests timed out");Environment.ExitCode=1;timer.Stop();Close();};timer.Start();
         }catch(Exception error){Console.Error.WriteLine(error);Environment.ExitCode=1;Close();}}
+        private async Task<bool> CheckSeparateOutputs(){
+            web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"ledDisplays\",\"displays\":[],\"active\":true,\"selected\":\"\"}");
+            await Task.Delay(150);
+            await web.CoreWebView2.ExecuteScriptAsync("(()=>{const d=document,t=iowoTest;t.toggleDemo(true);t.selectTarget(1);d.getElementById('outputMode').value='separate';d.getElementById('outputMode').dispatchEvent(new Event('change'));d.getElementById('outputTarget').value='led';d.getElementById('outputTarget').dispatchEvent(new Event('change'));t.selectTarget(2)})()");
+            await Task.Delay(300);
+            bool first=await web.CoreWebView2.ExecuteScriptAsync("iowoTest.switcher.active===1&&document.getElementById('outputQuick').textContent.includes('LED 2')") == "true";
+            bool different=Marshal.ReadByte(buffer.Buffer,0)!=Marshal.ReadByte(ledBuffer.Buffer,0)||Marshal.ReadByte(buffer.Buffer,1)!=Marshal.ReadByte(ledBuffer.Buffer,1)||Marshal.ReadByte(buffer.Buffer,2)!=Marshal.ReadByte(ledBuffer.Buffer,2);
+            bool lyrics=await web.CoreWebView2.ExecuteScriptAsync("(()=>{const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=b.width=1280;a.height=b.height=720;const x=a.getContext('2d'),y=b.getContext('2d');iowoSongWorkspace.drawLyrics(x);iowoSongWorkspace.drawLyrics(y,'upper2');const pa=x.getImageData(0,0,1280,720).data,pb=y.getImageData(0,0,1280,720).data;let lower=0,upper=0;for(let row=0;row<720;row++)for(let col=0;col<1280;col++){const i=(row*1280+col)*4+3;if(row>500&&pa[i])lower++;if(row<200&&pb[i])upper++;}return lower>100&&upper>100})()") == "true";
+            await web.CoreWebView2.ExecuteScriptAsync("(()=>{document.getElementById('outputTarget').value='both';iowoTest.selectTarget(3)})()");await Task.Delay(200);
+            bool both=await web.CoreWebView2.ExecuteScriptAsync("iowoTest.switcher.active===3&&document.getElementById('outputQuick').textContent.includes('LED 3')") == "true";
+            await web.CoreWebView2.ExecuteScriptAsync("(()=>{document.getElementById('outputMode').value='same';document.getElementById('outputMode').dispatchEvent(new Event('change'));iowoTest.toggleDemo(false)})()");web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"ledDisplays\",\"displays\":[],\"active\":false,\"selected\":\"\"}");
+            bool ok=first&&different&&both&&lyrics;Console.WriteLine("Separate LED camera, shared lyrics, Facebook isolation and both target: "+(ok?"PASS":"FAIL"));return ok;
+        }
         private async Task<bool> CheckSongInterface(){
             await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click()");
             web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"songLibrary\",\"songs\":[{\"id\":\"fixture-song\",\"title\":\"Fixture song\",\"artist\":\"Fixture artist\",\"language\":\"English\"},{\"id\":\"fixture-other\",\"title\":\"Gugma fixture\",\"artist\":\"Other artist\",\"language\":\"Cebuano\"}],\"setlists\":[{\"id\":\"fixture-list\",\"name\":\"Sunday test\",\"items\":[]}]}");await Task.Delay(150);

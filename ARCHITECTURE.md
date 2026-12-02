@@ -23,10 +23,14 @@ virtual camera. It is drawn after camera transitions so the lyrics stay stable.
   navigating pages updates that layer immediately; Clear removes it without
   changing the camera. The initial
   fixed layouts do not yet implement custom or saved lyric presets.
-- **LED output:** a dedicated fullscreen window displays a throttled copy of
-  the program on a selected non-primary Windows display. It does not decode
-  phone streams again. This first output shares Facebook's composition; it is
-  not yet an independently styled or controlled LED output.
+- **LED output:** a dedicated fullscreen window displays a throttled 16:9
+  program on a selected non-primary Windows display. Same mode copies the
+  Facebook frame; separate mode composes a selected camera and independent
+  lyric position into a second shared frame. Camera buttons and numpad shortcuts
+  can target Facebook, LED or both. It reuses decoded phone streams, and the
+  lyric lines always come from the same progression. Separate LED switching is
+  currently a cut; custom styles, independent page sizes and scenes are future
+  work. Output choices reset to Same output at startup.
 - **Schema extension points:** SQLite tables are reserved for lyric presets,
   scenes, settings, sync queue/history and pending submissions. Reserved tables
   do not imply those features or online synchronization are implemented.
