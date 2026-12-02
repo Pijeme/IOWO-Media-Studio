@@ -55,9 +55,11 @@ remote controllers, church-account sync and Sermon Mode remain future work.
 
 **Backgrounds** opens the initial background editor. Preview a color, save it
 locally for reuse, then choose **Take Live** to apply it to the current output
-target. Camera buttons or numpad keys return that output to a camera. Saved
-colors are local; image folders, video loops and multi-layer scenes are not yet
-implemented. The lyrics synchronization API and church-account sync are future
+target. You can also preview and take a PNG, JPEG, or WebP image live; images
+fit with bars and are available for the current session only. Camera buttons or
+numpad keys return that output to a camera. Saved colors are local; image folder
+indexing, persistent image presets, video loops and multi-layer scenes are not
+yet implemented. The lyrics synchronization API and church-account sync are future
 phases and the local library does not currently sync to the cloud.
 
 Private song packs are not part of the repository or installer. The database,
