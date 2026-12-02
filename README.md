@@ -70,9 +70,14 @@ or Area Overseer account, check it online, or disconnect this device. The passwo
 a Windows dialog and is not saved; the device token is protected by Windows
 DPAPI for the current user. Disconnect requires internet access and retains the
 local token if server revocation fails. The website accepts Pastor and Area
-Overseer accounts. **Check online songs** checks available catalog counts;
-it does not download lyrics. Song synchronization is not implemented yet;
-connecting an account does not change the local library or setlists.
+Overseer accounts. **Check online songs** checks available catalog counts.
+**Download online songs** downloads missing or changed records, verifies the
+catalog again, and applies a complete update in one SQLite transaction. Matching
+local edits use the online version after confirmation; previous local records
+are archived in the private database. Setlists and songs absent from the online
+catalog remain available locally. A failed download retains the last library.
+Setlist cloud synchronization and automatic startup synchronization are not yet
+implemented.
 
 Private song packs are not part of the repository or installer. The database,
 like pairing credentials, lives in the ignored local `.state` directory.

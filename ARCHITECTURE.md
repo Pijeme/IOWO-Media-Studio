@@ -59,8 +59,12 @@ Setlist synchronization needs account scoping, an outbox, version checks and
 visible conflict handling. The desktop can activate and check one Pastor
 account over HTTPS and stores its device token using current-user Windows
 DPAPI. Account disconnect requires confirmed server revocation. These flows
-have only been tested with a simulated server; account-specific storage and
-lyrics/setlist synchronization are not yet implemented or verified live.
+include a manual lyrics download path verified against the live catalog. Song
+downloads stage all batches and recheck the manifest before a single database
+transaction. Revision metadata is account scoped. Replaced local versions are
+archived, and missing online references do not remove setlist material. Full
+account-specific workspaces, setlist synchronization and automatic background
+sync are not yet implemented.
 
 Sermon, announcements, additional output orientations, audio, updates and
 service preparation should build on those boundaries in later phases, after

@@ -44,8 +44,9 @@ namespace Iowo {
         private readonly DeviceStore devices;
         private SongLibrary songLibrary;
         private ChurchAccount churchAccount;
+        private bool songSyncRunning;
         private ChurchAccount Account(){return churchAccount??(churchAccount=new ChurchAccount(Path.Combine(root,".state")));}
-        private void PostAccount(string message=null){string name=Account().AccountName();Post(new{type="accountState",connected=name!=null,name=name??"",message=message??(name==null?"No church account connected.":"Connected as "+name+". Song sync is not available yet.")});}
+        private void PostAccount(string message=null){string name=Account().AccountName();Post(new{type="accountState",connected=name!=null,name=name??"",message=message??(name==null?"No church account connected.":"Connected as "+name+". Use Download online songs to update the offline library.")});}
         private SongLibrary Songs(){return songLibrary??(songLibrary=new SongLibrary(Path.Combine(root,".state","songs.db")));}
         private void PostSongs(){Post(new{type="songLibrary",songs=Songs().List("","",""),setlists=Songs().Setlists()});}
         private string networkError="Phone setup has not been configured. Run scripts\\Setup-Network.ps1.";
@@ -127,6 +128,7 @@ namespace Iowo {
             if(args.Source!="https://studio.iowo.local/studio.html")return;
             try {
                 var message=Json.Decode(args.WebMessageAsJson);string type=Json.Text(message,"type");
+                if(songSyncRunning&&type.StartsWith("account",StringComparison.Ordinal)){Post(new{type="accountBusy",message="Song download is running…"});return;}
                 if(type=="ready") {
                     rendererReady=true;
                     browser.CoreWebView2.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
@@ -167,14 +169,16 @@ namespace Iowo {
                     using(var dialog=new AccountCredentialsDialog()){
                         if(dialog.ShowDialog(this)!=DialogResult.OK){PostAccount("Account connection cancelled.");return;}
                         string username=dialog.Username,password=dialog.Password;dialog.ClearPassword();Post(new{type="accountBusy",message="Connecting account…"});
-                        try{await Task.Run(()=>Account().Activate(username,password,Environment.MachineName));PostAccount("Church account connected. Song sync is not available yet.");}
+                        try{await Task.Run(()=>Account().Activate(username,password,Environment.MachineName));PostAccount("Church account connected. Use Download online songs to update the offline library.");}
                         catch(Exception){PostAccount("Could not connect. Check your credentials, internet connection and server availability.");}
                         finally{password=null;}
                     }
                 }else if(type=="accountCheck"){
-                    Post(new{type="accountBusy",message="Checking account…"});try{string name=await Task.Run(()=>Account().Check());PostAccount("Account verified: "+name+". Song sync is not available yet.");}catch(Exception){PostAccount("Could not verify the account. Check your internet connection or reconnect if the account was revoked.");}
+                    Post(new{type="accountBusy",message="Checking account…"});try{string name=await Task.Run(()=>Account().Check());PostAccount("Account verified: "+name+". Use Download online songs to update the offline library.");}catch(Exception){PostAccount("Could not verify the account. Check your internet connection or reconnect if the account was revoked.");}
                 }else if(type=="accountCatalog"){
                     Post(new{type="accountBusy",message="Checking online songs…"});try{string summary=await Task.Run(()=>Account().OnlineSongCounts());PostAccount(summary);}catch(Exception){PostAccount("Could not check online songs. Check the internet, account access, and whether sharing is enabled.");}
+                }else if(type=="accountSync"){
+                    songSyncRunning=true;Post(new{type="accountBusy",message="Checking online catalog…"});try{var library=Songs();string accountId=Account().AccountId();var known=library.CloudRevisions(accountId);var snapshot=await Task.Run(()=>Account().DownloadSongs(known,(done,total)=>{if(!closing)BeginInvoke((Action)(()=>Post(new{type="accountBusy",message="Downloading songs: "+done+" / "+total})));}));if(Account().AccountId()!=snapshot.AccountId)throw new InvalidOperationException("Account changed.");string summary=await Task.Run(()=>library.ApplyCloud(snapshot,true));PostSongs();PostAccount(summary);}catch(Exception){PostAccount("Song download did not complete. Your current library was retained. Check the connection and retry.");}finally{songSyncRunning=false;}
                 }else if(type=="accountDisconnect"){
                     Post(new{type="accountBusy",message="Disconnecting account…"});try{await Task.Run(()=>Account().Disconnect());PostAccount("Account disconnected.");}catch(Exception){PostAccount("Could not disconnect online. The saved account remains on this computer.");}
                 }else if(type=="backgroundSave"){

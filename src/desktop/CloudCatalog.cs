@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace Iowo {
+    internal sealed class CloudSnapshot { public string AccountId{get;set;}public CloudCatalog Catalog{get;set;}public Dictionary<string,object>[] Downloaded{get;set;} }
     // Validation and staging only: no network requests or local-library writes.
     internal sealed class CloudCatalog {
         internal sealed class Entry { public string Id,Language,Revision; }

@@ -26,10 +26,12 @@ try {
     }
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\ProtocolTests.exe /r:System.Web.Extensions.dll tests\ProtocolTests.cs src\desktop\LocalServer.cs src\desktop\FrameMailbox.cs src\desktop\DeviceStore.cs
     if($LASTEXITCODE -ne 0){throw 'Protocol verification compilation failed.'}
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\SongLibraryTests.exe /r:System.Web.Extensions.dll tests\SongLibraryTests.cs src\desktop\SongLibrary.cs
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\SongLibraryTests.exe /r:System.Web.Extensions.dll tests\SongLibraryTests.cs src\desktop\SongLibrary.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Song library verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\CloudCatalogTests.exe /r:System.Web.Extensions.dll tests\CloudCatalogTests.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Cloud catalog verification compilation failed.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\CloudSyncTests.exe /r:System.Web.Extensions.dll tests\CloudSyncTests.cs src\desktop\SongLibrary.cs src\desktop\CloudCatalog.cs
+    if($LASTEXITCODE -ne 0){throw 'Cloud sync verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\ChurchAccountTests.exe /r:System.Web.Extensions.dll /r:System.Security.dll tests\ChurchAccountTests.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Church account verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\SplashTests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll tests\SplashTests.cs src\desktop\SplashForm.cs
