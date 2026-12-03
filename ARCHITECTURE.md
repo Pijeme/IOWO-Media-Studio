@@ -1,72 +1,113 @@
-# Media Studio architecture and staged work
+# IOWO Media Studio architecture
 
-The active camera compositor, phone pairing, network transport and virtual
-camera remain the live path. The Song workspace runs in the same WebView and
-does not restart that path when switching workspaces. A basic lyric layer is
-composited over the existing camera program before it is published to the
-virtual camera. It is drawn after camera transitions so the lyrics stay stable.
+The camera transport, phone pairing, Media Foundation virtual camera and shared
+frame mailbox remain the original live path. Song/Live workspace navigation does
+not recreate camera decoders or outputs.
 
-## Implemented boundaries
+## Presentation and outputs
 
-- **Song library:** `SongLibrary` owns versioned local SQLite storage. Songs
-  retain their stable IDs and complete source JSON; sections and arrangement
-  order are also indexed separately. Local setlists reference song IDs, not
-  copied lyric strings. Import validates the full input before a transaction,
-  checks an accompanying version-1 manifest when present, and rejects changes
-  that would overwrite existing song edits.
-- **Desktop bridge:** `StudioForm` owns file selection and database calls.
-  The web workspace asks for song/list operations through the existing local
-  host message bridge. File paths and private database contents are not sent
-  to remote phones.
-- **Song workspace:** `web/song.js` manages library, song editor, local
-  setlists and a paginated live lyric layer. Selecting a song or section and
-  navigating pages updates that layer immediately; Clear removes it without
-  changing the camera. The initial
-  fixed layouts do not yet implement custom or saved lyric presets.
-- **LED output:** a dedicated fullscreen window displays a throttled 16:9
-  program on a selected non-primary Windows display. Same mode copies the
-  Facebook frame; separate mode composes a selected camera and shared
-  lyric layout into a second shared frame. Camera buttons and numpad shortcuts
-  can target Facebook, LED or both. It reuses decoded phone streams, and the
-  lyric lines always come from the same progression. Separate LED switching is
-  currently a cut; custom styles, independent page sizes and scenes are future
-  work. Output choices reset to Same output at startup.
-- **Schema extension points:** SQLite tables are reserved for lyric presets,
-  scenes, settings, sync queue/history and pending submissions. Reserved tables
-  do not imply those features or online synchronization are implemented.
-- **Backgrounds:** saved color backgrounds are local `scenes` records with a
-  `color` kind. A color preview is applied only by Take Live and respects the
-  Facebook/LED/Both target. PNG, JPEG and WebP images and muted MP4/WebM loops
-  can be previewed and taken live for the current session; they are not yet
-  persisted. Unused video loops pause. Live lyrics remain a separate composited
-  layer. Multi-layer scenes and media folder indexing are not yet implemented.
+`web/song.js` owns song selection and the shared section/line cursor. Lyrics go
+live immediately. `web/suite.js` draws independently styled windows at that same
+cursor for Facebook and LED; the smaller selected line count determines progress
+steps when outputs are separate. Clearing lyrics does not change backgrounds.
+Presentation selection, lyric formatting and visual composition are distinct
+services. Existing upper/lower/full layouts remain available alongside saved
+custom formatting and optional drag positioning.
 
-## Future contracts
+`studio.js` renders Facebook at 1280 × 720 and publishes the existing RGBA frame
+mailbox. LED receives a second shared buffer in Separate mode, or the Facebook
+buffer in Same mode. The native fullscreen LED window fits the entire frame,
+throttles to approximately 15 FPS and handles display removal. Camera/scene
+changes retain lyrics. Crossfades affect backgrounds before text composition.
 
-Later phases should use stable, typed content references (song section, Bible
-verse, slide or media item) and a shared progression cursor. Preview state
-should be separate from each output's committed background state. Background
-Take Live must be an explicit transition. LED and Facebook outputs should each have their own
-composition and styling while following the same approved content progression.
-Scene layers and background sources should be independent of content progression
-so camera changes and announcements cannot advance or clear lyrics.
+## Scenes and media
 
-Remote controllers should receive only the commands permitted for their role:
-presentation progression, Facebook composition, or LED composition. Pairing
-must use laptop approval and local transport. Account tokens belong in
-Windows-protected storage, never the browser, camera signaling or logs.
-Setlist synchronization needs account scoping, an outbox, version checks and
-visible conflict handling. The desktop can activate and check one Pastor
-account over HTTPS and stores its device token using current-user Windows
-DPAPI. Account disconnect requires confirmed server revocation. These flows
-include a manual lyrics download path verified against the live catalog. Song
-downloads stage all batches and recheck the manifest before a single database
-transaction. Revision metadata is account scoped. Replaced local versions are
-archived, and missing online references do not remove setlist material. Full
-account-specific workspaces, setlist synchronization and automatic background
-sync are not yet implemented.
+Saved composition records contain ordered layers with normalized bounds, crop
+fractions, visibility and locking. Layers refer to camera slots, content-hashed
+media IDs, or colors. The same scene model supports single, split, PIP and custom
+compositions. Preview drafts and each output's committed scene are deep copies.
+Take Live is a visual-only operation, with cut or crossfade. Camera and scene
+numpad banks share the existing native global shortcut handler.
 
-Sermon, announcements, additional output orientations, audio, updates and
-service preparation should build on those boundaries in later phases, after
-their individual behaviors and compatibility are tested. Windows 10 virtual
-camera support has not been implemented.
+Camera layers reuse existing decoded video elements. Orientation/zoom surfaces
+are reused, not separate streams. One cached video element serves a media ID on
+both outputs. Unused loops pause. Folder indexing supports PNG/JPEG/WebP and
+MP4/WebM (top-level folder, up to 500 supported files per folder, up to 512 MB each, 2,000 per workspace).
+Indexed files are content-hashed and copied into private `.state/render/media`.
+The browser receives same-origin URLs under `studio.iowo.local/media/`; no media
+folder or private lyrics are copied into the public `web` tree. Thumbnails are
+generated in the browser in small pages. Quick file backgrounds remain temporary.
+
+## Storage and accounts
+
+`SongLibrary` and `SuiteStorage` own SQLite with bound parameters, transactions,
+source JSON preservation and version checks. Song/section IDs and arrangements
+retain source metadata. Settings, lyric presets, compositions, account setlists,
+queued mutations, conflict snapshots and private submissions are persisted.
+Backups use SQLite `VACUUM INTO` rather than copying an open database file.
+
+Device activation tokens belong to `ChurchAccount`, protected using current-user
+Windows DPAPI. Passwords are native-dialog inputs and are not persisted or sent
+to WebView. Requests use fixed HTTPS routes with normal certificate validation.
+
+Each account has its own database under `.state/accounts/<account-hash>/songs.db`.
+On first upgrade, the original library and setlists are consistently copied to
+the first saved account, retaining their IDs. New accounts start independently.
+Disconnect returns to a separate offline workspace; logging back in restores the
+account's work. The pre-upgrade database remains as a private recovery copy.
+Media files are shared only within this laptop's private cache; scene definitions
+and lyrics remain in the owning account database.
+
+Song download stages changed records, re-verifies the complete selected catalog,
+and commits one transaction. Previous local edits are archived before replacing
+matching IDs with online content. Missing master references are retained locally
+so prepared setlists and edits are not silently destroyed.
+
+Setlists use a durable account-scoped outbox, base versions, stable mutation IDs
+and tombstones. Pending writes retry before applying fetched snapshots, so a lost
+acknowledgement is idempotent. Version conflicts retain both payloads until the
+operator explicitly chooses one. Concurrent local edits are never cleared by an
+older acknowledgement. Account status/setlists reconcile once at startup; offline
+failure retains work. Manual song download and setlist sync remain available.
+Private submissions keep an immutable request/payload for retry and expose review
+status. Nothing is automatically published into the master collection.
+
+## Local remotes
+
+The existing HTTPS/WebSocket server serves three browser remote roles.
+Unpaired browsers wait for laptop approval; approved random tokens remember a
+specific role. The server whitelists allowed commands before forwarding them.
+Presentation owns shared progression and lyric styling; Facebook/LED roles own
+only their output's visual preview/Take Live, scene, camera, transition and zoom.
+Independent visual control requires Separate outputs. QR URLs carry a requested
+role, never a token. Tokens stay in the remote browser's own local storage and a
+private registry on the laptop. Revoke-all does not reset camera pairings.
+
+Only approved remotes receive bounded song/title lists, current/next lyrics,
+composition metadata and lightweight 256 × 144 JPEG previews. There are no church
+passwords, device bearer tokens or filesystem paths in remote state. Same-subnet,
+Origin, Host, message-size and command-rate checks remain enforced. Remotes use
+local transport; internet is required only for cloud operations and broadcasting.
+
+## Settings and resource use
+
+Settings expose General, Performance, Display & outputs, Cameras, Scenes,
+Lyrics, Remotes, Audio, Database & sync, Church account, Shortcuts and System.
+Presentation Only stops virtual broadcasting, closes WebRTC peers and stops phone
+tracks while keeping their local signaling identity for resumption. General has
+a first-time setup guide. Performance profiles select 10–30 FPS; Custom permits
+5–30. Automatic considers logical cores and detected physical RAM. The CPU/RAM
+monitor describes the desktop host; browser/GPU processes are separate. WebRTC
+provides actual camera dropped frames. Unsupported battery/GPU telemetry remains
+explicitly unknown. The working Windows 11 virtual camera configuration is kept.
+
+## Future extension boundaries
+
+Shared output identities, content/provider hooks, preview/program composition,
+Take Live, scene layers, presets, local remotes, permissions and SQLite stores can
+be reused by Scripture, slides and media presentation. Announcement overlays must
+remain independent of the shared content cursor. Sermon Mode, full audio mixing,
+update installation, alternate broadcast shapes and service preparation are not
+implemented here. Windows 10 presentation compatibility and a separate DirectShow
+virtual-camera backend require testing on Windows 10 hardware; no claim of a
+working Windows 10 broadcast backend is made.

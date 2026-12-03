@@ -138,7 +138,7 @@ internal static class NetworkTests {
             if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('zoomMode').textContent")!="\"Digital zoom\"")throw new Exception("Unsupported phone zoom should fall back to digital zoom.");
             await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('viewLock').click();document.getElementById('zoomSlider').value='50';document.getElementById('zoomSlider').dispatchEvent(new Event('input'))");await Task.Delay(150);
             if(await studio.CoreWebView2.ExecuteScriptAsync("window.observedProgramZoom")!="2")throw new Exception("Digital fallback did not zoom the actual program output.");
-            await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('viewReset').click();document.getElementById('viewLock').click();IOWOFraming.draw=window.savedDraw");
+            await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('zoomSlider').value='0';document.getElementById('zoomSlider').dispatchEvent(new Event('input'));document.getElementById('viewLock').click();IOWOFraming.draw=window.savedDraw");
             Console.WriteLine("Phone camera zoom capability, targeted command, confirmation and unsupported fallback: PASS");
             await CheckOrientationChanges();
             firstConnection=(await Connections()).First(c=>Json.Text(c,"camera")=="1");
@@ -155,6 +155,11 @@ internal static class NetworkTests {
             bool applied=false;for(int attempt=0;attempt<20;attempt++){await Task.Delay(250);if(await phones[0].CoreWebView2.ExecuteScriptAsync("(()=>{const s=iowoPhoneTest.state();return s.capture.resolution===540&&s.capture.bitrate===2500000&&s.capture.facingMode==='user'&&s.trackState==='live'&&s.connectionState==='connected'})()") =="true"){applied=true;break;}}
             if(!applied||new DeviceStore(storePath).Snapshot().Devices.First(d=>d.Slot==1).Resolution!=540||!otherPhones.SequenceEqual(store.Snapshot().Devices.Where(d=>d.Slot!=1).Select(d=>Json.Encode(d))))throw new Exception("Quick capture controls failed to apply to only the selected phone.");
             Console.WriteLine("Quick resolution/bitrate/lens changes reached the live phone and persisted: PASS");
+            await studio.CoreWebView2.ExecuteScriptAsync("window.confirm=()=>true;document.getElementById('operatingMode').value='presentation';document.getElementById('operatingMode').dispatchEvent(new Event('change'))");
+            bool paused=false;for(int attempt=0;attempt<25;attempt++){await Task.Delay(120);if(await phones[0].CoreWebView2.ExecuteScriptAsync("iowoPhoneTest.state().running&&!iowoPhoneTest.state().trackState")=="true"){paused=true;break;}}
+            if(!paused)throw new Exception("Presentation Only did not stop actual phone capture.");
+            await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('operatingMode').value='full';document.getElementById('operatingMode').dispatchEvent(new Event('change'))");
+            if(!await WaitConnected("Resume after Presentation Only"))throw new Exception("Full Studio could not resume the same paired phones.");Console.WriteLine("Presentation Only stops phone tracks and Full Studio resumes remembered cameras: PASS");
             await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('quickResolution').value='360';document.getElementById('quickBitrate').value='1500000';document.getElementById('quickLens').value='environment';document.getElementById('quickLens').dispatchEvent(new Event('change'))");await Task.Delay(1000);
             string lastId=store.Snapshot().Devices.First(d=>d.Slot==cameraCount).Id;
             await studio.CoreWebView2.ExecuteScriptAsync("iowoTest.select("+cameraCount+")");await Task.Delay(500);

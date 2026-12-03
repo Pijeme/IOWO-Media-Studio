@@ -5,4 +5,4 @@ if not exist "build\IOWOLiveStudio.exe" (
   pause
   exit /b 1
 )
-start "IOWO Live Studio" "%~dp0build\IOWOLiveStudio.exe"
+start "IOWO Media Studio" "%~dp0build\IOWOLiveStudio.exe"

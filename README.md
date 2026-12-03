@@ -19,70 +19,65 @@ broadcast continuity should be tested before relying on it for a live event.
 Phone-to-laptop video is designed to stay on the local network; broadcasting
 to Facebook requires internet access.
 
-## Song Mode: library and initial lyric presentation
+## Song Mode
 
-Song Mode provides an offline SQLite song library, text/language/artist search,
-song editing, sections and arrangements, and local worship setlists. Import a
-version-1 Master Lyrics JSON or an individual language pack via **Import JSON**;
-choose the language to import or select all languages present in the file.
-When a compatible `manifest.json` is alongside the file, its size and checksum
-are checked. Imports reject conflicting existing IDs to protect local edits.
+The complete Song workspace includes searchable offline lyrics, automatic section
+recognition while pasting, song editing, drag arrangements and worship setlists.
+Artist is optional; title is required. Previous / Next changes the live lyrics
+immediately. At the last page, Next continues to the following setlist entry.
+Up / Down navigates sections; Left / Right or < / > navigates pages.
 
-Select a song and section to display the lyrics on the program immediately.
-Previous and Next navigate lyric pages and update the program. While the Song
-workspace has keyboard focus, Left/Right (or </>) move between pages and
-Up/Down select sections; shortcuts do not run while editing text or a dialog
-is open. After the final page, Next advances to the following setlist entry;
-select the desired setlist entry when a song appears more than once.
-Select a song and use **Edit selected song** below Add Song to correct lyrics.
-In the song editor, paste complete lyrics to detect section headings such as
-`Verse 1`, `Cho.` and `Chorus:`. The detected order is shown automatically and
-saved with the song. A title is required, while the artist is optional.
-**Delete selected song** asks for confirmation before removing the song and its
-entries from local setlists. Deleting a song also deletes its local edits.
-**Clear** removes the words while keeping the current background.
-Camera switches retain the live lyrics. The upper, lower and full-screen
-layouts are fixed; the customizable preset editor is still planned.
+**Style / presets** saves typography, outline, shadow, opacity, alignment, line
+spacing and custom text position. Drag positioning is optional. Facebook and LED
+may use different styles and line counts while sharing one lyric progression.
 
-For LED output, connect an extended Windows display, select it in the output
-toolbar and choose **Show LED**. The picture is fit with bars at up to about
-15 frames per second. Stop it using **Stop LED** or Escape on that display.
+**Scenes & media** prepares camera, picture-in-picture, split-screen, image,
+muted video-loop and color layers. Drag, resize, crop, reorder, hide or lock layers.
+Save reusable scenes and assign numpad shortcuts. Choose the camera or scene bank
+in the footer; 0 is standby. Scene changes use **Take Live**, with cut or crossfade.
+Adding a media folder indexes supported files and copies them to private offline
+storage. The quick background editor also supports temporary session media.
 
-Above the program picture, choose **Same output** to mirror the Facebook program,
-or **Separate outputs** to choose a different camera for the LED wall.
-In separate mode, set the camera switch target to Facebook, LED wall
-or Both before using the camera buttons or numpad. Lyrics, their layout, and
-their pages remain the same on both outputs. Separate LED camera switches currently cut rather
-than crossfade, and output selections reset to Same output on restart. Custom
-layouts, independently selected line counts, multi-layer scenes and video backgrounds,
-remote controllers, church-account sync and Sermon Mode remain future work.
+Use **Same output** to mirror the Facebook program, or **Separate outputs** with
+Facebook, LED or Both targeting. Facebook retains the existing 1280 × 720 virtual
+camera. Show LED on an extended Windows display; Escape closes the LED window.
+Fit with bars preserves each complete picture unless you explicitly crop a scene
+layer or zoom a camera.
 
-**Backgrounds** opens the initial background editor. Preview a color, save it
-locally for reuse, then choose **Take Live** to apply it to the current output
-target. You can also preview and take a PNG, JPEG, or WebP image or an MP4/WebM
-video loop live. Media fits with bars and is available for the current session
-only; video loops are muted and depend on the installed browser's codecs. A loop
-pauses when it is not being previewed or used by an active output. Camera buttons
-or numpad keys return that output to a camera. Saved colors are local; image and
-video folder indexing, persistent media presets and multi-layer scenes are not
-yet implemented. Under **Settings → Church account**, you can connect a Pastor
-or Area Overseer account, check it online, or disconnect this device. The password is entered in
-a Windows dialog and is not saved; the device token is protected by Windows
-DPAPI for the current user. Disconnect requires internet access and retains the
-local token if server revocation fails. The website accepts Pastor and Area
-Overseer accounts. **Check online songs** checks available catalog counts.
-**Download online songs** downloads missing or changed records, verifies the
-catalog again, and applies a complete update in one SQLite transaction. Matching
-local edits use the online version after confirmation; previous local records
-are archived in the private database. Setlists and songs absent from the online
-catalog remain available locally. A failed download retains the last library.
-Setlist cloud synchronization and automatic startup synchronization are not yet
-implemented.
+**Settings → Church account** supports Pastor and Area Overseer activation.
+Passwords are never saved; device tokens use Windows current-user DPAPI.
+Download online songs verifies the complete catalog before applying an atomic
+SQLite update. Replaced local lyric versions are archived. Account workspaces
+are private and restored when that account reconnects. Existing data migrates
+to the first connected account without losing song or setlist IDs.
 
-Private song packs are not part of the repository or installer. The database,
-like pairing credentials, lives in the ignored local `.state` directory.
-See [ARCHITECTURE.md](ARCHITECTURE.md) for implemented boundaries and planned
-extension points.
+**Settings → Database & sync** synchronizes versioned setlists with an offline
+outbox, stable retry IDs, deletion tombstones and visible conflict choices.
+A lost acknowledgement can be retried without creating duplicate writes.
+The app also checks the saved account and reconciles setlists once at startup;
+a network failure keeps offline work available. Song downloads remain explicit.
+Back up the SQLite database here. Songs may be submitted for private review and
+queried for review status; failed submissions remain queued for explicit retry.
+
+**Settings → Remote controllers** pairs three local browser remotes with QR
+codes and laptop approval. Presentation controls songs and lyrics. Facebook and
+LED remotes control only their respective visuals, using preview and Take Live;
+independent visual control requires Separate outputs. Remotes remember their
+approved role, show lightweight previews, and can be revoked on the laptop.
+Use the same trusted local HTTPS certificate as camera phones. No internet is
+needed for local camera or remote transport.
+
+General settings include a setup guide and **Presentation Only** mode, which
+stops broadcasting and phone capture while retaining lyrics, media and LED output.
+Performance profiles set render targets from 10–30 FPS; Custom supports 5–30 FPS.
+CPU/RAM figures describe the desktop host process. Camera dropped-frame counts
+come from WebRTC. GPU utilization and unsupported phone battery telemetry show
+as unavailable, rather than fabricated values.
+
+Private lyrics, tokens, runtime assets and media remain in ignored `.state` or
+`Lyrics` folders. They are never bundled into this public source repository.
+See [SONG_MODE_VALIDATION.md](SONG_MODE_VALIDATION.md) and
+[ARCHITECTURE.md](ARCHITECTURE.md) for verification and implementation boundaries.
 
 ## Build and setup
 

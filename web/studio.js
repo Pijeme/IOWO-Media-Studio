@@ -52,12 +52,13 @@ function applyDevices(next){
   for(const slot of slots)displaySource(slot);refreshVisibleSources();tally();
 }
 function tally(){
-  const active=bySlot(switcher.active)?.device;$('onAir').textContent=facebookImage instanceof HTMLVideoElement?'VIDEO':facebookImage?'IMAGE':facebookColor?'COLOR':active?`${active.slot} · ${active.name}`:'STANDBY';$('onAir').classList.toggle('live',!!active||!!facebookColor||!!facebookImage);
-  for(const slot of slots){const s=bySlot(slot);$('source'+slot).classList.toggle('active',switcher.active===slot);$('switch'+slot).classList.toggle('active',switcher.active===slot);$('tally'+slot).textContent=switcher.active===slot?'ON AIR':'STANDBY';if(s)send({type:'tally',deviceId:s.id,camera:slot,onAir:switcher.active===slot});}
+  const active=bySlot(switcher.active)?.device;$('onAir').textContent=facebookImage instanceof HTMLVideoElement?'VIDEO':facebookImage?'IMAGE':facebookColor?'COLOR':active?`${active.slot} · ${active.name}`:'STANDBY';$('onAir').classList.toggle('live',!!active||!!facebookColor||!!facebookImage||!!window.iowoSuite?.programLabel());
+  for(const slot of slots){const s=bySlot(slot);$('source'+slot).classList.toggle('active',switcher.active===slot||!!window.iowoSuite?.isOnAir(slot));$('switch'+slot).classList.toggle('active',switcher.active===slot||!!window.iowoSuite?.isOnAir(slot));$('tally'+slot).textContent=(switcher.active===slot||window.iowoSuite?.isOnAir(slot))?'ON AIR':'STANDBY';if(s)send({type:'tally',deviceId:s.id,camera:slot,onAir:switcher.active===slot||!!window.iowoSuite?.isOnAir(slot)});}
   refreshQuickCapture();
+  if(window.iowoSuite?.programLabel())$('onAir').textContent=window.iowoSuite.programLabel();
   refreshViewControls();refreshPhoneZoom();updateOutputControls();
 }
-function activeView(){return bySlot(switcher.active)?.view;}
+function currentViewSource(){return bySlot(switcher.active)||window.iowoSuite?.focusedSource();}function activeView(){return currentViewSource()?.view;}
 function usesPhoneZoom(source){return !!source&&!demo&&!source.zoomFailed&&source.phoneZoom?.supported&&source.pc?.connectionState==='connected';}
 function normalZoom(source){return usesPhoneZoom(source)?Math.max(source.phoneZoom.min,Math.min(source.phoneZoom.max,1)):1;}
 function sliderToZoom(source,value){
@@ -80,13 +81,13 @@ function sendPhoneZoom(source,now){
   clearTimeout(source.zoomTimer);source.zoomTimer=setTimeout(()=>{source.zoomPending=false;source.zoomFailed=true;source.view.zoom=1;if(bySlot(switcher.active)===source){notice('Phone zoom did not respond. Using digital zoom.',true);refreshViewControls();refreshPhoneZoom();}},5000);
 }
 function refreshPhoneZoom(){
-  const source=bySlot(switcher.active),label=$('zoomMode');
+  const source=currentViewSource(),label=$('zoomMode');
   if(source&&usesPhoneZoom(source)&&!source.zoomModeInitialized){source.zoomModeInitialized=true;source.view.zoom=source.phoneZoom.value;lastViewControlsKey=null;notice('Using phone camera zoom.');refreshViewControls();}
   label.textContent=source?(usesPhoneZoom(source)?'Phone zoom':'Digital zoom'):'';
   label.title=usesPhoneZoom(source)?'Phone camera zoom; optical zoom is not guaranteed.':'Zoom applied by the laptop.';
 }
 function refreshViewControls(){const view=activeView();
-  const source=bySlot(switcher.active),phone=usesPhoneZoom(source)?source.phoneZoom:null;
+  const source=currentViewSource(),phone=usesPhoneZoom(source)?source.phoneZoom:null;
   const key=[source?.id||'',view?.zoom,view?.panX,view?.panY,view?.locked,phone?.min,phone?.max].join('|');
   if(key===lastViewControlsKey)return;lastViewControlsKey=key;
   for(const id of ['zoomSlider','viewLock'])$(id).disabled=!view;
@@ -115,23 +116,23 @@ function saveQuickCapture(){if(!quickDeviceId||quickSaving)return;const device=d
   quickSaving=true;for(const control of $('quickCapture').querySelectorAll('select'))control.disabled=true;
   notice(`Applying camera settings to ${device.slot} · ${device.name}…`);host.postMessage(change);
 }
-function select(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const now=performance.now(),result=switcher.select(slot,now);if(result.error){notice(result.error,true);return;}const fromBackground=!!(facebookColor||facebookImage);facebookColor=null;facebookImage=null;if(fromBackground&&!result.changed){switcher.started=now;switcher.transitioning=true;}if(result.changed||fromBackground){endViewInteraction();old.drawImage(background,0,0);if(slot)quickDeviceId=bySlot(slot)?.id;tally();if(slot)notice(usesPhoneZoom(bySlot(slot))?'Using phone camera zoom.':'Using digital zoom.');}updateBackgroundVideos();}
-function selectTarget(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const separate=$('outputMode').value==='separate',target=separate?$('outputTarget').value:'facebook';if(slot&&!switcher.available(slot)){notice('That camera is not connected. The current output is unchanged.',true);return;}if(target==='facebook'||target==='both')select(slot);if(separate&&(target==='led'||target==='both')){ledColor=null;ledImage=null;ledDeviceId=slot?bySlot(slot).id:null;lastLedPaint=0;updateOutputControls();notice(slot?'LED wall camera '+slot+' selected.':'LED wall set to standby.');}updateBackgroundVideos();}
+function select(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const now=performance.now(),result=switcher.select(slot,now);if(result.error){notice(result.error,true);return;}const wasScene=!!window.iowoSuite?.programLabel();window.iowoSuite?.clearScene('facebook');const fromBackground=!!(facebookColor||facebookImage)||wasScene;facebookColor=null;facebookImage=null;if(fromBackground&&!result.changed){switcher.started=now;switcher.transitioning=true;}if(result.changed||fromBackground){endViewInteraction();old.drawImage(background,0,0);if(slot)quickDeviceId=bySlot(slot)?.id;tally();if(slot)notice(usesPhoneZoom(bySlot(slot))?'Using phone camera zoom.':'Using digital zoom.');}updateBackgroundVideos();}
+function selectTarget(slot){if(!Number.isInteger(slot)||slot<0||slot>9)return;const separate=$('outputMode').value==='separate',target=separate?$('outputTarget').value:'facebook';if(slot&&!switcher.available(slot)){notice('That camera is not connected. The current output is unchanged.',true);return;}if(target==='facebook'||target==='both')select(slot);if(separate&&(target==='led'||target==='both')){window.iowoSuite?.beforeLedChange();ledColor=null;ledImage=null;ledDeviceId=slot?bySlot(slot).id:null;lastLedPaint=0;updateOutputControls();notice(slot?'LED wall camera '+slot+' selected.':'LED wall set to standby.');}updateBackgroundVideos();}
 function updateOutputControls(){const separate=$('outputMode').value==='separate',source=ledDeviceId?sources.get(ledDeviceId):null,kind=value=>value instanceof HTMLVideoElement?'video':value?'image':null;$('outputTarget').disabled=!separate;$('outputQuick').textContent=separate?'FB '+(kind(facebookImage)|| (facebookColor?'color':switcher.active||'–'))+' · LED '+(kind(ledImage)||(ledColor?'color':source?.device.slot||'–'))+' · Target: '+$('outputTarget').selectedOptions[0].textContent:'';}
-function takeVisual(color,image){if(!image&&!/^#[0-9a-f]{6}$/i.test(color))return;const separate=$('outputMode').value==='separate',target=separate?$('outputTarget').value:'facebook';if(target==='facebook'||target==='both'){old.drawImage(background,0,0);facebookColor=image?null:color;facebookImage=image||null;switcher.active=0;switcher.started=performance.now();switcher.transitioning=true;tally();}if(separate&&(target==='led'||target==='both')){ledColor=image?null:color;ledImage=image||null;ledDeviceId=null;lastLedPaint=0;}updateBackgroundVideos();updateOutputControls();notice((image instanceof HTMLVideoElement?'Video':image?'Image':'Color')+' background is live.');}
+function takeVisual(color,image){if(!image&&!/^#[0-9a-f]{6}$/i.test(color))return;window.iowoSuite?.clearTargetScenes();const separate=$('outputMode').value==='separate',target=separate?$('outputTarget').value:'facebook';if(target==='facebook'||target==='both'){old.drawImage(background,0,0);facebookColor=image?null:color;facebookImage=image||null;switcher.active=0;switcher.started=performance.now();switcher.transitioning=true;tally();}if(separate&&(target==='led'||target==='both')){ledColor=image?null:color;ledImage=image||null;ledDeviceId=null;lastLedPaint=0;}updateBackgroundVideos();updateOutputControls();notice((image instanceof HTMLVideoElement?'Video':image?'Image':'Color')+' background is live.');}
 function updateBackgroundVideos(){for(const [video,url] of backgroundVideos){const live=video===facebookImage||(ledActive&&$('outputMode').value==='separate'&&video===ledImage),preview=$('backgroundsDialog').open&&$('backgroundKind').value==='video'&&video===draftVideo;if(live||preview){if(video.paused)video.play().catch(()=>notice('The video could not play in this browser.',true));}else video.pause();if(video!==draftVideo&&video!==facebookImage&&video!==ledImage){video.onerror=null;video.onloadeddata=null;video.remove();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);backgroundVideos.delete(video);}}}
 function drawBackgroundMedia(context,media){context.fillStyle='#000';context.fillRect(0,0,1280,720);if(media instanceof HTMLVideoElement&&media.readyState<2)return;try{IOWOFraming.draw(context,media);}catch(error){/* Keep publishing a safe frame if a local media source fails. */}}
 function paintStandby(context){context.fillStyle='#0b1422';context.fillRect(0,0,1280,720);context.strokeStyle='#1d3047';context.lineWidth=1;for(let x=0;x<1280;x+=80){context.beginPath();context.moveTo(x,0);context.lineTo(x,720);context.stroke();}context.fillStyle='#67e4c2';context.fillRect(570,237,140,5);context.textAlign='center';context.fillStyle='#eef5ff';context.font='600 56px Segoe UI';context.fillText('IOWO MEDIA STUDIO',640,340);context.fillStyle='#9aadc6';context.font='24px Segoe UI';context.fillText('STANDBY',640,395);context.font='18px Segoe UI';context.fillText('16:9 LANDSCAPE · SELECT NUMPAD 1–9',640,450);context.textAlign='left';}
 function paintDemo(source,now){const slot=source.patternSlot,d=source.demo.getContext('2d');d.fillStyle=sourceColors[slot-1];d.fillRect(0,0,640,360);d.fillStyle=slot%2?'#4cd9c0':'#ffbd7b';d.beginPath();d.arc(320+Math.sin(now/1100+slot)*180,175,65,0,Math.PI*2);d.fill();d.fillStyle='#fff';d.font='600 34px Segoe UI';d.fillText('TEST CAMERA '+slot,32,57);d.font='18px Segoe UI';d.fillText('16:9 landscape',32,310);d.fillText((now/1000).toFixed(1)+' s',510,310);}
 function render(now,force=false){
-  if(!force&&now-lastRender<1000/30-1)return;lastRender=now;if(demo)for(const source of sources.values())paintDemo(source,now);
+  if(!force&&now-lastRender<1000/(window.iowoSuite?.fps()||30)-1)return;lastRender=now;if(demo)for(const source of sources.values())paintDemo(source,now);
   const elapsed=lastViewTime?Math.max(0,now-lastViewTime)/1000:0;lastViewTime=now;for(const source of sources.values()){IOWOView.step(source.view,elapsed,normalZoom(source));sendPhoneZoom(source,now);}refreshViewControls();
   if(switcher.active&&!switcher.available(switcher.active)){select(0);notice('On-air phone lost. Showing standby while it reconnects.',true);}
   ctx.globalAlpha=1;const current=bySlot(switcher.active);
-  if(facebookImage){drawBackgroundMedia(ctx,facebookImage);}else if(facebookColor){ctx.fillStyle=facebookColor;ctx.fillRect(0,0,1280,720);}else if(current){ctx.fillStyle='#000';ctx.fillRect(0,0,1280,720);IOWOFraming.draw(ctx,demo?current.demo:current.video,{...current.device,...current.view,zoom:usesPhoneZoom(current)?1:current.view.zoom});}else paintStandby(ctx);
+  if(window.iowoSuite?.drawScene(ctx,'facebook',now)){}else if(facebookImage){drawBackgroundMedia(ctx,facebookImage);}else if(facebookColor){ctx.fillStyle=facebookColor;ctx.fillRect(0,0,1280,720);}else if(current){ctx.fillStyle='#000';ctx.fillRect(0,0,1280,720);IOWOFraming.draw(ctx,demo?current.demo:current.video,{...current.device,...current.view,zoom:usesPhoneZoom(current)?1:current.view.zoom});}else paintStandby(ctx);
   const progress=switcher.progress(now);if(progress<1){ctx.globalAlpha=1-progress;ctx.drawImage(previous,0,0);ctx.globalAlpha=1;}
   backgroundContext.drawImage(canvas,0,0);window.iowoSongWorkspace?.drawLyrics(ctx);
-  if(shared&&!frameBusy){const separate=ledActive&&$('outputMode').value==='separate'&&!!ledShared;if(separate&&(!ledFrameReady||now-lastLedPaint>=67)){const ledSource=ledDeviceId?sources.get(ledDeviceId):null;if(ledImage){drawBackgroundMedia(ledContext,ledImage);}else if(ledColor){ledContext.fillStyle=ledColor;ledContext.fillRect(0,0,1280,720);}else if(ledSource&&switcher.available(ledSource.device.slot)){ledContext.fillStyle='#000';ledContext.fillRect(0,0,1280,720);IOWOFraming.draw(ledContext,demo?ledSource.demo:ledSource.video,{...ledSource.device,...ledSource.view,zoom:usesPhoneZoom(ledSource)?1:ledSource.view.zoom});}else paintStandby(ledContext);window.iowoSongWorkspace?.drawLyrics(ledContext);ledShared.set(ledContext.getImageData(0,0,1280,720).data);lastLedPaint=now;ledFrameReady=true;}shared.set(ctx.getImageData(0,0,1280,720).data);frameBusy=true;host.postMessage({type:'frame',ledSeparate:separate&&ledFrameReady});published++;totalPublished++;}
+  if(shared&&!frameBusy&&window.iowoSuite?.broadcastRequired()!==false){const separate=ledActive&&$('outputMode').value==='separate'&&!!ledShared;if(separate&&(!ledFrameReady||now-lastLedPaint>=67)){const ledSource=ledDeviceId?sources.get(ledDeviceId):null;if(window.iowoSuite?.drawScene(ledContext,'led',now)){}else if(ledImage){drawBackgroundMedia(ledContext,ledImage);}else if(ledColor){ledContext.fillStyle=ledColor;ledContext.fillRect(0,0,1280,720);}else if(ledSource&&switcher.available(ledSource.device.slot)){ledContext.fillStyle='#000';ledContext.fillRect(0,0,1280,720);IOWOFraming.draw(ledContext,demo?ledSource.demo:ledSource.video,{...ledSource.device,...ledSource.view,zoom:usesPhoneZoom(ledSource)?1:ledSource.view.zoom});}else paintStandby(ledContext);window.iowoSongWorkspace?.drawLyrics(ledContext,'led');ledShared.set(ledContext.getImageData(0,0,1280,720).data);lastLedPaint=now;ledFrameReady=true;}shared.set(ctx.getImageData(0,0,1280,720).data);frameBusy=true;host.postMessage({type:'frame',ledSeparate:separate&&ledFrameReady});published++;totalPublished++;}
   frames++;if(now-rateStart>=1000){$('frameRate').textContent=`Program ${(frames*1000/(now-rateStart)).toFixed(1)} FPS · Published ${(published*1000/(now-rateStart)).toFixed(1)} FPS`;frames=0;published=0;rateStart=now;}
 }
 function loop(now){render(now);requestAnimationFrame(loop);}
@@ -155,6 +156,7 @@ async function receiveOffer(source,description){
   await pc.setLocalDescription(await pc.createAnswer());if(source.pc===pc)send({type:'answer',deviceId:source.id,description:pc.localDescription});tally();
 }
 async function signal(message){
+  if(window.iowoSuite?.signal(message))return;
   if(message.type==='pairRequest'){showPhoneRequest(message);return;}
   if(message.type==='presence'){
     if(message.devices)applyDevices(message.devices);
@@ -163,6 +165,7 @@ async function signal(message){
   }
   if(message.type==='authError'){notice(message.message,true);return;}
   const source=sources.get(message.deviceId)||bySlot(Number(message.camera));if(!source)return;
+  if(message.type==='batteryStatus'){source.batteryAt=performance.now();source.battery=Number.isFinite(message.level)?Math.max(0,Math.min(100,message.level)):null;source.charging=typeof message.charging==='boolean'?message.charging:null;return;}
   if(message.type==='cameraZoomStatus'){
     clearTimeout(source.zoomTimer);
     const wasPhone=usesPhoneZoom(source),wasPending=source.zoomPending;source.zoomPending=false;
@@ -249,7 +252,7 @@ function message(m){
   else if(m.type==='pairingBlocked'){$('lanTitle').textContent=m.lanMissing?'LAN connection required':'Phone network needs attention';$('lanMessage').textContent=m.message;editing(true);if(!$('lanDialog').open)$('lanDialog').showModal();}
   else if(m.type==='pairingReady')showPairing(m);
   else if(m.type==='frameAck')frameBusy=false;
-  else if(m.type==='switch')selectTarget(m.camera);
+  else if(m.type==='switch'){if(!window.iowoSuite?.shortcut(m.camera))selectTarget(m.camera);}
   else if(m.type==='shortcuts')$('shortcutStatus').textContent=m.status;
   else if(m.type==='settingsSaved'){$('settingsStatus').textContent=m.message;notice(m.message);settingsDirty=false;}
   else if(m.type==='captureSaved'){quickSaving=false;applyDevices(devices.map(d=>d.id===m.deviceId?{...d,resolution:m.resolution,bitrate:m.bitrate,facingMode:m.facingMode}:d));notice(m.message);}
@@ -285,10 +288,10 @@ for(const id of ['zoomSlider']){
   $(id).addEventListener('pointerdown',()=>{sliderView=activeView();if(sliderView)sliderView.interacting=true;});
   $(id).addEventListener('keydown',()=>{sliderView=activeView();if(sliderView)sliderView.interacting=true;});
   $(id).addEventListener('keyup',endViewInteraction);
-  $(id).addEventListener('input',()=>{const view=activeView();if(!view)return;view.zoom=sliderToZoom(bySlot(switcher.active),$(id).value);refreshViewControls();});
+  $(id).addEventListener('input',()=>{const view=activeView();if(!view)return;view.zoom=sliderToZoom(currentViewSource(),$(id).value);refreshViewControls();});
 }
 $('viewLock').onclick=()=>{const view=activeView();if(view){view.locked=!view.locked;refreshViewControls();}};
-canvas.addEventListener('wheel',event=>{const view=activeView(),source=bySlot(switcher.active);if(!view)return;event.preventDefault();const range=usesPhoneZoom(source)?source.phoneZoom:{min:.25,max:4};view.zoom=Math.max(range.min,Math.min(range.max,view.zoom*Math.exp(-event.deltaY*.001)));refreshViewControls();},{passive:false});
+canvas.addEventListener('wheel',event=>{const view=activeView(),source=currentViewSource();if(!view)return;event.preventDefault();const range=usesPhoneZoom(source)?source.phoneZoom:{min:.25,max:4};view.zoom=Math.max(range.min,Math.min(range.max,view.zoom*Math.exp(-event.deltaY*.001)));refreshViewControls();},{passive:false});
 window.addEventListener('pointerup',endViewInteraction);window.addEventListener('pointercancel',endViewInteraction);window.addEventListener('blur',endViewInteraction);canvas.addEventListener('lostpointercapture',endViewInteraction);
 for(const id of ['settingsDialog','pairDialog','lanDialog','backgroundsDialog'])$(id).addEventListener('close',()=>editing(['settingsDialog','pairDialog','lanDialog','backgroundsDialog'].some(key=>$(key).open)));document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$(button.dataset.close).close());
 $('checkLan').onclick=()=>{if(pendingPairSlot)pair(pendingPairSlot);};

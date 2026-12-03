@@ -48,6 +48,10 @@ namespace Iowo {
         private readonly HashSet<TcpClient> clients=new HashSet<TcpClient>();
         private readonly Dictionary<string,Peer> phones=new Dictionary<string,Peer>();
         private readonly Dictionary<string,Peer> pendingPhones=new Dictionary<string,Peer>();
+        private readonly Dictionary<string,Peer> remotes=new Dictionary<string,Peer>(),pendingRemotes=new Dictionary<string,Peer>();
+        private readonly Dictionary<string,string> remoteTokens=new Dictionary<string,string>();
+        private readonly string remoteFile;
+        private object remoteState;
         private Peer studio;
         private volatile bool stopping;
         public readonly string OperatorToken=Token();
@@ -56,8 +60,9 @@ namespace Iowo {
         public event Action<string> Log;
         public readonly NetworkConfig Config;
         public static string Token(){var bytes=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(bytes);return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant();}
-        public LocalServer(NetworkConfig config,string web,string rootCertificate,DeviceStore devices=null) {
+        public LocalServer(NetworkConfig config,string web,string rootCertificate,DeviceStore devices=null,string remoteRegistry=null) {
             Devices=devices??new DeviceStore(Path.Combine(Path.GetDirectoryName(rootCertificate),"devices.json"));
+            remoteFile=remoteRegistry??Path.Combine(Path.GetDirectoryName(rootCertificate),"remotes.json");if(File.Exists(remoteFile))try{var saved=new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(File.ReadAllText(remoteFile));foreach(var item in saved)if(RemoteRole(item.Value))remoteTokens[item.Key]=item.Value;}catch(Exception){/* A damaged remote registry requires pairing again. */}
             Config=config;address=IPAddress.Parse(config.Address);webRoot=web;certificatePath=rootCertificate;
             foreach(var nic in NetworkInterface.GetAllNetworkInterfaces())foreach(var item in nic.GetIPProperties().UnicastAddresses)
                 if(item.Address.Equals(address)) mask=item.IPv4Mask;
@@ -106,7 +111,7 @@ namespace Iowo {
                     Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
                 }
                 if(route!="/signal"){
-                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"}};
+                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote.css","remote.css"}};
                     string filename;if(!routes.TryGetValue(route,out filename)){Respond(stream,404,"text/plain",new byte[0]);return;}
                     string mime=filename.EndsWith(".js")?"text/javascript":filename.EndsWith(".css")?"text/css":"text/html";
                     Respond(stream,200,mime+"; charset=utf-8",File.ReadAllBytes(Path.Combine(webRoot,filename)));return;
@@ -122,6 +127,7 @@ namespace Iowo {
                 string role=Json.Text(hello,"role"),token=Json.Text(hello,"token");int camera=0;
                 CameraDevice device=role=="phone"?Devices.FindToken(token):null;
                 if(Json.Text(hello,"type")!="hello")throw new IOException("Pairing required");
+                if((role=="requestRemote"||role=="remote")&&origin=="https://"+host){HandleRemote(peer,hello,client);return;}
                 if(role=="requestPair" && origin=="https://"+host){
                     string requestId=Token();Peer currentStudio;lock(gate){if(pendingPhones.Count>=9)throw new IOException("Too many waiting phones");pendingPhones[requestId]=peer;currentStudio=studio;}
                     client.ReceiveTimeout=30000;peer.Send(new{type="pairWaiting"});
@@ -142,6 +148,9 @@ namespace Iowo {
                 client.ReceiveTimeout=30000;peer.Send(new{type="hello",role=role,camera=camera,deviceId=peer.DeviceId});SendPresence();
                 while(!stopping){var message=Json.Decode(peer.ReadText());string type=Json.Text(message,"type");
                     if(type=="ping"){peer.Send(new{type="pong"});continue;}
+                    if(peer.IsStudio&&type=="remoteApprove"){ApproveRemote(Json.Text(message,"requestId"),Json.Text(message,"role"));continue;}
+                    if(peer.IsStudio&&type=="remoteReject"){RejectRemote(Json.Text(message,"requestId"));continue;}
+                    if(peer.IsStudio&&type=="remoteState"){object state;if(message.TryGetValue("state",out state)){Peer[] targets;lock(gate){remoteState=state;targets=remotes.Values.ToArray();}foreach(var target in targets)try{target.Send(new{type="state",state});}catch{target.Close();}}continue;}
                     if(peer.IsStudio&&type=="approvePair"){
                         Peer applicant;string requestId=Json.Text(message,"requestId");lock(gate){pendingPhones.TryGetValue(requestId,out applicant);pendingPhones.Remove(requestId);}
                         if(applicant!=null){var deviceForSlot=Devices.PairShared(Convert.ToInt32(message["slot"]),Json.Text(message,"name"));DisconnectDevice(deviceForSlot.Id);applicant.Send(new{type="pairApproved",token=deviceForSlot.Token,deviceId=deviceForSlot.Id,slot=deviceForSlot.Slot});}continue;
@@ -150,9 +159,9 @@ namespace Iowo {
                         Peer applicant;string requestId=Json.Text(message,"requestId");lock(gate){pendingPhones.TryGetValue(requestId,out applicant);pendingPhones.Remove(requestId);}
                         if(applicant!=null){applicant.Send(new{type="pairingUnavailable",message="The laptop declined this request. Tap Start camera to try again."});applicant.Close();}continue;
                     }
-                    if((type=="cameraZoomSet"||type=="cameraZoomRequest")&&!peer.IsStudio)continue;
-                    if(type=="cameraZoomStatus"&&peer.IsStudio)continue;
-                    if(type!="offer" && type!="answer" && type!="candidate" && type!="tally" && type!="restart" && type!="cameraZoomSet" && type!="cameraZoomRequest" && type!="cameraZoomStatus")continue;
+                    if((type=="cameraZoomSet"||type=="cameraZoomRequest"||type=="cameraSuspend")&&!peer.IsStudio)continue;
+                    if((type=="cameraZoomStatus"||type=="batteryStatus")&&peer.IsStudio)continue;
+                    if(type!="offer" && type!="answer" && type!="candidate" && type!="tally" && type!="restart" && type!="cameraZoomSet" && type!="cameraZoomRequest" && type!="cameraZoomStatus" && type!="cameraSuspend" && type!="batteryStatus")continue;
                     Peer destination=null;
                     lock(gate){
                         if(peer.IsStudio){string target=Json.Text(message,"deviceId");if(target.Length==0){int slot;if(int.TryParse(Json.Text(message,"camera"),out slot)){var found=Devices.Snapshot().Devices.FirstOrDefault(d=>d.Slot==slot);if(found!=null)target=found.Id;}}if(target.Length>0)phones.TryGetValue(target,out destination);}
@@ -162,11 +171,20 @@ namespace Iowo {
                 }
             }catch(Exception error){if(!stopping && !(error is EndOfStreamException))WriteLog("Local connection: "+error.Message);}
             finally {
-                lock(gate){clients.Remove(client);if(peer!=null){if(studio==peer)studio=null;Peer current;if(peer.DeviceId!=null && phones.TryGetValue(peer.DeviceId,out current) && current==peer)phones.Remove(peer.DeviceId);}}
+                lock(gate){clients.Remove(client);if(peer!=null){if(studio==peer)studio=null;Peer current;if(peer.DeviceId!=null && phones.TryGetValue(peer.DeviceId,out current) && current==peer)phones.Remove(peer.DeviceId);foreach(var key in remotes.Where(p=>p.Value==peer).Select(p=>p.Key).ToArray())remotes.Remove(key);foreach(var key in pendingRemotes.Where(p=>p.Value==peer).Select(p=>p.Key).ToArray())pendingRemotes.Remove(key);}}
                 client.Close();if(peer!=null)SendPresence();
             }
         }
         public void RefreshDevices(){SendPresence();}
+        public static bool RemoteRole(string role){return role=="presentation"||role=="facebook"||role=="led";}
+        public static bool RemoteAllowed(string role,string action){return role=="presentation"?new[]{"next","previous","section","song","setlist","search","clear","style"}.Contains(action):(role=="facebook"||role=="led")&&new[]{"camera","scene","media","color","transition","zoom","take"}.Contains(action);}
+        private void HandleRemote(Peer peer,Dictionary<string,object> hello,TcpClient client){string token=Json.Text(hello,"token"),role=null;lock(gate)remoteTokens.TryGetValue(token,out role);
+            if(role==null){string requested=Json.Text(hello,"remoteRole");if(!RemoteRole(requested))throw new IOException("Invalid remote role.");string id=Token();Peer op;lock(gate){if(pendingRemotes.Count>=8)throw new IOException("Too many waiting remotes.");pendingRemotes[id]=peer;op=studio;}if(op==null){peer.Send(new{type="unavailable",message="Open Studio on the laptop first."});return;}peer.Send(new{type="waiting"});op.Send(new{type="remoteRequest",requestId=id,role=requested,name=Json.Text(hello,"name").Substring(0,Math.Min(80,Json.Text(hello,"name").Length))});client.ReceiveTimeout=30000;while(!stopping){var message=Json.Decode(peer.ReadText());if(Json.Text(message,"type")=="ping")peer.Send(new{type="pong"});}return;}
+            object snapshot;lock(gate){Peer old;if(remotes.TryGetValue(token,out old))old.Close();remotes[token]=peer;snapshot=remoteState;}client.ReceiveTimeout=30000;peer.Send(new{type="approved",role});if(snapshot!=null)peer.Send(new{type="state",state=snapshot});DateTime window=DateTime.UtcNow;int commands=0;while(!stopping){var message=Json.Decode(peer.ReadText());string type=Json.Text(message,"type");if(type=="ping"){peer.Send(new{type="pong"});continue;}if(type!="command"||!RemoteAllowed(role,Json.Text(message,"action")))continue;if((DateTime.UtcNow-window).TotalSeconds>=60){window=DateTime.UtcNow;commands=0;}if(++commands>180)throw new IOException("Remote command limit reached.");Peer op;lock(gate){if(!remoteTokens.ContainsKey(token))return;op=studio;}if(op!=null)op.Send(new{type="remoteCommand",role,command=message});}
+        }
+        private void ApproveRemote(string id,string role){if(!RemoteRole(role))return;Peer applicant;lock(gate){if(!pendingRemotes.TryGetValue(id,out applicant))return;pendingRemotes.Remove(id);if(remoteTokens.Count>=30){applicant.Send(new{type="unavailable",message="Remote limit reached. Revoke unused remotes on the laptop."});return;}string token=Token();remoteTokens[token]=role;File.WriteAllText(remoteFile,new JavaScriptSerializer().Serialize(remoteTokens));applicant.Send(new{type="paired",token,role});}applicant.Close();}
+        private void RejectRemote(string id){Peer applicant;lock(gate){if(!pendingRemotes.TryGetValue(id,out applicant))return;pendingRemotes.Remove(id);}applicant.Send(new{type="unavailable",message="Laptop declined pairing."});applicant.Close();}
+        public void RevokeRemotes(){lock(gate){remoteTokens.Clear();File.WriteAllText(remoteFile,"{}");foreach(var peer in remotes.Values)peer.Close();foreach(var peer in pendingRemotes.Values)peer.Close();remotes.Clear();pendingRemotes.Clear();remoteState=null;}}
         public void DisconnectDevice(string id){lock(gate){Peer peer;if(phones.TryGetValue(id,out peer))peer.Close();}}
         private void SendPresence(){Peer op;Peer[] connected;lock(gate){op=studio;connected=phones.Values.ToArray();}
             var snapshot=Devices.Snapshot();
@@ -185,7 +203,7 @@ namespace Iowo {
             public string ReadText(){using(var message=new MemoryStream()){bool started=false;while(true){var head=Read(2);bool final=(head[0]&128)!=0;int opcode=head[0]&15;
                 if((head[0]&112)!=0 || (head[1]&128)==0)throw new IOException("Invalid WebSocket frame");
                 ulong length=(uint)(head[1]&127);if(length==126){var n=Read(2);length=(uint)(n[0]*256+n[1]);}else if(length==127){var n=Read(8);length=0;foreach(byte b in n)length=(length<<8)|b;}
-                if(length>65536 || message.Length+(long)length>65536)throw new IOException("Signaling message too large");
+                ulong maximum=IsStudio?131072UL:65536UL;if(length>maximum || (ulong)message.Length+length>maximum)throw new IOException("Signaling message too large");
                 if(opcode>=8 && (!final || length>125))throw new IOException("Invalid WebSocket control frame");
                 var mask=Read(4);var payload=Read((int)length);for(int i=0;i<payload.Length;i++)payload[i]^=mask[i%4];
                 if(opcode==8)throw new EndOfStreamException();if(opcode==9){SendFrame(10,payload);continue;}if(opcode==10)continue;
@@ -193,7 +211,7 @@ namespace Iowo {
                 if(final)return new UTF8Encoding(false,true).GetString(message.ToArray());
             }}}
             public void Send(object value){SendFrame(1,Encoding.UTF8.GetBytes(Json.Encode(value)));}
-            private void SendFrame(int opcode,byte[] payload){lock(sendGate){using(var frame=new MemoryStream()){frame.WriteByte((byte)(128|opcode));if(payload.Length<126)frame.WriteByte((byte)payload.Length);else{frame.WriteByte(126);frame.WriteByte((byte)(payload.Length>>8));frame.WriteByte((byte)payload.Length);}frame.Write(payload,0,payload.Length);var bytes=frame.ToArray();stream.Write(bytes,0,bytes.Length);}}}
+            private void SendFrame(int opcode,byte[] payload){lock(sendGate){using(var frame=new MemoryStream()){frame.WriteByte((byte)(128|opcode));if(payload.Length<126)frame.WriteByte((byte)payload.Length);else if(payload.Length<=65535){frame.WriteByte(126);frame.WriteByte((byte)(payload.Length>>8));frame.WriteByte((byte)payload.Length);}else{frame.WriteByte(127);for(int shift=56;shift>=0;shift-=8)frame.WriteByte((byte)((ulong)payload.Length>>shift));}frame.Write(payload,0,payload.Length);var bytes=frame.ToArray();stream.Write(bytes,0,bytes.Length);}}}
         }
     }
 }

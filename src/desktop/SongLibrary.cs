@@ -35,7 +35,7 @@ namespace Iowo {
         public void Execute(string sql,params string[] values){Query(sql,values);}
         public void Dispose(){if(db!=IntPtr.Zero){sqlite3_close(db);db=IntPtr.Zero;}}
     }
-    internal sealed class SongLibrary {
+    internal sealed partial class SongLibrary {
         private readonly string path;
         private static readonly string[] Languages={"Cebuano","English","Tagalog"};
         private static JavaScriptSerializer Serializer(){return new JavaScriptSerializer{MaxJsonLength=64*1024*1024,RecursionLimit=128};}
@@ -57,6 +57,7 @@ namespace Iowo {
                 foreach(string table in new[]{"lyrics_presets","scenes","settings","sync_queue","sync_history","pending_submissions","import_history"})db.Execute("CREATE TABLE IF NOT EXISTS "+table+" (id TEXT PRIMARY KEY,payload TEXT NOT NULL)");
                 db.Execute("CREATE TABLE IF NOT EXISTS cloud_master (account_id TEXT NOT NULL,song_id TEXT NOT NULL,revision TEXT NOT NULL,payload TEXT NOT NULL,missing INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(account_id,song_id))");
                 db.Execute("CREATE TABLE IF NOT EXISTS cloud_local_history (id TEXT PRIMARY KEY,song_id TEXT NOT NULL,payload TEXT NOT NULL)");
+                db.Execute("CREATE TABLE IF NOT EXISTS account_setlists (account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 0,dirty INTEGER NOT NULL DEFAULT 1,deleted INTEGER NOT NULL DEFAULT 0,mutation TEXT NOT NULL,conflict TEXT,PRIMARY KEY(account,id))");
                 db.Execute("CREATE INDEX IF NOT EXISTS songs_language_title ON songs(language,title)");db.Execute("PRAGMA user_version=1");return db;
             }catch{db.Dispose();throw;}
         }
@@ -136,12 +137,13 @@ namespace Iowo {
             var groups=Languages.ToDictionary(x=>x,x=>(object)(x==language?new[]{song}:new Dictionary<string,object>[0]));
             ImportJson(Serializer().Serialize(new{schemaVersion=1,songsByLanguage=groups}),language,true);
         }
-        public void DeleteSong(string id){if(String.IsNullOrWhiteSpace(id))throw new ArgumentException("Select a song to delete.");using(var db=Open()){db.Execute("BEGIN IMMEDIATE");try{if(db.Query("SELECT id FROM songs WHERE id=?",id).Count==0)throw new ArgumentException("Song was not found.");db.Execute("DELETE FROM setlist_items WHERE song_id=?",id);db.Execute("DELETE FROM songs WHERE id=?",id);db.Execute("COMMIT");}catch{try{db.Execute("ROLLBACK");}catch{}throw;}}}
-        public object[] Setlists(){using(var db=Open()){return db.Query("SELECT id,name FROM setlists ORDER BY name COLLATE NOCASE").Select(r=>(object)new{id=r[0],name=r[1],items=db.Query("SELECT song_id FROM setlist_items WHERE setlist_id=? ORDER BY position",r[0]).Select(x=>x[0]).ToArray()}).ToArray();}}
+        public void DeleteSong(string id){if(String.IsNullOrWhiteSpace(id))throw new ArgumentException("Select a song to delete.");using(var db=Open()){db.Execute("BEGIN IMMEDIATE");try{if(db.Query("SELECT id FROM songs WHERE id=?",id).Count==0)throw new ArgumentException("Song was not found.");db.Execute("DELETE FROM setlist_items WHERE song_id=?",id);RemoveScopedSongReferences(db,id);db.Execute("DELETE FROM songs WHERE id=?",id);db.Execute("COMMIT");}catch{try{db.Execute("ROLLBACK");}catch{}throw;}}}
+        public object[] Setlists(){if(WorkAccount.Length>0)return ScopedSetlists();using(var db=Open()){return db.Query("SELECT id,name FROM setlists ORDER BY name COLLATE NOCASE").Select(r=>(object)new{id=r[0],name=r[1],items=db.Query("SELECT song_id FROM setlist_items WHERE setlist_id=? ORDER BY position",r[0]).Select(x=>x[0]).ToArray()}).ToArray();}}
         public void SaveSetlist(string id,string name,string[] items){if(String.IsNullOrWhiteSpace(id)||String.IsNullOrWhiteSpace(name)||name.Length>150||items==null||items.Length>500)throw new ArgumentException("Enter a valid setlist name.");
+            if(WorkAccount.Length>0){SaveScopedSetlist(id,name,items);return;}
             using(var db=Open()){db.Execute("BEGIN IMMEDIATE");try{db.Execute("INSERT OR IGNORE INTO setlists(id,name) VALUES(?,?)",id,name.Trim());db.Execute("UPDATE setlists SET name=? WHERE id=?",name.Trim(),id);db.Execute("DELETE FROM setlist_items WHERE setlist_id=?",id);for(int i=0;i<items.Length;i++)db.Execute("INSERT INTO setlist_items(setlist_id,position,song_id) VALUES(?,?,?)",id,i.ToString(),items[i]);db.Execute("COMMIT");}catch{try{db.Execute("ROLLBACK");}catch{}throw;}}
         }
-        public void DeleteSetlist(string id){using(var db=Open())db.Execute("DELETE FROM setlists WHERE id=?",id);}
+        public void DeleteSetlist(string id){if(WorkAccount.Length>0){DeleteScopedSetlist(id);return;}using(var db=Open())db.Execute("DELETE FROM setlists WHERE id=?",id);}
         public object[] ColorBackgrounds(){using(var db=Open()){var result=new List<object>();foreach(var row in db.Query("SELECT id,payload FROM scenes ORDER BY id")){try{var item=Object(Serializer().DeserializeObject(row[1]),"Background");object kind;if(item.TryGetValue("kind",out kind)&&Convert.ToString(kind)=="color")result.Add(new{id=row[0],name=Required(item,"name"),color=Required(item,"color")});}catch(ArgumentException){} }return result.ToArray();}}
         public void SaveColorBackground(string id,string name,string color){if(String.IsNullOrWhiteSpace(id)||String.IsNullOrWhiteSpace(name)||name.Length>80||color==null||!System.Text.RegularExpressions.Regex.IsMatch(color,"^#[0-9a-fA-F]{6}$"))throw new ArgumentException("Enter a background name and a valid color.");using(var db=Open())db.Execute("INSERT OR REPLACE INTO scenes(id,payload) VALUES(?,?)",id,Serializer().Serialize(new{kind="color",name=name.Trim(),color=color.ToLowerInvariant()}));}
         public void DeleteColorBackground(string id){using(var db=Open()){var rows=db.Query("SELECT payload FROM scenes WHERE id=?",id);if(rows.Count==0)return;var item=Object(Serializer().DeserializeObject(rows[0][0]),"Background");if(Required(item,"kind")!="color")throw new ArgumentException("This is not a color background.");db.Execute("DELETE FROM scenes WHERE id=?",id);}}

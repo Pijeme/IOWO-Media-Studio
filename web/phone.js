@@ -73,6 +73,7 @@ async function signal(message){
   else if(message.type==='restart')await offer();
   else if(message.type==='cameraZoomSet')await setCameraZoom(Number(message.value));
   else if(message.type==='cameraZoomRequest')reportCameraZoom();
+  else if(message.type==='cameraSuspend'){if(message.enabled){closePeer();stream?.getTracks().forEach(t=>t.stop());stream=null;$('localVideo').srcObject=null;status('Presentation Only on laptop. Camera paused to save power.');}else if(running&&!stream){try{const replacement=await acquire();if(!running){replacement.getTracks().forEach(t=>t.stop());return;}stream=replacement;$('localVideo').srcObject=stream;await $('localVideo').play();await offer();}catch(error){status('Tap Start camera to resume capture.',true);stop();}}}
   else if(message.type==='tally'){$('phoneTally').textContent=message.onAir?'ON AIR':'STANDBY';document.body.classList.toggle('on-air',!!message.onAir);}
   else if(message.type==='authError'){authError=true;status('This phone needs pairing again. Open the shared link and tap Start camera.',true);try{localStorage.removeItem(storeKey);}catch{} token='';stop();requestPair();}
 }
@@ -95,3 +96,9 @@ $('cameraName').textContent=camera?`Camera ${camera}`:'IOWO Camera';
 window.iowoPhoneTest={start,dim,restore,state:()=>({running,dimmed,capture:{...capture},trackState:stream?.getVideoTracks()[0]?.readyState,connectionState:pc?.connectionState}),fullscreen:enterFullscreen};
 if(saved('remember')==='yes')start();
 else if(!token)requestPair();
+
+// Battery telemetry is optional; Safari and some browsers intentionally omit it.
+let phoneBattery=null;
+const reportBattery=()=>{const b=phoneBattery;send({type:'batteryStatus',level:b?Math.round(b.level*100):null,charging:b?b.charging:null});};
+if(navigator.getBattery)navigator.getBattery().then(b=>{phoneBattery=b;b.addEventListener('levelchange',reportBattery);b.addEventListener('chargingchange',reportBattery);reportBattery();}).catch(()=>{});
+setInterval(reportBattery,15000);

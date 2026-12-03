@@ -31,7 +31,7 @@ namespace Iowo {
         public StudioApplicationContext(string folder,bool smokeTest=false){root=folder;test=smokeTest;var splash=new SplashForm(root);if(test){splash.Opacity=0;splash.ShowInTaskbar=false;}MainForm=splash;splash.Shown+=(s,e)=>Start(splash);splash.Show();}
         private void Start(SplashForm splash){try{var studio=new StudioForm(root,test,false,splash,test);MainForm=studio;studio.Show();}catch(Exception error){if(test)File.WriteAllText(Path.Combine(root,".state","splash-smoke-error.txt"),error.ToString());else MessageBox.Show(error.Message,"IOWO Media Studio could not start");splash.Close();ExitThread();}}
     }
-    internal sealed class StudioForm : Form {
+    internal sealed partial class StudioForm : Form {
         private readonly string root;
         private readonly WebView2 browser=new WebView2();
         private readonly FrameMailbox mailbox;
@@ -43,12 +43,13 @@ namespace Iowo {
         private NetworkConfig network;
         private readonly DeviceStore devices;
         private SongLibrary songLibrary;
+        private string loadedSongAccount;
         private ChurchAccount churchAccount;
         private bool songSyncRunning;
         private ChurchAccount Account(){return churchAccount??(churchAccount=new ChurchAccount(Path.Combine(root,".state")));}
         private void PostAccount(string message=null){string name=Account().AccountName();Post(new{type="accountState",connected=name!=null,name=name??"",message=message??(name==null?"No church account connected.":"Connected as "+name+". Use Download online songs to update the offline library.")});}
-        private SongLibrary Songs(){return songLibrary??(songLibrary=new SongLibrary(Path.Combine(root,".state","songs.db")));}
-        private void PostSongs(){Post(new{type="songLibrary",songs=Songs().List("","",""),setlists=Songs().Setlists()});}
+        private SongLibrary Songs(){string account=Account().AccountName()==null?"":Account().AccountId();if(songLibrary!=null&&loadedSongAccount==account)return songLibrary;string state=Path.Combine(root,".state"),owner=Path.Combine(state,"workspace-owner.txt"),file=Path.Combine(state,"songs.db");if(account.Length>0){string key;using(var sha=System.Security.Cryptography.SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(account))).Replace("-","");string folder=Path.Combine(state,"accounts",key);Directory.CreateDirectory(folder);string destination=Path.Combine(folder,"songs.db");if(!File.Exists(owner)&&File.Exists(file)){if(!File.Exists(destination))new SongLibrary(file).Backup(destination);var migrated=new SongLibrary(destination);migrated.UseAccount(account);migrated.AdoptLegacySetlists();File.WriteAllText(owner,key);}file=destination;}else if(File.Exists(owner)){file=Path.Combine(state,"offline","songs.db");}songLibrary=new SongLibrary(file);songLibrary.UseAccount(account);loadedSongAccount=account;return songLibrary;}
+        private void PostSongs(){Post(new{type="songLibrary",account=Songs().WorkAccount,songs=Songs().List("","",""),setlists=Songs().Setlists()});}
         private string networkError="Phone setup has not been configured. Run scripts\\Setup-Network.ps1.";
         private readonly Dictionary<int,int> shortcuts=new Dictionary<int,int>();
         private bool rendererReady,closing;
@@ -87,7 +88,7 @@ namespace Iowo {
                 server.Start();networkError="";
             }catch(Exception error){if(server!=null)server.Dispose();server=null;networkError=error.Message;}
             StartupStep(3,"Local network checked");
-            try{Songs();}catch(Exception error){libraryStartupError=error.Message;}
+            try{Songs();if(Account().AccountName()!=null)Songs().UseAccount(Account().AccountId());}catch(Exception error){libraryStartupError=error.Message;}
             StartupStep(4,String.IsNullOrEmpty(libraryStartupError)?"Song library prepared":"Song library needs attention");
             startupTimeout.Interval=30000;startupTimeout.Tick+=(s,e)=>{startupTimeout.Stop();FinishStartup();MessageBox.Show("The studio interface is taking longer than expected. Check WebView2 and reopen the application if it remains blank.","IOWO Media Studio");};
             Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();await InitializeBrowser();};
@@ -104,7 +105,7 @@ namespace Iowo {
                 browser.CoreWebView2.Settings.AreDevToolsEnabled=false;
                 browser.CoreWebView2.Settings.IsStatusBarEnabled=false;
                 browser.CoreWebView2.Settings.IsWebMessageEnabled=true;
-                browser.CoreWebView2.SetVirtualHostNameToFolderMapping("studio.iowo.local",Path.Combine(root,"web"),CoreWebView2HostResourceAccessKind.DenyCors);
+                string renderRoot=Path.Combine(root,".state","render");Directory.CreateDirectory(renderRoot);foreach(string asset in Directory.GetFiles(Path.Combine(root,"web")))File.Copy(asset,Path.Combine(renderRoot,Path.GetFileName(asset)),true);browser.CoreWebView2.SetVirtualHostNameToFolderMapping("studio.iowo.local",renderRoot,CoreWebView2HostResourceAccessKind.DenyCors);
                 browser.CoreWebView2.NavigationStarting+=(s,e)=>{if(e.Uri!="https://studio.iowo.local/studio.html")e.Cancel=true;};
                 browser.CoreWebView2.NewWindowRequested+=(s,e)=>e.Handled=true;
                 browser.CoreWebView2.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
@@ -128,6 +129,7 @@ namespace Iowo {
             if(args.Source!="https://studio.iowo.local/studio.html")return;
             try {
                 var message=Json.Decode(args.WebMessageAsJson);string type=Json.Text(message,"type");
+                if(await HandleSuiteMessage(message))return;
                 if(songSyncRunning&&type.StartsWith("account",StringComparison.Ordinal)){Post(new{type="accountBusy",message="Song download is running…"});return;}
                 if(type=="ready") {
                     rendererReady=true;
@@ -169,7 +171,7 @@ namespace Iowo {
                     using(var dialog=new AccountCredentialsDialog()){
                         if(dialog.ShowDialog(this)!=DialogResult.OK){PostAccount("Account connection cancelled.");return;}
                         string username=dialog.Username,password=dialog.Password;dialog.ClearPassword();Post(new{type="accountBusy",message="Connecting account…"});
-                        try{await Task.Run(()=>Account().Activate(username,password,Environment.MachineName));PostAccount("Church account connected. Use Download online songs to update the offline library.");}
+                        try{await Task.Run(()=>Account().Activate(username,password,Environment.MachineName));Songs().UseAccount(Account().AccountId());PostSongs();PostAccount("Church account connected. Download songs and sync setlists for offline use.");}
                         catch(Exception){PostAccount("Could not connect. Check your credentials, internet connection and server availability.");}
                         finally{password=null;}
                     }
@@ -180,7 +182,7 @@ namespace Iowo {
                 }else if(type=="accountSync"){
                     songSyncRunning=true;Post(new{type="accountBusy",message="Checking online catalog…"});try{var library=Songs();string accountId=Account().AccountId();var known=library.CloudRevisions(accountId);var snapshot=await Task.Run(()=>Account().DownloadSongs(known,(done,total)=>{if(!closing)BeginInvoke((Action)(()=>Post(new{type="accountBusy",message="Downloading songs: "+done+" / "+total})));}));if(Account().AccountId()!=snapshot.AccountId)throw new InvalidOperationException("Account changed.");string summary=await Task.Run(()=>library.ApplyCloud(snapshot,true));PostSongs();PostAccount(summary);}catch(Exception){PostAccount("Song download did not complete. Your current library was retained. Check the connection and retry.");}finally{songSyncRunning=false;}
                 }else if(type=="accountDisconnect"){
-                    Post(new{type="accountBusy",message="Disconnecting account…"});try{await Task.Run(()=>Account().Disconnect());PostAccount("Account disconnected.");}catch(Exception){PostAccount("Could not disconnect online. The saved account remains on this computer.");}
+                    Post(new{type="accountBusy",message="Disconnecting account…"});try{await Task.Run(()=>Account().Disconnect());Songs().UseAccount("");PostSongs();PostAccount("Account disconnected. Its private setlists remain saved for the next login.");}catch(Exception){PostAccount("Could not disconnect online. The saved account remains on this computer.");}
                 }else if(type=="backgroundSave"){
                     Songs().SaveColorBackground(Json.Text(message,"id"),Json.Text(message,"name"),Json.Text(message,"color"));Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
                 }else if(type=="backgroundDelete"){
