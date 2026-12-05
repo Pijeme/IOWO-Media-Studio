@@ -33,13 +33,20 @@ Artist is optional; title is required. Previous / Next changes the live lyrics
 immediately. At the last page, Next continues to the following setlist entry.
 Up / Down navigates sections; Left / Right or < / > navigates pages.
 
-**Style / presets** saves typography, outline, shadow, opacity, alignment, line
+**⚙ Lyrics settings** saves typography, outline, shadow, opacity, alignment, line
 spacing and custom text position. Drag positioning is optional. Facebook and LED
 may use different styles and line counts while sharing one lyric progression.
+Lyrics / Live and Settings share the same output, position and **Lyrics area**
+controls. Choose **Whole screen** or a scene panel; **Place lyrics here** assigns
+the selected panel without replacing its video. The settings preview shows the
+current composition and live lyrics. Position changes apply immediately; Apply
+style commits appearance changes. Prepared scene destinations require Take Live.
+The labeled **⚙ Lyrics settings** button sits directly below **Lyrics area**.
 
-**Scenes** provides nine editable layouts and a large layer editor for cameras,
-images, videos, colors and static text. Click a layer in Preview for quick source
-replacement; right-click or use **Menu** for framing, visibility, locking and
+**Scenes** provides nine editable panel layouts and a large layer editor for cameras,
+images, videos, colors and static text. Empty panels say **Choose source**. Click a
+panel, or **+ Layer**, to open the visual source picker. Right-click or use **Menu**
+for framing, visibility, locking and
 saving. Double-click opens the full editor. **Edit layout** enables drag/resize
 and starts disabled. Temporary changes require **Take Live** and never overwrite
 a saved scene. Use **Update saved scene**, **Save as new**, or **Reset Preview**

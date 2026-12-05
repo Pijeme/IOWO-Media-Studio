@@ -10,8 +10,8 @@ Sermon retains its reserved extension point.
 1. Select a saved scene or background to prepare it in Preview. Cameras can
    continue switching immediately, or use the **Instant camera switching** checkbox
    to require Take Live for them too.
-2. Single-click a Preview layer to open its replacement menu. Choose a camera,
-   image, video, loop or color. Source replacement keeps position, size, crop,
+2. Single-click a Preview panel to open its visual source picker. Choose a camera,
+   image, video, loop, color or static text. Source replacement keeps position, size, crop,
    opacity, rotation, border, corner radius and layout settings.
 3. Prepare as many replacements as necessary. Right-click or use **Menu** for
    Fit, Fill, Crop / zoom, Hide, Lock, Reset framing and the full editor.
@@ -39,8 +39,12 @@ to the composition.
 ## Scene editor and management
 
 New Scene / Edit opens layers on the left, a 16:9 canvas in the center and the
-selected layer's properties on the right. Presets: single, dual, triple, main plus
-two, four, picture-in-picture, six, nine and custom. Every layout remains editable.
+selected layer's properties on the right. Presets: single panel, two panels,
+three panels, main plus two, four-panel grid, picture-in-picture, six-panel grid,
+nine-panel grid and custom. Every layout remains editable. Empty panels show
+Choose source rather than automatically assigning unavailable cameras. Click
+the canvas panel to choose its source; + Layer opens the same picker for adding
+a new layer. Source selection does not publish or save the scene automatically.
 Selecting a layout updates the editor immediately; Undo restores the previous layout.
 Choose foreground or scene-background role explicitly for background-only changes.
 
@@ -65,6 +69,33 @@ Scene files contain definitions and media/camera references, not bundled media,
 passwords, tokens or private paths. Importing creates a new ID and removes shortcut
 conflicts. Check unavailable camera/media placeholders and replace those sources
 before publishing on another computer.
+
+## Lyrics inside a panel or across the whole screen
+
+Use **Place lyrics here** in the source picker, Preview menu or Scene Editor to
+assign the selected panel as the lyric area. Its video/image remains a separate
+source. All positioning and styling stay in **Lyrics / Live** and **⚙ Lyrics
+settings**, also accessible through Settings → Lyrics & presentation.
+
+Both locations share the same lyric output target, area selector, position preset
+and horizontal/vertical percentages. **Whole screen** returns lyrics to the entire
+output; selecting Upper two lines places them at the top across a PIP scene while
+both videos keep playing. A missing or hidden destination panel falls back to
+Whole screen. Same Output mirrors Facebook and disables conflicting lyric targets.
+Separate Outputs retains independent areas and formatting with one lyric cursor.
+
+Area assignments made while preparing a scene stay in the editor/Preview draft
+until Take Live. A visible scope label identifies that draft. Saved scenes retain
+their panel references; Save as New remaps those references to the new layer IDs.
+Scene source changes never advance or clear the song. Position controls apply
+immediately to the selected lyric output(s), matching the existing quick-control
+behavior; the Apply style button commits font and appearance changes.
+
+The settings preview displays the prepared composition when one is selected,
+otherwise the selected output's live composition. It includes actual images,
+playing video backgrounds, cameras and PIP, with the current lyric cursor. Sample
+text appears only in this settings preview if lyrics are clear. Appearance changes
+can be inspected here before Apply style; preview audio stays muted.
 
 ## Background folders
 
@@ -106,6 +137,9 @@ The Windows build and the following automated checks passed for this upgrade:
   1600×900; existing presentation/Facebook/LED remotes and production splash startup.
 - Two local WebRTC sender browsers retained their exact peer connections while
   preparing and publishing multi-camera scenes and replacing sources.
+- Source-neutral panel selection, add/replace popup, lyric-area synchronization,
+  panel clipping, whole-screen fallback, two-way position synchronization, and
+  actual background video inside the lyric-settings preview.
 
 Build with `scripts/Build.ps1 -SkipNative`. Run `build/MediaCatalogTests.exe`,
 `build/SongStudioIntegration.exe`, `build/BrowserTests.exe`,

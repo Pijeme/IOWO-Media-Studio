@@ -31,6 +31,21 @@ the shared dynamic lyric renderer. The renderer has a provider-registration hook
 for future dynamic content; unsupported types are rejected at import until their
 schema/provider is implemented.
 
+Source-neutral presets create named empty panels. `source-picker.js` shares one
+thumbnail chooser between editor additions, editor panel replacements and Preview.
+Camera thumbnails reuse the existing decoded feeds. Source replacement preserves
+the layer ID and framing. Preset changes retain assigned sources where panel slots
+remain; old saved camera compositions continue to load.
+
+`lyrics-controls.js` shares output targets, position presets, percentages and area
+selectors between Lyrics / Live and the existing settings dialog. Per-output
+formatting remains in `style-facebook` / `style-led`; scene `lyricsAreas` references
+stable layer IDs or `whole`. Editor/Preview area edits do not mutate committed
+output scenes. Duplicate scenes remap destination IDs. The dynamic renderer clips
+lyrics to the target panel and falls back to the whole output when it disappears.
+The common song cursor stays independent. Settings render the prepared/current
+composition beneath real lyrics, with sample text confined to an empty preview.
+
 `visual-studio.js` owns the unified Cameras/Scenes/Backgrounds panel, quick Preview
 editing and full layer editor. Preview drafts, editor history, saved definitions
 and each output's committed scene are separate copies. Updating SQLite never
