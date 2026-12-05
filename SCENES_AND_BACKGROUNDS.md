@@ -41,6 +41,7 @@ to the composition.
 New Scene / Edit opens layers on the left, a 16:9 canvas in the center and the
 selected layer's properties on the right. Presets: single, dual, triple, main plus
 two, four, picture-in-picture, six, nine and custom. Every layout remains editable.
+Selecting a layout updates the editor immediately; Undo restores the previous layout.
 Choose foreground or scene-background role explicitly for background-only changes.
 
 Supported sources are cameras, PNG/JPEG/WebP images, compatible MP4/WebM videos,
