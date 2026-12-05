@@ -148,8 +148,11 @@ files are skipped. Actual video codec compatibility depends on WebView2.
 
 ## HDMI / TV quality
 
-Show LED now renders from the original media at the selected display's configured
-16:9 resolution, up to 3840 × 2160, for both Same and Separate Outputs. Facebook's
+Show LED renders from the original media for both Same and Separate Outputs.
+Settings → Display & outputs → **TV rendering** defaults to **Automatic**: cameras
+and moving video render at up to 1920 × 1080, while stills retain the display's
+native 16:9 resolution, up to 3840 × 2160. **Native** uses full resolution for all
+content, with greater GPU requirements. The HDMI mode itself stays unchanged. Facebook's
 virtual camera remains 1280 × 720. Imported files are copied without recompression;
 small thumbnails are never used as the live source. Native display drawing avoids
 an intermediate 720p frame and the application opts into per-monitor DPI awareness.
@@ -163,8 +166,18 @@ application does not change the operating system's HDMI mode.
 
 Moving video and camera frames use lighter smoothing; static images keep
 high-quality smoothing. Read-only views reuse compatible Program video decoders;
-the editor keeps its own transport. Native TV color conversion runs on one worker
-with bounded front/back buffers, leaving the desktop UI free to receive frames.
+the editor keeps its own transport. LED pixel readback runs in a browser worker;
+the TV has its own UI thread and GPU-backed canvas. No GDI enlargement or RGBA/BGRA
+conversion remains in the production TV path. Independent acknowledgements and
+one-frame handoffs prevent a slow TV from holding Facebook or accumulating delay.
+
+The HDMI regression test uses the production DPI manifest: a scaled logical
+720p display on this laptop is physically 4K. Before the fix, enabling it reduced
+published camera/video frames from about 29 to 11 FPS. Afterward, the physical
+test measured about 29 FPS on the laptop, 28.5 FPS for TV camera motion and
+26.8 FPS for TV moving video. These are synthetic local sources; physical phone
+and source-codec workloads can differ. Actual GPU-viewer pixel checks also verify
+one-pixel 4K still detail, RGBA colors, separate targeting and stop/reopen/Escape.
 
 ## Custom standby
 
@@ -215,6 +228,10 @@ Build with `scripts/Build.ps1 -SkipNative`. Run `build/MediaCatalogTests.exe`,
 a short-lived test certificate file. Tests use isolated local data and original
 fixtures. Screenshots: `build/global-background-library.png` and
 `build/global-scene-editor.png`.
+
+Run `build/HdmiOutputTests.exe --physical` with an extended TV connected to compare
+LED on/off performance and inspect the actual viewer's pixels. This briefly shows
+original moving test sources and color patterns, then closes the test output.
 
 Physical iPhone/Safari/Oppo behavior, an actual LED display and a Facebook
 broadcast still require testing on those devices. The existing Windows virtual

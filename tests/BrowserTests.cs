@@ -10,7 +10,7 @@ internal static class BrowserTests {
     private sealed class TestForm : Form {
         private readonly WebView2 web=new WebView2();
         private readonly string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,".."));
-        private CoreWebView2SharedBuffer buffer,ledBuffer;private bool testing;private int frames;private bool settingsSaveOk;private int pairingChecks;private bool songSaveReceived,setlistSaveReceived;
+        private CoreWebView2SharedBuffer buffer,ledBuffer;private bool testing,holdLedAck;private int frames,ledFrames;private string pendingLedAck;private bool settingsSaveOk;private int pairingChecks;private bool songSaveReceived,setlistSaveReceived;
         public TestForm(){Width=1280;Height=1000;Opacity=0;ShowInTaskbar=false;web.Dock=DockStyle.Fill;Controls.Add(web);Load+=async(s,e)=>await Run();}
         private async Task Run(){try{
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","test-webview"),new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
@@ -22,6 +22,8 @@ internal static class BrowserTests {
                     web.CoreWebView2.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
                     web.CoreWebView2.PostSharedBufferToScript(ledBuffer,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\"}");
                     web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"config\",\"error\":\"Automated browser verification\",\"network\":null,\"installed\":false}");
+                }else if(json.Contains("\"ledFrame\"")){
+                    var led=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);ledFrames++;pendingLedAck="{\"type\":\"ledFrameAck\",\"generation\":"+led["generation"]+"}";if(!holdLedAck)web.CoreWebView2.PostWebMessageAsJson(pendingLedAck);
                 }else if(json.Contains("\"frame\"")){
                     frames++;web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"frameAck\"}");
                     if(!testing){testing=true;await Task.Delay(500);await web.CoreWebView2.ExecuteScriptAsync(File.ReadAllText(Path.Combine(root,"tests","browser-checks.js")));}
@@ -84,7 +86,8 @@ internal static class BrowserTests {
             await web.CoreWebView2.ExecuteScriptAsync("(()=>{document.getElementById('outputTarget').value='both';iowoTest.selectTarget(3)})()");await Task.Delay(200);
             bool both=await web.CoreWebView2.ExecuteScriptAsync("iowoTest.switcher.active===3&&document.getElementById('outputQuick').textContent.includes('LED 3')") == "true";
             await web.CoreWebView2.ExecuteScriptAsync("(()=>{document.getElementById('outputMode').value='same';document.getElementById('outputMode').dispatchEvent(new Event('change'));iowoTest.toggleDemo(false)})()");web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"ledDisplays\",\"displays\":[],\"active\":false,\"selected\":\"\"}");
-            bool ok=first&&different&&both&&lyrics&&color;Console.WriteLine("Separate LED camera, color background, shared lyrics and output targeting: "+(ok?"PASS":"FAIL"));return ok;
+            holdLedAck=true;pendingLedAck=null;int beforeLed=ledFrames,beforeFrames=frames;web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"ledDisplays\",\"displays\":[],\"active\":true}");await Task.Delay(750);bool independent=ledFrames-beforeLed<=1&&frames-beforeFrames>8;holdLedAck=false;if(pendingLedAck!=null)web.CoreWebView2.PostWebMessageAsJson(pendingLedAck);web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"ledDisplays\",\"displays\":[],\"active\":false}");Console.WriteLine("Stalled LED acknowledgement preserves Facebook frames with one bounded LED handoff: "+(independent?"PASS":"FAIL"));
+            bool ok=first&&different&&both&&lyrics&&color&&independent;Console.WriteLine("Separate LED camera, color background, shared lyrics and output targeting: "+(ok?"PASS":"FAIL"));return ok;
         }
         private async Task<bool> CheckSongInterface(){
             await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('songMode').click()");

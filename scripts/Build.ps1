@@ -56,5 +56,7 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Media catalog tests failed to compile.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\RenderPerformanceTests.exe @refs tests\RenderPerformanceTests.cs
     if($LASTEXITCODE -ne 0){throw 'Rendering performance probe failed to compile.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /win32manifest:src\desktop\app.manifest /main:HdmiOutputTests /out:build\HdmiOutputTests.exe @refs tests\HdmiOutputTests.cs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
+    if($LASTEXITCODE -ne 0){throw 'HDMI output verification failed to compile.'}
     Write-Output 'Build complete: build\IOWOLiveStudio.exe'
 }finally{Pop-Location}

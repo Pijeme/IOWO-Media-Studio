@@ -79,9 +79,13 @@ a prepared image, muted video loop or scene. Inspect the draft before saving;
 Use **Same output** to mirror the Facebook program, or **Separate outputs** with
 Facebook, LED or Both targeting. Facebook retains the existing 1280 × 720 virtual
 camera. Show LED on an extended Windows display; Escape closes the LED window.
-HDMI/LED renders directly from original sources at the display's configured 16:9
-resolution, up to 3840 × 2160, in Same and Separate Outputs. Facebook retains its
-existing 1280 × 720 format. The layer properties report source and active TV
+HDMI/LED renders directly from original sources in Same and Separate Outputs.
+**Settings → Display & outputs → TV rendering** defaults to Automatic: up to
+1080p for cameras/moving video and native resolution, up to 4K, for still images.
+Native retains full resolution for all content and requires more GPU capacity.
+The TV uses a separate GPU-backed viewer; its readback and painting never wait
+on Facebook's frame acknowledgement. Facebook retains its existing 1280 × 720
+format. The layer properties report source and active TV
 resolutions; low-resolution or heavily cropped sources still limit detail.
 Fit with bars preserves each complete picture unless you explicitly crop a scene
 layer or zoom a camera.

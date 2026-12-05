@@ -17,17 +17,26 @@ custom formatting and optional drag positioning.
 `studio.js` renders Facebook at 1280 × 720 and publishes the existing RGBA frame
 mailbox. HDMI/LED uses a separate bounded 3840 × 2160 RGBA buffer in both modes.
 Its canvas fits a 16:9 image inside the selected display's configured physical
-dimensions, up to 4K. Same Output rerenders the Facebook composition from original
-sources at TV resolution; Separate uses the LED composition. The TV is never fed
+dimensions, up to 4K. Automatic TV quality caps moving sources at 1920 × 1080;
+stills retain native resolution. Native quality keeps full resolution for all
+content. The saved `ledQuality` setting does not change Windows display modes.
+Same Output rerenders the Facebook composition from original sources;
+Separate uses the LED composition. The TV is never fed
 an enlarged 720p program as its normal render path. Targets are approximately
 30 FPS through 1080p and 15 FPS above it, also bounded by the selected performance
-profile. Buffer writes occur only outside an outstanding frame/ack transaction.
-Native bitmap dimensions follow frame metadata and are validated against the
-buffer cap. Native submission snapshots shared pixels before acknowledging the
-frame. A single worker converts RGBA to BGRA and swaps bounded front/back bitmaps;
-busy submissions are dropped instead of queued. Conversion never touches WebView2
-or its controller. Exact-size display uses unscaled pixel drawing; fit scaling uses
-high-quality interpolation. Display removal and configuration changes are handled.
+profile. Facebook and LED have independent bounded frame/ack transactions.
+`led-transport.js` transfers one GPU snapshot to `led-readback-worker.js`, which
+performs full-resolution pixel readback off the studio renderer thread. Generation
+IDs reject stale work after stopping/restarting. There is no queued frame backlog.
+`LedOutputWindow` owns an STA thread and `AcceleratedLedForm` owns its own WebView2
+environment, readonly shared buffer and GPU-backed canvas (`led-output.html/js`).
+Native copying happens on the TV thread; it acknowledges the source buffer only
+after snapshotting it. The viewer uploads RGBA without color conversion, then
+acknowledges its own buffer after an animation frame. Slow/busy presentation drops
+frames, independently of Facebook. Browser/controller members stay on their owning
+UI thread. GPU scaling replaces the expensive GDI bitmap scaling path. The old
+bitmap form remains as a conversion/fidelity test fixture, outside production LED
+presentation. Display removal, Escape and configuration changes are handled.
 The executable opts into per-monitor DPI awareness through its manifest to avoid
 Windows bitmap enlargement ([Microsoft manifest guidance](https://learn.microsoft.com/en-gb/windows/win32/hidpi/setting-the-default-dpi-awareness-for-a-process)).
 Camera/scene changes retain lyrics. Crossfades affect backgrounds before text composition.
