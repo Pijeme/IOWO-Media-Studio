@@ -21,6 +21,11 @@ to Facebook requires internet access.
 
 ## Song Mode
 
+The upper workspace has **Preview** on the left and **Live** on the right.
+**Cameras / Scenes** tabs sit above a two-column thumbnail browser. Previewing
+a source leaves the live output unchanged; existing camera clicks and numpad
+switches continue to go live immediately.
+
 The complete Song workspace includes searchable offline lyrics, automatic section
 recognition while pasting, song editing, drag arrangements and worship setlists.
 Artist is optional; title is required. Previous / Next changes the live lyrics

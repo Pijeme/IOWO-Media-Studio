@@ -45,11 +45,11 @@ internal static class BrowserTests {
                     var first=(System.Collections.Generic.Dictionary<string,object>)rows[0];settingsSaveOk&=Convert.ToInt32(first["Resolution"])==540&&Convert.ToInt32(first["Bitrate"])==1500000&&(string)first["FacingMode"]=="user";
                     Console.WriteLine("Merged camera settings save payload: "+(settingsSaveOk?"PASS":"FAIL"));
                 }else if(json.Contains("\"testResult\"")){
-                    bool songUiOk=await CheckSongInterface();bool outputsOk=await CheckSeparateOutputs();bool pointerOk=await CheckViewPointerInteraction();bool layoutOk=await CheckLayoutSizes();bool notificationOk=await CheckNotification();
+                    bool songUiOk=await CheckSongInterface();bool outputsOk=await CheckSeparateOutputs();bool monitorsOk=await CheckMonitorLayout();bool pointerOk=await CheckViewPointerInteraction();bool layoutOk=await CheckLayoutSizes();bool notificationOk=await CheckNotification();
                     File.WriteAllText(Path.Combine(root,".state","browser-results.json"),json);
                     using(var image=File.Create(Path.Combine(root,".state","studio-preview.png")))await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
                     var result=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);
-                    bool ok=Convert.ToBoolean(result["ok"]) && frames>3 && Marshal.ReadByte(buffer.Buffer,3)==255 && layoutOk && settingsSaveOk && pointerOk && songUiOk && outputsOk && notificationOk;
+                    bool ok=Convert.ToBoolean(result["ok"]) && frames>3 && Marshal.ReadByte(buffer.Buffer,3)==255 && layoutOk && settingsSaveOk && pointerOk && songUiOk && outputsOk && notificationOk && monitorsOk;
                     Console.WriteLine("Browser render/crossfade/QR/shared-buffer checks: "+(ok?"PASS":"FAIL")+"; published frames: "+frames);
                     Console.WriteLine(json);Environment.ExitCode=ok?0:1;Close();
                 }
@@ -57,6 +57,16 @@ internal static class BrowserTests {
             web.Source=new Uri("https://studio.iowo.local/studio.html");
             var timer=new Timer{Interval=45000};timer.Tick+=(s,e)=>{Console.Error.WriteLine("Browser tests timed out");Environment.ExitCode=1;timer.Stop();Close();};timer.Start();
         }catch(Exception error){Console.Error.WriteLine(error);Environment.ExitCode=1;Close();}}
+        private async Task<bool> CheckMonitorLayout(){
+            web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"suiteData\",\"settings\":[],\"presets\":[],\"account\":\"\",\"conflicts\":[],\"scenes\":[{\"id\":\"layout-test-scene\",\"value\":{\"kind\":\"composition\",\"name\":\"Layout test scene\",\"layers\":[{\"kind\":\"color\",\"color\":\"#0000ff\",\"visible\":true,\"x\":0,\"y\":0,\"w\":1,\"h\":1}]}}]}");
+            await Task.Delay(60);
+            string raw=await web.CoreWebView2.ExecuteScriptAsync(File.ReadAllText(Path.Combine(root,"tests","monitor-checks.js")));
+            var result=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(raw);bool ok=Convert.ToBoolean(result["ok"]);
+            Console.WriteLine("Preview/Live arrangement, thumbnail tabs and output isolation: "+(ok?"PASS":"FAIL "+raw));
+            await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride","{\"width\":1536,\"height\":864,\"deviceScaleFactor\":1,\"mobile\":false}");await Task.Delay(100);
+            using(var file=File.Create(Path.Combine(root,"build","preview-live-layout.png")))await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+            await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride","{}");await web.CoreWebView2.ExecuteScriptAsync("iowoTest.toggleDemo(false)");return ok;
+        }
         private async Task<bool> CheckNotification(){
             bool ok=await web.CoreWebView2.ExecuteScriptAsync("(()=>{const d=document;d.getElementById('noticeClose').click();iowoTest.selectTarget(9);const box=d.getElementById('notice'),shown=!box.hidden&&box.classList.contains('error')&&d.getElementById('noticeText').textContent.includes('not connected');d.getElementById('noticeClose').click();return shown&&box.hidden})()") == "true";
             Console.WriteLine("Disconnected-camera warning remains visible and dismissible: "+(ok?"PASS":"FAIL"));return ok;
