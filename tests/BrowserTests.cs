@@ -22,6 +22,8 @@ internal static class BrowserTests {
                     web.CoreWebView2.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
                     web.CoreWebView2.PostSharedBufferToScript(ledBuffer,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\"}");
                     web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"config\",\"error\":\"Automated browser verification\",\"network\":null,\"installed\":false}");
+                }else if(json.Contains("\"bibleCatalogue\"")){
+                    web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"bibleCatalogue\",\"requestId\":\"catalogue\",\"catalogue\":{\"available\":false,\"translations\":[],\"books\":[]}}");
                 }else if(json.Contains("\"ledFrame\"")){
                     var led=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(json);ledFrames++;pendingLedAck="{\"type\":\"ledFrameAck\",\"generation\":"+led["generation"]+"}";if(!holdLedAck)web.CoreWebView2.PostWebMessageAsJson(pendingLedAck);
                 }else if(json.Contains("\"frame\"")){
@@ -148,6 +150,7 @@ internal static class BrowserTests {
                 var songParsed=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(songLayout);
                 bool songOk=Convert.ToBoolean(songParsed["ok"]);all&=songOk;Console.WriteLine("Song workspace "+size[0]+"x"+size[1]+": "+(songOk?"PASS":"FAIL "+songLayout));
                 if(size[0]==1280)using(var image=File.Create(Path.Combine(root,".state","song-workspace-preview.png")))await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
+                                await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('sermonMode').click()");await Task.Delay(50);var sermonLayout=await web.CoreWebView2.ExecuteScriptAsync(File.ReadAllText(Path.Combine(root,"tests","sermon-layout-checks.js")));var sermonParsed=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(sermonLayout);bool sermonOk=Convert.ToBoolean(sermonParsed["ok"]);all&=sermonOk;Console.WriteLine("Sermon workspace "+size[0]+"x"+size[1]+": "+(sermonOk?"PASS":"FAIL "+sermonLayout));
                 await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('liveMode').click()");
             }
             await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride","{}");

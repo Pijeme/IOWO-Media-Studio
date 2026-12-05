@@ -28,6 +28,14 @@ a source leaves the live output unchanged. **Instant camera switching** preserve
 direct switching; turn it off to prepare cameras before **Take Live**. The main
 window opens maximized every time.
 
+The **Sermon** tab now provides the first lower-workspace design and a private
+offline Bible reader. This laptop has NIV, CEBOCB (Cebuano) and TCB (Tagalog)
+installed. Select a translation, testament, book, chapter and verse to read it.
+Verse Lists, PowerPoint/OCR and Scripture publication remain design controls;
+their unfinished actions are disabled. The existing upper visual controls keep
+working. Public builds do not include the private Bible datasets. See the
+[source audit and current scope](SERMON_FOUNDATION.md).
+
 The complete Song workspace includes searchable offline lyrics, automatic section
 recognition while pasting, song editing, drag arrangements and worship setlists.
 Artist is optional; title is required. Previous / Next changes the live lyrics

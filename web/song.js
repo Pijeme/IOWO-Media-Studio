@@ -75,8 +75,11 @@
   byId('setlistItems').ondragover=e=>e.preventDefault();
   byId('setlistItems').ondrop=e=>{e.preventDefault();const id=e.dataTransfer.getData('application/x-iowo-song'),list=setlists.find(x=>x.id===selectedSetlist);if(list&&id&&songs.some(s=>s.id===id))saveSetlist({...list,items:[...list.items,id]});};
   function workspace(name){
+    if(!['song','sermon','live'].includes(name))name='song';
     document.body.dataset.workspace=name;
     byId('songWorkspace').hidden=name!=='song';
+    const sermon=byId('sermonWorkspace');if(sermon)sermon.hidden=name!=='sermon';
+    byId('sermonMode').setAttribute('aria-pressed',String(name==='sermon'));
     byId('songMode').setAttribute('aria-pressed',String(name==='song'));
     byId('liveMode').setAttribute('aria-pressed',String(name==='live'));
     if(name==='song')host.postMessage({type:'songList'});

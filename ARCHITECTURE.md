@@ -187,8 +187,12 @@ explicitly unknown. The working Windows 11 virtual camera configuration is kept.
 Shared output identities, content/provider hooks, preview/program composition,
 Take Live, scene layers, presets, local remotes, permissions and SQLite stores can
 be reused by Scripture, slides and media presentation. Announcement overlays must
-remain independent of the shared content cursor. Sermon Mode, full audio mixing,
-update installation, alternate broadcast shapes and service preparation are not
-implemented here. Windows 10 presentation compatibility and a separate DirectShow
+remain independent of the shared content cursor. Sermon now has a lower-workspace
+design and read-only Bible browsing through `StudioBible` / `BibleLibrary`.
+Its corpus lives separately in private `.state/bibles/bible.db`; installation
+copies only validated Bible rows after matching fresh source hashes. Scripture
+publication, Verse Lists, PowerPoint, OCR, Sermon remotes, full audio mixing,
+update installation, alternate broadcast shapes and service preparation remain
+future work. Windows 10 presentation compatibility and a separate DirectShow
 virtual-camera backend require testing on Windows 10 hardware; no claim of a
 working Windows 10 broadcast backend is made.
