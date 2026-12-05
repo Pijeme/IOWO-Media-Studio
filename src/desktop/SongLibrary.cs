@@ -25,7 +25,7 @@ namespace Iowo {
         private static byte[] Utf8(string value){return Encoding.UTF8.GetBytes((value??"")+"\0");}
         private static string Text(IntPtr pointer){if(pointer==IntPtr.Zero)return "";int n=0;while(Marshal.ReadByte(pointer,n)!=0)n++;var bytes=new byte[n];Marshal.Copy(pointer,bytes,0,n);return Encoding.UTF8.GetString(bytes);}
         private void Check(int code){if(code!=0)throw new InvalidOperationException("SQLite: "+Text(sqlite3_errmsg(db)));}
-        public SqliteDatabase(string path){int code=sqlite3_open_v2(Utf8(path),out db,2|4|0x10000,IntPtr.Zero);if(code!=0){string error=db==IntPtr.Zero?"Unable to open database":Text(sqlite3_errmsg(db));if(db!=IntPtr.Zero)sqlite3_close(db);db=IntPtr.Zero;throw new IOException(error);}sqlite3_busy_timeout(db,5000);}
+        public SqliteDatabase(string path,bool readOnly=false){int code=sqlite3_open_v2(Utf8(path),out db,(readOnly?1:2|4)|0x10000,IntPtr.Zero);if(code!=0){string error=db==IntPtr.Zero?"Unable to open database":Text(sqlite3_errmsg(db));if(db!=IntPtr.Zero)sqlite3_close(db);db=IntPtr.Zero;throw new IOException(error);}sqlite3_busy_timeout(db,5000);}
         public List<string[]> Query(string sql,params string[] values){
             IntPtr stmt=IntPtr.Zero;Check(sqlite3_prepare_v2(db,Utf8(sql),-1,out stmt,IntPtr.Zero));
             try{for(int i=0;i<values.Length;i++)Check(sqlite3_bind_text(stmt,i+1,Utf8(values[i]),-1,new IntPtr(-1)));

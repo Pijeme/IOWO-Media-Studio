@@ -130,6 +130,7 @@ namespace Iowo {
             if(args.Source!="https://studio.iowo.local/studio.html")return;
             try {
                 var message=Json.Decode(args.WebMessageAsJson);string type=Json.Text(message,"type");
+                if(HandleBibleMessage(message))return;
                 if(await HandleSuiteMessage(message))return;
                 if(songSyncRunning&&type.StartsWith("account",StringComparison.Ordinal)){Post(new{type="accountBusy",message="Song download is running…"});return;}
                 if(type=="ready") {
