@@ -52,6 +52,10 @@ and starts disabled. Temporary changes require **Take Live** and never overwrite
 a saved scene. Use **Update saved scene**, **Save as new**, or **Reset Preview**
 explicitly. Scene-bank numpad shortcuts prepare scenes; 0 remains targeted standby.
 Transitions include cut, crossfade and fade through black; lyrics remain stable.
+Selecting a layer in the editor shows adjacent crop, rotation and reset controls.
+Crop mode changes the edge handles to crop handles without moving the panel.
+Both sets of controls stay synchronized. Reset framing clears crop/rotation/zoom;
+Reset layer restores its editor-session baseline and can be undone.
 
 **Backgrounds → Add folder** indexes supported files recursively, including
 subfolders, and copies them into private offline storage. Add multiple folders,
@@ -63,6 +67,10 @@ background only** before selecting a resource. Videos start muted. See
 Use **Same output** to mirror the Facebook program, or **Separate outputs** with
 Facebook, LED or Both targeting. Facebook retains the existing 1280 × 720 virtual
 camera. Show LED on an extended Windows display; Escape closes the LED window.
+HDMI/LED renders directly from original sources at the display's configured 16:9
+resolution, up to 3840 × 2160, in Same and Separate Outputs. Facebook retains its
+existing 1280 × 720 format. The layer properties report source and active TV
+resolutions; low-resolution or heavily cropped sources still limit detail.
 Fit with bars preserves each complete picture unless you explicitly crop a scene
 layer or zoom a camera.
 

@@ -15,10 +15,19 @@ services. Existing upper/lower/full layouts remain available alongside saved
 custom formatting and optional drag positioning.
 
 `studio.js` renders Facebook at 1280 × 720 and publishes the existing RGBA frame
-mailbox. LED receives a second shared buffer in Separate mode, or the Facebook
-buffer in Same mode. The native fullscreen LED window fits the entire frame,
-throttles to approximately 15 FPS and handles display removal. Camera/scene
-changes retain lyrics. Crossfades affect backgrounds before text composition.
+mailbox. HDMI/LED uses a separate bounded 3840 × 2160 RGBA buffer in both modes.
+Its canvas fits a 16:9 image inside the selected display's configured physical
+dimensions, up to 4K. Same Output rerenders the Facebook composition from original
+sources at TV resolution; Separate uses the LED composition. The TV is never fed
+an enlarged 720p program as its normal render path. Targets are approximately
+30 FPS through 1080p and 15 FPS above it, also bounded by the selected performance
+profile. Buffer writes occur only outside an outstanding frame/ack transaction.
+Native bitmap dimensions follow frame metadata and are validated against the
+buffer cap. Exact-size display uses unscaled pixel drawing; fit scaling uses
+high-quality interpolation. Display removal and configuration changes are handled.
+The executable opts into per-monitor DPI awareness through its manifest to avoid
+Windows bitmap enlargement ([Microsoft manifest guidance](https://learn.microsoft.com/en-gb/windows/win32/hidpi/setting-the-default-dpi-awareness-for-a-process)).
+Camera/scene changes retain lyrics. Crossfades affect backgrounds before text composition.
 
 ## Scenes and media
 
@@ -36,6 +45,15 @@ thumbnail chooser between editor additions, editor panel replacements and Previe
 Camera thumbnails reuse the existing decoded feeds. Source replacement preserves
 the layer ID and framing. Preset changes retain assigned sources where panel slots
 remain; old saved camera compositions continue to load.
+
+`layer-controls.js` provides the selected editor layer's floating Move/resize,
+Crop, rotation and reset controls. It shares the existing editor object/history
+and never writes Program. Crop handles use rotation-aware source crop fractions;
+normal handles still resize the layer. Property changes and toolbar controls
+synchronize through editor-change notifications. Reset framing restores normal
+framing; Reset layer uses a per-session/per-save layer baseline, including for
+newly added layers. Both changes remain in Undo/Redo history. Resolution reporting
+uses decoded source dimensions and actual fit/fill scale; originals stay intact.
 
 `lyrics-controls.js` shares output targets, position presets, percentages and area
 selectors between Lyrics / Live and the existing settings dialog. Per-output

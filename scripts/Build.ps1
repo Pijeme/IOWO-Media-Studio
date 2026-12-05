@@ -9,7 +9,7 @@ try {
     $sdk=Join-Path $projectRoot 'vendor\webview2'
     if(!(Test-Path -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll")){throw 'Run scripts\Get-Dependencies.ps1 first.'}
     $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll')),('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll')))
-    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:web\studio.ico /out:build\IOWOLiveStudio.exe @refs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs src\desktop\ChurchAccount.cs
+    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:web\studio.ico /win32manifest:src\desktop\app.manifest /out:build\IOWOLiveStudio.exe @refs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs src\desktop\ChurchAccount.cs
     if($LASTEXITCODE -ne 0){throw 'Desktop compilation failed.'}
     Copy-Item -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll","$sdk\lib\net462\Microsoft.Web.WebView2.WinForms.dll","$sdk\runtimes\win-x64\native\WebView2Loader.dll" -Destination 'build' -Force
     if(!$SkipNative){

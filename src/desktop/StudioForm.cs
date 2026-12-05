@@ -112,7 +112,7 @@ namespace Iowo {
                 browser.CoreWebView2.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
                 browser.CoreWebView2.WebMessageReceived+=OnMessage;
                 shared=environment.CreateSharedBuffer((ulong)FrameMailbox.Bytes);
-                ledShared=environment.CreateSharedBuffer((ulong)FrameMailbox.Bytes);
+                ledShared=environment.CreateSharedBuffer((ulong)LedOutputForm.MaximumBytes);
                 browser.Source=new Uri("https://studio.iowo.local/studio.html");
             }catch(Exception error){FinishStartup();if(smoke){File.WriteAllText(Path.Combine(root,".state","splash-smoke-error.txt"),error.ToString());Close();}else MessageBox.Show("Desktop browser could not start: "+error.Message,"IOWO Media Studio");}
         }
@@ -125,7 +125,7 @@ namespace Iowo {
             Post(new{type="shortcuts",status=shortcutStatus});
         }
         private void PostDevices(){var saved=devices.Snapshot();Post(new{type="devices",devices=devices.PublicDevices(),phoneTokens=devices.PhoneTokens,fadeDuration=saved.FadeDuration,shortcutsEnabled=saved.ShortcutsEnabled});}
-        private void PostDisplays(){var list=new List<object>();foreach(var screen in Screen.AllScreens)if(!screen.Primary)list.Add(new{id=screen.DeviceName,name=screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height});Post(new{type="ledDisplays",displays=list,active=ledOutput!=null&&!ledOutput.IsDisposed,selected=ledDevice??""});}
+        private void PostDisplays(){var list=new List<object>();foreach(var screen in Screen.AllScreens)if(!screen.Primary)list.Add(new{id=screen.DeviceName,name=screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height});bool active=ledOutput!=null&&!ledOutput.IsDisposed;Post(new{type="ledDisplays",displays=list,active,selected=ledDevice??"",width=active?ledOutput.RenderWidth:FrameMailbox.Width,height=active?ledOutput.RenderHeight:FrameMailbox.Height,frameInterval=active?ledOutput.FrameInterval:67});}
         private async void OnMessage(object sender,CoreWebView2WebMessageReceivedEventArgs args) {
             if(args.Source!="https://studio.iowo.local/studio.html")return;
             try {
@@ -135,7 +135,7 @@ namespace Iowo {
                 if(type=="ready") {
                     rendererReady=true;
                     browser.CoreWebView2.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
-                    browser.CoreWebView2.PostSharedBufferToScript(ledShared,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\"}");
+                    browser.CoreWebView2.PostSharedBufferToScript(ledShared,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\",\"maxWidth\":3840,\"maxHeight\":2160}");
                     Post(new{type="config",error=networkError,network=network==null?null:new {Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort},operatorToken=server==null?"":server.OperatorToken,
                         phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,installed=mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
@@ -144,7 +144,7 @@ namespace Iowo {
                     if(songScreenshot)CaptureSongScreenshot();
                 }else if(type=="frame") {
                     mailbox.Publish(shared.Buffer);
-                    if(ledOutput!=null&&!ledOutput.IsDisposed&&ledClock.ElapsedMilliseconds>=67){ledClock.Restart();try{object separate;bool useLed=message.TryGetValue("ledSeparate",out separate)&&Convert.ToBoolean(separate);ledOutput.UpdateFrame(useLed?ledShared.Buffer:shared.Buffer);}catch(Exception error){ledOutput.Close();Post(new{type="error",message="LED output stopped: "+error.Message});}}
+                    if(ledOutput!=null&&!ledOutput.IsDisposed&&ledClock.ElapsedMilliseconds>=ledOutput.FrameInterval-4){ledClock.Restart();try{object separate;bool useLed=message.TryGetValue("ledSeparate",out separate)&&Convert.ToBoolean(separate);object width,height;int w=useLed&&message.TryGetValue("ledWidth",out width)?Convert.ToInt32(width):FrameMailbox.Width,h=useLed&&message.TryGetValue("ledHeight",out height)?Convert.ToInt32(height):FrameMailbox.Height;ledOutput.UpdateFrame(useLed?ledShared.Buffer:shared.Buffer,w,h);}catch(Exception error){ledOutput.Close();Post(new{type="error",message="LED output stopped: "+error.Message});}}
                     Post(new{type="frameAck"});
                     if(smoke){
                         if(smokeFrames++==0)smokeClock.Start();
@@ -253,7 +253,7 @@ namespace Iowo {
         });}
         protected override void WndProc(ref Message message) {
             if(message.Msg==0x0312 && rendererReady){int camera=message.WParam.ToInt32()-100;if(camera>=0 && camera<=DeviceStore.Capacity)Post(new{type="switch",camera=camera});}
-            if(message.Msg==0x007e&&rendererReady)BeginInvoke((Action)(()=>{Screen target=null;foreach(var screen in Screen.AllScreens)if(!screen.Primary&&screen.DeviceName==ledDevice)target=screen;if(ledOutput!=null){if(target==null)ledOutput.Close();else ledOutput.Bounds=target.Bounds;}PostDisplays();}));
+            if(message.Msg==0x007e&&rendererReady)BeginInvoke((Action)(()=>{Screen target=null;foreach(var screen in Screen.AllScreens)if(!screen.Primary&&screen.DeviceName==ledDevice)target=screen;if(ledOutput!=null){if(target==null)ledOutput.Close();else ledOutput.ConfigureBounds(target.Bounds);}PostDisplays();}));
             base.WndProc(ref message);
         }
         protected override void OnFormClosed(FormClosedEventArgs args) {
@@ -274,14 +274,20 @@ namespace Iowo {
         protected override void Dispose(bool disposing){if(disposing)password.Clear();base.Dispose(disposing);}
     }
     internal sealed class LedOutputForm : Form {
-        private readonly Bitmap frame=new Bitmap(FrameMailbox.Width,FrameMailbox.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        private readonly byte[] bytes=new byte[FrameMailbox.Bytes];
-        public LedOutputForm(Rectangle bounds){Text="IOWO LED output";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;Bounds=bounds;BackColor=Color.Black;DoubleBuffered=true;KeyPreview=true;KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)Close();};}
-        public void UpdateFrame(IntPtr source){
+        public const int MaximumWidth=3840,MaximumHeight=2160,MaximumBytes=MaximumWidth*MaximumHeight*4;
+        private Bitmap frame=new Bitmap(FrameMailbox.Width,FrameMailbox.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        private byte[] bytes=new byte[FrameMailbox.Bytes];
+        public int RenderWidth{get;private set;}public int RenderHeight{get;private set;}public int FrameInterval{get{return RenderWidth*RenderHeight>1920*1080?67:33;}}
+        public static Size ResolutionFor(Rectangle bounds){int units=Math.Max(1,Math.Min(240,Math.Min(bounds.Width/16,bounds.Height/9)));return new Size(units*16,units*9);}
+        public void ConfigureBounds(Rectangle bounds){var size=ResolutionFor(bounds);RenderWidth=size.Width;RenderHeight=size.Height;Bounds=bounds;}
+        public LedOutputForm(Rectangle bounds){Text="IOWO LED output";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;ConfigureBounds(bounds);BackColor=Color.Black;DoubleBuffered=true;KeyPreview=true;KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)Close();};}
+        public void UpdateFrame(IntPtr source,int width=FrameMailbox.Width,int height=FrameMailbox.Height){
+            if(width<1||height<1||width>MaximumWidth||height>MaximumHeight)throw new ArgumentException("Invalid TV frame size.");
+            if(frame.Width!=width||frame.Height!=height){frame.Dispose();frame=new Bitmap(width,height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);bytes=new byte[checked(width*height*4)];}
             Marshal.Copy(source,bytes,0,bytes.Length);for(int i=0;i<bytes.Length;i+=4){byte red=bytes[i];bytes[i]=bytes[i+2];bytes[i+2]=red;bytes[i+3]=255;}
             var data=frame.LockBits(new Rectangle(0,0,frame.Width,frame.Height),System.Drawing.Imaging.ImageLockMode.WriteOnly,frame.PixelFormat);try{Marshal.Copy(bytes,0,data.Scan0,bytes.Length);}finally{frame.UnlockBits(data);}Invalidate();
         }
-        protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);float scale=Math.Min((float)ClientSize.Width/frame.Width,(float)ClientSize.Height/frame.Height);int w=(int)(frame.Width*scale),h=(int)(frame.Height*scale);e.Graphics.DrawImage(frame,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);}
+        protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);e.Graphics.Clear(Color.Black);if(ClientSize.Width==frame.Width&&ClientSize.Height==frame.Height){e.Graphics.DrawImageUnscaled(frame,0,0);return;}e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;float scale=Math.Min((float)ClientSize.Width/frame.Width,(float)ClientSize.Height/frame.Height);int w=(int)(frame.Width*scale),h=(int)(frame.Height*scale);e.Graphics.DrawImage(frame,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);}
         protected override void Dispose(bool disposing){if(disposing)frame.Dispose();base.Dispose(disposing);}
     }
 }

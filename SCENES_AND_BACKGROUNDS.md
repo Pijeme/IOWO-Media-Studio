@@ -55,6 +55,18 @@ text formatting, visibility and locking. Layers can be duplicated, removed and
 reordered. Undo/Redo, safe areas, center/edge/adjacent/equal-spacing snapping and
 reset are available. Hold Alt while dragging to bypass snapping.
 
+Selecting a visual layer reveals a floating toolbar beside it: Move / resize, Crop, rotate left
+or right by 90 degrees, an exact rotation angle, Reset framing and Reset layer.
+Crop mode turns the eight handles yellow. Drag them to crop the source while
+retaining the panel's position and dimensions, or enter the four crop percentages.
+These controls and the right-hand properties stay synchronized. Locked layers
+remain protected. Reset framing clears crop/rotation/digital zoom and restores Fit.
+Reset layer restores all properties of that layer to when the editor opened or
+was last saved; newly created layers retain their creation baseline. Both actions
+remain undoable and do not publish to Program.
+Move / resize remains the default. Use it to return to normal corner/edge resizing
+after cropping; cropping never removes the resizing controls.
+
 Video controls include play, pause, restart, seek, loop and mute. Editor/Preview
 playback is isolated from Program. Background videos start muted. Explicitly
 unmuting a live video plays local laptop audio; this does not add a virtual
@@ -118,6 +130,21 @@ only; original files and already-live media remain intact. Folder scans are
 limited to 2,000 unique assets per workspace and 512 MB per file; unavailable
 files are skipped. Actual video codec compatibility depends on WebView2.
 
+## HDMI / TV quality
+
+Show LED now renders from the original media at the selected display's configured
+16:9 resolution, up to 3840 × 2160, for both Same and Separate Outputs. Facebook's
+virtual camera remains 1280 × 720. Imported files are copied without recompression;
+small thumbnails are never used as the live source. Native display drawing avoids
+an intermediate 720p frame and the application opts into per-monitor DPI awareness.
+
+Rendering targets approximately 30 FPS through 1080p and 15 FPS above 1080p;
+performance profiles can lower that. The layer properties display decoded source
+and active TV dimensions, and indicate when the source is being enlarged. A
+low-resolution, heavily compressed, cropped or zoomed source still limits detail.
+The selected Windows display resolution is the available output resolution; the
+application does not change the operating system's HDMI mode.
+
 ## Validation
 
 The Windows build and the following automated checks passed for this upgrade:
@@ -140,6 +167,9 @@ The Windows build and the following automated checks passed for this upgrade:
 - Source-neutral panel selection, add/replace popup, lyric-area synchronization,
   panel clipping, whole-screen fallback, two-way position synchronization, and
   actual background video inside the lyric-settings preview.
+- Actual crop-handle dragging, synchronized crop/rotation properties, undoable
+  layer reset, and original one-pixel 4K detail through Same/Separate composition,
+  the shared buffer and the native HDMI bitmap; Facebook dimensions stay unchanged.
 
 Build with `scripts/Build.ps1 -SkipNative`. Run `build/MediaCatalogTests.exe`,
 `build/SongStudioIntegration.exe`, `build/BrowserTests.exe`,
