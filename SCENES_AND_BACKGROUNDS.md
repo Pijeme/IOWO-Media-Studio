@@ -73,9 +73,25 @@ unmuting a live video plays local laptop audio; this does not add a virtual
 microphone or alter the existing Facebook audio input.
 
 The Scenes **More…** menu provides duplicate, rename, confirmed deletion, move
-up/down, presets, shortcut assignment, import and export. Scene-bank numpad 1–9
-prepares the assigned scene. Take Live publishes it; numpad 0 sends standby to the
-selected output. Camera-bank behavior follows the instant-switch checkbox.
+up/down, presets, shortcut assignment, import and export. The selected resource
+tab automatically owns numpad 1–9. In **Scenes**, keys publish immediately using
+the footer transition. Explicit scene key assignments take priority; other scenes
+fill remaining keys in their saved order. Thumbnail clicks still prepare Preview.
+Numpad 0 sends standby to the selected output. Camera keys follow the instant-switch checkbox.
+
+In **Backgrounds**, keys publish the first nine starred favorites, respecting
+Replace fullscreen visual / Replace scene background only. **Favorite order**
+lets you move favorites up or down; N1–N9 badges show their current assignment.
+The Favorites category sorts by this priority. Scene/background keys honor Same
+Output and Separate Outputs with Facebook, LED or Both targeting. Editing fields
+and open dialogs suspend these shortcuts.
+
+Use the footer's **Transition** and duration controls for crossfade (default
+250 ms), fade through black or cut. New video/image sources become live only
+after decoding. While loading, the current picture continues; failure keeps it
+on air. A newer camera, scene, background or standby choice cancels an older
+pending switch. Repeated active choices retain playback. Rapid switches continue
+from the current fade rather than jumping to its unfinished destination.
 
 Scene files contain definitions and media/camera references, not bundled media,
 passwords, tokens or private paths. Importing creates a new ID and removes shortcut
@@ -145,6 +161,23 @@ low-resolution, heavily compressed, cropped or zoomed source still limits detail
 The selected Windows display resolution is the available output resolution; the
 application does not change the operating system's HDMI mode.
 
+Moving video and camera frames use lighter smoothing; static images keep
+high-quality smoothing. Read-only views reuse compatible Program video decoders;
+the editor keeps its own transport. Native TV color conversion runs on one worker
+with bounded front/back buffers, leaving the desktop UI free to receive frames.
+
+## Custom standby
+
+Open **Standby…** in the footer, or Settings → General → Customize standby screen.
+Change the title, subtitle, colors, size and optional keyboard hint. For an image,
+video loop or multi-layer design, prepare it in Preview then choose **Use Preview
+design**. Videos are muted and loop automatically. **Solid color background**
+removes the captured design. Inspect changes in the settings preview before Save;
+closing the dialog leaves the saved screen unchanged. Save updates standby,
+including any output already showing it. Numpad 0 displays it on the selected
+target. **Restore default** returns to the original design. Standby does not clear
+or advance lyrics; use Clear Lyrics separately when needed.
+
 ## Validation
 
 The Windows build and the following automated checks passed for this upgrade:
@@ -170,6 +203,10 @@ The Windows build and the following automated checks passed for this upgrade:
 - Actual crop-handle dragging, synchronized crop/rotation properties, undoable
   layer reset, and original one-pixel 4K detail through Same/Separate composition,
   the shared buffer and the native HDMI bitmap; Facebook dimensions stay unchanged.
+- Tab-driven native numpad messages, immediate scene/favorite publication, nine
+  ordered favorite keys, target isolation and custom standby persistence.
+- Actual decoded-video readiness, superseded loading, repeated active choices,
+  read-only decoder reuse, editor isolation and rapid crossfade continuity.
 
 Build with `scripts/Build.ps1 -SkipNative`. Run `build/MediaCatalogTests.exe`,
 `build/SongStudioIntegration.exe`, `build/BrowserTests.exe`,

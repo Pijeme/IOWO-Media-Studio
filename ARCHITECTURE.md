@@ -23,7 +23,10 @@ an enlarged 720p program as its normal render path. Targets are approximately
 30 FPS through 1080p and 15 FPS above it, also bounded by the selected performance
 profile. Buffer writes occur only outside an outstanding frame/ack transaction.
 Native bitmap dimensions follow frame metadata and are validated against the
-buffer cap. Exact-size display uses unscaled pixel drawing; fit scaling uses
+buffer cap. Native submission snapshots shared pixels before acknowledging the
+frame. A single worker converts RGBA to BGRA and swaps bounded front/back bitmaps;
+busy submissions are dropped instead of queued. Conversion never touches WebView2
+or its controller. Exact-size display uses unscaled pixel drawing; fit scaling uses
 high-quality interpolation. Display removal and configuration changes are handled.
 The executable opts into per-monitor DPI awareness through its manifest to avoid
 Windows bitmap enlargement ([Microsoft manifest guidance](https://learn.microsoft.com/en-gb/windows/win32/hidpi/setting-the-default-dpi-awareness-for-a-process)).
@@ -70,17 +73,30 @@ and each output's committed scene are separate copies. Updating SQLite never
 publishes. Take Live freezes media references and targets Facebook, LED or Both;
 saved definitions retain a small private JPEG thumbnail reference as well as
 live-rendered thumbnails in the resource panel.
-Same Output mirrors the existing Facebook buffer. Saved-scene reset retains its
-baseline even when the temporary draft passes through the full editor. Numpad
-scene shortcuts prepare Preview; standby respects the selected output target.
+Same Output rerenders the Facebook composition at the TV's resolution. Saved-scene
+reset retains its baseline even when the temporary draft passes through the full editor.
+`live-controls.js` routes numpad keys using the active resource tab. Scene shortcuts
+and the first nine ordered favorite backgrounds publish immediately; thumbnail
+clicks retain Preview/Take Live behavior. Per-output generation counters cancel
+superseded preparations. New media decodes muted before publication; an existing
+compatible Program decoder is reused. Failed loading preserves Program, repeated
+active choices preserve playback, and transitions snapshot the current blend.
+The shared quick-transition controls select cut, crossfade or fade through black.
+Standby respects the selected output target and can render a saved design with
+custom text; its editing draft stays independent of Program until Save.
 The operator can independently monitor LED without opening the physical LED window.
 Visual transitions run before dynamic lyrics: cut, crossfade or fade through black.
 
 Camera layers reuse existing decoded video elements and per-camera orientation
 surfaces; no new WebRTC peers are created for a layout. Video timelines are cached
-by purpose/layer/asset so pausing Preview or Editor cannot pause Program. Preview
-and thumbnails are always muted; Program local audio requires explicit unmuting.
+by purpose/layer/asset so editor transport controls cannot pause Program. Read-only
+Preview, thumbnails and lyric-settings draws reuse compatible active Program video
+decoders without modifying their playback. Editor timelines remain independent.
+Separate preview decoders are muted; Program local audio requires explicit unmuting.
 Unused videos pause and stale video elements are released.
+Motion canvases use low-cost smoothing and GPU-preferred contexts; static images
+retain high-quality smoothing. Editor controls cache geometry/property signatures
+to avoid repeated layout work. Native-resolution source detail is preserved.
 
 `MediaCatalog` scans PNG/JPEG/WebP and MP4/WebM recursively on a worker thread,
 skips inaccessible files and directory reparse points, reports progress and accepts

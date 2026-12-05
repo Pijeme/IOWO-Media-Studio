@@ -8,7 +8,8 @@ and WebView2; it does not require OBS or a streaming key.
 
 - Up to nine phone cameras on the local network, with the laptop on Ethernet.
 - Shared phone pairing link and saved camera assignments.
-- Numpad 1–9 camera switching, 0 for standby, and adjustable crossfades.
+- Numpad 1–9 follows the Cameras, Scenes or Backgrounds tab; 0 shows standby.
+- Adjustable live transitions and a customizable standby screen.
 - 1280 × 720 landscape virtual-camera output for applications such as Facebook Live.
 - Phone-camera zoom when the browser supports it, with digital-zoom fallback.
 - Phone preview, program zoom, and configurable capture quality.
@@ -50,8 +51,14 @@ for framing, visibility, locking and
 saving. Double-click opens the full editor. **Edit layout** enables drag/resize
 and starts disabled. Temporary changes require **Take Live** and never overwrite
 a saved scene. Use **Update saved scene**, **Save as new**, or **Reset Preview**
-explicitly. Scene-bank numpad shortcuts prepare scenes; 0 remains targeted standby.
+explicitly. Numpad keys follow the visible resource tab automatically: Cameras
+selects cameras, Scenes publishes its numbered scenes, and Backgrounds publishes
+the first nine favorites. Scene/background keys switch live immediately with the
+footer's transition, while thumbnail clicks still prepare Preview. Star a
+background and use **Favorite order** to choose its key. Numpad 0 remains targeted standby.
 Transitions include cut, crossfade and fade through black; lyrics remain stable.
+New media decodes before publication; failed or superseded loads leave Program
+unchanged. Rapid switching continues from the currently blended picture.
 Selecting a layer in the editor shows adjacent crop, rotation and reset controls.
 Crop mode changes the edge handles to crop handles without moving the panel.
 Both sets of controls stay synchronized. Reset framing clears crop/rotation/zoom;
@@ -63,6 +70,11 @@ search/filter, mark favorites, refresh, or locate missing files. Removing a fold
 never deletes originals. Choose **Replace fullscreen visual** or **Replace scene
 background only** before selecting a resource. Videos start muted. See
 [scene controls and validation](SCENES_AND_BACKGROUNDS.md).
+
+Use **Standby…** in the footer, or Settings → General → Customize standby screen,
+to change its title, subtitle, colors and text size. **Use Preview design** captures
+a prepared image, muted video loop or scene. Inspect the draft before saving;
+**Restore default** returns to the original standby. Lyrics remain independently controlled.
 
 Use **Same output** to mirror the Facebook program, or **Separate outputs** with
 Facebook, LED or Both targeting. Facebook retains the existing 1280 × 720 virtual

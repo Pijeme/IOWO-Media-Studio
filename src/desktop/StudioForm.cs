@@ -144,7 +144,7 @@ namespace Iowo {
                     if(songScreenshot)CaptureSongScreenshot();
                 }else if(type=="frame") {
                     mailbox.Publish(shared.Buffer);
-                    if(ledOutput!=null&&!ledOutput.IsDisposed&&ledClock.ElapsedMilliseconds>=ledOutput.FrameInterval-4){ledClock.Restart();try{object separate;bool useLed=message.TryGetValue("ledSeparate",out separate)&&Convert.ToBoolean(separate);object width,height;int w=useLed&&message.TryGetValue("ledWidth",out width)?Convert.ToInt32(width):FrameMailbox.Width,h=useLed&&message.TryGetValue("ledHeight",out height)?Convert.ToInt32(height):FrameMailbox.Height;ledOutput.UpdateFrame(useLed?ledShared.Buffer:shared.Buffer,w,h);}catch(Exception error){ledOutput.Close();Post(new{type="error",message="LED output stopped: "+error.Message});}}
+                    if(ledOutput!=null&&!ledOutput.IsDisposed&&ledClock.ElapsedMilliseconds>=ledOutput.FrameInterval-4){ledClock.Restart();try{object separate;bool useLed=message.TryGetValue("ledSeparate",out separate)&&Convert.ToBoolean(separate);object width,height;int w=useLed&&message.TryGetValue("ledWidth",out width)?Convert.ToInt32(width):FrameMailbox.Width,h=useLed&&message.TryGetValue("ledHeight",out height)?Convert.ToInt32(height):FrameMailbox.Height;ledOutput.SubmitFrame(useLed?ledShared.Buffer:shared.Buffer,w,h);}catch(Exception error){ledOutput.Close();Post(new{type="error",message="LED output stopped: "+error.Message});}}
                     Post(new{type="frameAck"});
                     if(smoke){
                         if(smokeFrames++==0)smokeClock.Start();
@@ -277,6 +277,8 @@ namespace Iowo {
         public const int MaximumWidth=3840,MaximumHeight=2160,MaximumBytes=MaximumWidth*MaximumHeight*4;
         private Bitmap frame=new Bitmap(FrameMailbox.Width,FrameMailbox.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         private byte[] bytes=new byte[FrameMailbox.Bytes];
+        private readonly object frameGate=new object();private Bitmap backFrame;private byte[] pendingPixels;private int workPending;private volatile bool shuttingDown;
+        public bool FramePending{get{return System.Threading.Interlocked.CompareExchange(ref workPending,0,0)!=0;}}public string LastFrameError{get;private set;}
         public int RenderWidth{get;private set;}public int RenderHeight{get;private set;}public int FrameInterval{get{return RenderWidth*RenderHeight>1920*1080?67:33;}}
         public static Size ResolutionFor(Rectangle bounds){int units=Math.Max(1,Math.Min(240,Math.Min(bounds.Width/16,bounds.Height/9)));return new Size(units*16,units*9);}
         public void ConfigureBounds(Rectangle bounds){var size=ResolutionFor(bounds);RenderWidth=size.Width;RenderHeight=size.Height;Bounds=bounds;}
@@ -287,7 +289,20 @@ namespace Iowo {
             Marshal.Copy(source,bytes,0,bytes.Length);for(int i=0;i<bytes.Length;i+=4){byte red=bytes[i];bytes[i]=bytes[i+2];bytes[i+2]=red;bytes[i+3]=255;}
             var data=frame.LockBits(new Rectangle(0,0,frame.Width,frame.Height),System.Drawing.Imaging.ImageLockMode.WriteOnly,frame.PixelFormat);try{Marshal.Copy(bytes,0,data.Scan0,bytes.Length);}finally{frame.UnlockBits(data);}Invalidate();
         }
-        protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);e.Graphics.Clear(Color.Black);if(ClientSize.Width==frame.Width&&ClientSize.Height==frame.Height){e.Graphics.DrawImageUnscaled(frame,0,0);return;}e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;float scale=Math.Min((float)ClientSize.Width/frame.Width,(float)ClientSize.Height/frame.Height);int w=(int)(frame.Width*scale),h=(int)(frame.Height*scale);e.Graphics.DrawImage(frame,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);}
-        protected override void Dispose(bool disposing){if(disposing)frame.Dispose();base.Dispose(disposing);}
+        public bool SubmitFrame(IntPtr source,int width,int height){
+            if(width<1||height<1||width>MaximumWidth||height>MaximumHeight)throw new ArgumentException("Invalid TV frame size.");
+            if(shuttingDown||System.Threading.Interlocked.CompareExchange(ref workPending,1,0)!=0)return false;
+            try{int length=checked(width*height*4);if(pendingPixels==null||pendingPixels.Length!=length)pendingPixels=new byte[length];Marshal.Copy(source,pendingPixels,0,length);System.Threading.ThreadPool.QueueUserWorkItem(_=>PrepareFrame(width,height));return true;}catch{System.Threading.Interlocked.Exchange(ref workPending,0);throw;}
+        }
+        private void PrepareFrame(int width,int height){Bitmap target=null;try{
+            for(int i=0;i<pendingPixels.Length;i+=4){byte red=pendingPixels[i];pendingPixels[i]=pendingPixels[i+2];pendingPixels[i+2]=red;pendingPixels[i+3]=255;}
+            lock(frameGate){if(shuttingDown)return;target=backFrame;backFrame=null;}
+            if(target==null||target.Width!=width||target.Height!=height){if(target!=null)target.Dispose();target=new Bitmap(width,height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);}
+            var data=target.LockBits(new Rectangle(0,0,width,height),System.Drawing.Imaging.ImageLockMode.WriteOnly,target.PixelFormat);try{Marshal.Copy(pendingPixels,0,data.Scan0,pendingPixels.Length);}finally{target.UnlockBits(data);}
+            lock(frameGate){if(shuttingDown)return;backFrame=frame;frame=target;target=null;}LastFrameError=null;
+            if(!shuttingDown&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(!IsDisposed)Invalidate();}));}catch(InvalidOperationException){}
+        }catch(Exception error){LastFrameError=error.Message;}finally{if(target!=null)target.Dispose();System.Threading.Interlocked.Exchange(ref workPending,0);if(shuttingDown)lock(frameGate){if(backFrame!=null){backFrame.Dispose();backFrame=null;}}}}
+        protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);lock(frameGate){if(shuttingDown)return;e.Graphics.Clear(Color.Black);if(ClientSize.Width==frame.Width&&ClientSize.Height==frame.Height){e.Graphics.DrawImageUnscaled(frame,0,0);return;}e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;float scale=Math.Min((float)ClientSize.Width/frame.Width,(float)ClientSize.Height/frame.Height);int w=(int)(frame.Width*scale),h=(int)(frame.Height*scale);e.Graphics.DrawImage(frame,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);}}
+        protected override void Dispose(bool disposing){if(disposing){shuttingDown=true;lock(frameGate){frame.Dispose();if(!FramePending&&backFrame!=null){backFrame.Dispose();backFrame=null;}}}base.Dispose(disposing);}
     }
 }

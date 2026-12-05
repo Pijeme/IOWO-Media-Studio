@@ -54,5 +54,7 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Remote browser verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\MediaCatalogTests.exe /r:System.Web.Extensions.dll /r:System.Drawing.dll tests\MediaCatalogTests.cs src\desktop\MediaCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Media catalog tests failed to compile.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\RenderPerformanceTests.exe @refs tests\RenderPerformanceTests.cs
+    if($LASTEXITCODE -ne 0){throw 'Rendering performance probe failed to compile.'}
     Write-Output 'Build complete: build\IOWOLiveStudio.exe'
 }finally{Pop-Location}
