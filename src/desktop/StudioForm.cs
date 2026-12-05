@@ -66,12 +66,13 @@ namespace Iowo {
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window,int id);
         public StudioForm(string folder,bool smokeTest=false,bool captureSong=false,SplashForm startupSplash=null,bool isolatedMailbox=false) {
             smoke=smokeTest;songScreenshot=captureSong;splash=startupSplash;if(smoke||songScreenshot||splash!=null){Opacity=0;if(smoke||songScreenshot)ShowInTaskbar=false;}
-            root=folder;Text="IOWO Media Studio — Prototype";
+            FormClosing+=(s,e)=>{if(mediaImport!=null)mediaImport.Cancel();};root=folder;Text="IOWO Media Studio — Prototype";
             try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
             var workingArea=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1240,workingArea.Width);Height=Math.Min(860,workingArea.Height);
             MinimumSize=new Size(Math.Min(1000,workingArea.Width),Math.Min(640,workingArea.Height));
             StartPosition=FormStartPosition.CenterScreen;
+            WindowState=FormWindowState.Maximized;
             devices=new DeviceStore(Path.Combine(root,".state","devices.json"));
             StartupStep(1,"User settings loaded");
             for(int slot=0;slot<=DeviceStore.Capacity;slot++)shortcuts[slot]=slot;

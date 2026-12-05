@@ -1,7 +1,7 @@
 (()=>{
  const checks=[],check=(value,label)=>{checks.push({ok:!!value,label});if(!value)throw Error(label);};
  try{
-  const d=document,t=iowoTest,m=iowoMonitors,pixel=c=>[...c.getContext('2d').getImageData(0,0,1,1).data];
+  const d=document,t=iowoTest,m=iowoMonitors,pixel=c=>[...c.getContext('2d').getImageData(16,16,1,1).data];
   t.toggleDemo(true);t.select(1);t.render(t.switcher.started+251,true);
   const live=pixel(t.canvas),lyrics=JSON.stringify(iowoSongWorkspace.state().current);
   d.querySelector('#source2 [data-camera]').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));

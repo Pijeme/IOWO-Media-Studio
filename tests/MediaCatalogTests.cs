@@ -1,0 +1,15 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Web.Script.Serialization;
+using Iowo;
+internal static class MediaCatalogTests {
+ static void Check(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine(name+": PASS");}
+ static int Main(){string root=Path.Combine(Path.GetTempPath(),"iowo-media-scan-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);try{string source=Path.Combine(root,"source"),nested=Path.Combine(source,"Worship","Still images"),cache=Path.Combine(root,"cache");Directory.CreateDirectory(nested);using(var image=new Bitmap(16,9)){using(var g=Graphics.FromImage(image))g.Clear(Color.Red);image.Save(Path.Combine(nested,"red.png"),System.Drawing.Imaging.ImageFormat.Png);}File.WriteAllText(Path.Combine(source,"ignore.txt"),"Original test text");File.Copy(Path.Combine(nested,"red.png"),Path.Combine(source,"copy.png"));File.WriteAllBytes(Path.Combine(source,"locked.mp4"),new byte[]{1,2,3});int progress=0;
+  using(var locked=new FileStream(Path.Combine(source,"locked.mp4"),FileMode.Open,FileAccess.ReadWrite,FileShare.None)){var scan=MediaCatalog.Scan(source,cache,(a,b)=>progress++);Check(scan.Items.Length==1&&scan.Examined==3&&scan.Skipped==1,"Nested media is scanned, duplicates deduplicated and locked files skipped");Check(progress>0,"Folder scanning reports progress");var json=new JavaScriptSerializer();var item=json.Deserialize<Dictionary<string,object>>(json.Serialize(scan.Items[0]));Check(File.Exists(Path.Combine(cache,Convert.ToString(item["id"])+".png"))&&File.Exists(Path.Combine(cache,"thumb-"+item["id"]+".jpg")),"Private media copy and small image thumbnail are generated");Check(File.Exists(Path.Combine(nested,"red.png")),"Indexing preserves original files");}
+  var cancelled=new CancellationTokenSource();cancelled.Cancel();bool stopped=false;try{MediaCatalog.Scan(source,cache,null,cancelled.Token);}catch(OperationCanceledException){stopped=true;}Check(stopped,"Folder scanning can be cancelled safely");Check(MediaCatalog.Scan(Path.Combine(root,"cache"),Path.Combine(root,"other-cache")).Items.Length>0,"A subsequent scan remains usable");Console.WriteLine("Media catalog checks passed.");return 0;
+ }catch(Exception e){Console.Error.WriteLine(e);return 1;}finally{Directory.Delete(root,true);}}
+}

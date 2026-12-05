@@ -22,9 +22,10 @@ to Facebook requires internet access.
 ## Song Mode
 
 The upper workspace has **Preview** on the left and **Live** on the right.
-**Cameras / Scenes** tabs sit above a two-column thumbnail browser. Previewing
-a source leaves the live output unchanged; existing camera clicks and numpad
-switches continue to go live immediately.
+**Cameras / Scenes / Backgrounds** share a two-column thumbnail browser. Previewing
+a source leaves the live output unchanged. **Instant camera switching** preserves
+direct switching; turn it off to prepare cameras before **Take Live**. The main
+window opens maximized every time.
 
 The complete Song workspace includes searchable offline lyrics, automatic section
 recognition while pasting, song editing, drag arrangements and worship setlists.
@@ -36,12 +37,21 @@ Up / Down navigates sections; Left / Right or < / > navigates pages.
 spacing and custom text position. Drag positioning is optional. Facebook and LED
 may use different styles and line counts while sharing one lyric progression.
 
-**Scenes & media** prepares camera, picture-in-picture, split-screen, image,
-muted video-loop and color layers. Drag, resize, crop, reorder, hide or lock layers.
-Save reusable scenes and assign numpad shortcuts. Choose the camera or scene bank
-in the footer; 0 is standby. Scene changes use **Take Live**, with cut or crossfade.
-Adding a media folder indexes supported files and copies them to private offline
-storage. The quick background editor also supports temporary session media.
+**Scenes** provides nine editable layouts and a large layer editor for cameras,
+images, videos, colors and static text. Click a layer in Preview for quick source
+replacement; right-click or use **Menu** for framing, visibility, locking and
+saving. Double-click opens the full editor. **Edit layout** enables drag/resize
+and starts disabled. Temporary changes require **Take Live** and never overwrite
+a saved scene. Use **Update saved scene**, **Save as new**, or **Reset Preview**
+explicitly. Scene-bank numpad shortcuts prepare scenes; 0 remains targeted standby.
+Transitions include cut, crossfade and fade through black; lyrics remain stable.
+
+**Backgrounds → Add folder** indexes supported files recursively, including
+subfolders, and copies them into private offline storage. Add multiple folders,
+search/filter, mark favorites, refresh, or locate missing files. Removing a folder
+never deletes originals. Choose **Replace fullscreen visual** or **Replace scene
+background only** before selecting a resource. Videos start muted. See
+[scene controls and validation](SCENES_AND_BACKGROUNDS.md).
 
 Use **Same output** to mirror the Facebook program, or **Separate outputs** with
 Facebook, LED or Both targeting. Facebook retains the existing 1280 × 720 virtual

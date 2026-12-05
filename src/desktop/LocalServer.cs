@@ -16,8 +16,8 @@ using System.Web.Script.Serialization;
 
 namespace Iowo {
     internal static class Json {
-        public static string Encode(object value){return new JavaScriptSerializer().Serialize(value);}
-        public static Dictionary<string,object> Decode(string value){return new JavaScriptSerializer { MaxJsonLength=131072 }.Deserialize<Dictionary<string,object>>(value);}
+        public static string Encode(object value){return new JavaScriptSerializer{MaxJsonLength=8*1024*1024}.Serialize(value);}
+        public static Dictionary<string,object> Decode(string value){return new JavaScriptSerializer { MaxJsonLength=8*1024*1024 }.Deserialize<Dictionary<string,object>>(value);}
         public static string Text(Dictionary<string,object> value,string key){object item;return value.TryGetValue(key,out item)?Convert.ToString(item):"";}
     }
     internal static class LanConnection {

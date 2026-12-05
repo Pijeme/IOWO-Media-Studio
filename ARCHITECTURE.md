@@ -22,21 +22,44 @@ changes retain lyrics. Crossfades affect backgrounds before text composition.
 
 ## Scenes and media
 
-Saved composition records contain ordered layers with normalized bounds, crop
-fractions, visibility and locking. Layers refer to camera slots, content-hashed
-media IDs, or colors. The same scene model supports single, split, PIP and custom
-compositions. Preview drafts and each output's committed scene are deep copies.
-Take Live is a visual-only operation, with cut or crossfade. Camera and scene
-numpad banks share the existing native global shortcut handler.
+`scene-model.js` owns schema-versioned composition normalization, portable export,
+nine layout presets, snapshot undo/redo, rotation-aware resizing and snapping.
+Layers have normalized bounds, stable camera IDs with legacy slot fallback,
+content-hashed media references, crop, fit/fill, zoom, rotation, opacity, borders,
+visibility, locking and optional background roles. Static text is separate from
+the shared dynamic lyric renderer. The renderer has a provider-registration hook
+for future dynamic content; unsupported types are rejected at import until their
+schema/provider is implemented.
 
-Camera layers reuse existing decoded video elements. Orientation/zoom surfaces
-are reused, not separate streams. One cached video element serves a media ID on
-both outputs. Unused loops pause. Folder indexing supports PNG/JPEG/WebP and
-MP4/WebM (top-level folder, up to 500 supported files per folder, up to 512 MB each, 2,000 per workspace).
-Indexed files are content-hashed and copied into private `.state/render/media`.
+`visual-studio.js` owns the unified Cameras/Scenes/Backgrounds panel, quick Preview
+editing and full layer editor. Preview drafts, editor history, saved definitions
+and each output's committed scene are separate copies. Updating SQLite never
+publishes. Take Live freezes media references and targets Facebook, LED or Both;
+saved definitions retain a small private JPEG thumbnail reference as well as
+live-rendered thumbnails in the resource panel.
+Same Output mirrors the existing Facebook buffer. Saved-scene reset retains its
+baseline even when the temporary draft passes through the full editor. Numpad
+scene shortcuts prepare Preview; standby respects the selected output target.
+The operator can independently monitor LED without opening the physical LED window.
+Visual transitions run before dynamic lyrics: cut, crossfade or fade through black.
+
+Camera layers reuse existing decoded video elements and per-camera orientation
+surfaces; no new WebRTC peers are created for a layout. Video timelines are cached
+by purpose/layer/asset so pausing Preview or Editor cannot pause Program. Preview
+and thumbnails are always muted; Program local audio requires explicit unmuting.
+Unused videos pause and stale video elements are released.
+
+`MediaCatalog` scans PNG/JPEG/WebP and MP4/WebM recursively on a worker thread,
+skips inaccessible files and directory reparse points, reports progress and accepts
+cancellation. Limits are 512 MB per file and 2,000 unique assets per workspace.
+Multiple configured roots and asset membership persist in account SQLite settings;
+removing a root never deletes original files or the live scene's cached media.
+Files are content-hashed and copied into private `.state/render/media`. Desktop
+JSON allows the larger local catalog while WebSocket frame bounds remain unchanged.
+Images get small native thumbnails; videos/WebP use bounded browser thumbnail jobs.
 The browser receives same-origin URLs under `studio.iowo.local/media/`; no media
-folder or private lyrics are copied into the public `web` tree. Thumbnails are
-generated in the browser in small pages. Quick file backgrounds remain temporary.
+folder, absolute source path or private lyrics enter the public `web` tree or
+portable scene export. Legacy quick file backgrounds remain temporary.
 
 ## Storage and accounts
 

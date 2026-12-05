@@ -1,0 +1,120 @@
+# Global scenes, backgrounds and interactive Preview
+
+The main window opens maximized. The upper-left monitor is **Preview / Next**;
+the upper-right monitor is **Live**. Cameras, Scenes and Backgrounds share the
+same two-column resource panel. These resources are available in Song and Live;
+Sermon retains its reserved extension point.
+
+## Quick changes during a service
+
+1. Select a saved scene or background to prepare it in Preview. Cameras can
+   continue switching immediately, or use the **Instant camera switching** checkbox
+   to require Take Live for them too.
+2. Single-click a Preview layer to open its replacement menu. Choose a camera,
+   image, video, loop or color. Source replacement keeps position, size, crop,
+   opacity, rotation, border, corner radius and layout settings.
+3. Prepare as many replacements as necessary. Right-click or use **Menu** for
+   Fit, Fill, Crop / zoom, Hide, Lock, Reset framing and the full editor.
+4. Press **Take Live** to publish to the selected Facebook, LED wall or Both
+   target. In Same Output, the LED mirrors Facebook. The Live monitor's output
+   selector can inspect either independent composition in Separate Outputs.
+
+Double-click a layer to open its detailed editor. **Edit layout** enables dragging
+and eight edge/corner resize handles in Preview; it is disabled initially. Locked
+layers cannot be moved or replaced until unlocked. The Live monitor has no scene
+selection, drag or replacement handlers; existing camera zoom remains available.
+
+**Save…** offers explicit choices:
+
+- **Update saved scene** changes the stored definition without changing Program.
+- **Save as new scene** creates a separate definition.
+- **Reset Preview** restores the saved baseline, including after full editor work.
+- **Take Live** can publish a temporary composition without saving it.
+
+Dynamic lyrics retain the same song, arrangement, page and visibility throughout
+visual preparation and publication. Clear Lyrics affects lyrics alone. Physical
+phone zoom is global for that camera; scene-layer crop and digital zoom are local
+to the composition.
+
+## Scene editor and management
+
+New Scene / Edit opens layers on the left, a 16:9 canvas in the center and the
+selected layer's properties on the right. Presets: single, dual, triple, main plus
+two, four, picture-in-picture, six, nine and custom. Every layout remains editable.
+Choose foreground or scene-background role explicitly for background-only changes.
+
+Supported sources are cameras, PNG/JPEG/WebP images, compatible MP4/WebM videos,
+solid colors and static text. Properties include normalized position/size, aspect
+locking, opacity, crop, fit/fill, digital zoom, rotation, borders, rounded corners,
+text formatting, visibility and locking. Layers can be duplicated, removed and
+reordered. Undo/Redo, safe areas, center/edge/adjacent/equal-spacing snapping and
+reset are available. Hold Alt while dragging to bypass snapping.
+
+Video controls include play, pause, restart, seek, loop and mute. Editor/Preview
+playback is isolated from Program. Background videos start muted. Explicitly
+unmuting a live video plays local laptop audio; this does not add a virtual
+microphone or alter the existing Facebook audio input.
+
+The Scenes **More…** menu provides duplicate, rename, confirmed deletion, move
+up/down, presets, shortcut assignment, import and export. Scene-bank numpad 1–9
+prepares the assigned scene. Take Live publishes it; numpad 0 sends standby to the
+selected output. Camera-bank behavior follows the instant-switch checkbox.
+
+Scene files contain definitions and media/camera references, not bundled media,
+passwords, tokens or private paths. Importing creates a new ID and removes shortcut
+conflicts. Check unavailable camera/media placeholders and replace those sources
+before publishing on another computer.
+
+## Background folders
+
+Use **Backgrounds → Add folder**. All compatible files in subfolders are indexed
+with progress and cancellation. Multiple folders, configured roots, favorites,
+recently published items and selected backgrounds are remembered. Search, media
+categories, folder filters and sorting narrow the list. A video's badge switches
+its library default between Video and Loop.
+
+Choose an application option before selecting a thumbnail:
+
+- **Replace fullscreen visual** replaces the prepared visual composition.
+- **Replace scene background only** replaces the explicitly marked background
+  layer, or inserts one behind the foreground layers if none is marked.
+
+Refresh discovers new files and marks missing cached media. Locate can replace a
+missing or undecodable resource. Offline copies keep imported media usable if
+the original drive is unavailable. Removing a folder removes library membership
+only; original files and already-live media remain intact. Folder scans are
+limited to 2,000 unique assets per workspace and 512 MB per file; unavailable
+files are skipped. Actual video codec compatibility depends on WebView2.
+
+## Validation
+
+The Windows build and the following automated checks passed for this upgrade:
+
+- Media catalog: nested folders, content deduplication, locked files, small
+  thumbnails, cancellation, repeat scans and original file preservation.
+- Actual desktop/WebView bridge: Add Folder, second-folder preservation, source
+  menu refresh, canceled picker, confirmed/canceled removal and immediate UI refresh.
+- Preview: property-preserving multi-source changes, real pointer single/double
+  clicks, right-click/touch menus and opt-in dragging without Program mutation.
+- Output safety: LED-only publication, Both publication, independent monitoring,
+  targeted standby, unchanged lyric progression, explicit saves, temporary Takes,
+  Save as New and reset after editor changes.
+- Scene compositor: nine presets, alpha blending, rotated resize, snapping,
+  undo/redo, media playback isolation, safe export and SQLite/reload persistence.
+- Existing browser layout/zoom/lyrics checks at 984×600, 1024×640, 1280×720 and
+  1600×900; existing presentation/Facebook/LED remotes and production splash startup.
+- Two local WebRTC sender browsers retained their exact peer connections while
+  preparing and publishing multi-camera scenes and replacing sources.
+
+Build with `scripts/Build.ps1 -SkipNative`. Run `build/MediaCatalogTests.exe`,
+`build/SongStudioIntegration.exe`, `build/BrowserTests.exe`,
+`scripts/Test-Loopback.ps1 -Two`, `scripts/Test-Loopback.ps1 -RemoteBrowser`, and
+`tests/Test-SplashLaunch.ps1`. Run loopback tests sequentially because they share
+a short-lived test certificate file. Tests use isolated local data and original
+fixtures. Screenshots: `build/global-background-library.png` and
+`build/global-scene-editor.png`.
+
+Physical iPhone/Safari/Oppo behavior, an actual LED display and a Facebook
+broadcast still require testing on those devices. The existing Windows virtual
+camera configuration is preserved. This change does not implement Sermon Mode,
+an audio mixer, alternate broadcast orientations or a virtual microphone.

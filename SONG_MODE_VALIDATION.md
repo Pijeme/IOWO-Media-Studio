@@ -82,6 +82,10 @@ church account. The full importer fixture remains private and is optional.
 
 ## Practical boundaries
 
+The subsequent global Scenes/Backgrounds and interactive Preview upgrade is
+documented in [SCENES_AND_BACKGROUNDS.md](SCENES_AND_BACKGROUNDS.md), including its
+native folder-button tests, temporary-edit/save/reset checks and camera peer reuse.
+
 The implementation is ready for operator acceptance testing. A real Facebook
 broadcast, physical LED wall and iPhone/Safari/Oppo interoperability must still be
 checked with those actual devices. The automation uses Windows WebView2 and local
