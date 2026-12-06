@@ -4,6 +4,12 @@ The camera transport, phone pairing, Media Foundation virtual camera and shared
 frame mailbox remain the original live path. Song/Live workspace navigation does
 not recreate camera decoders or outputs.
 
+PowerPoint navigation uses the documented
+[GotoSlide reset behavior](https://learn.microsoft.com/en-us/office/vba/api/powerpoint.slideshowview.gotoslide)
+for the first build and [GotoClick](https://learn.microsoft.com/en-us/office/vba/api/powerpoint.slideshowview.gotoclick)
+for subsequent build positions. Native playback owns manual slide advancement;
+rendered-video playback retains the separate recorded-timing behavior.
+
 ## Presentation and outputs
 
 `web/song.js` owns song selection and the shared section/line cursor. Lyrics go

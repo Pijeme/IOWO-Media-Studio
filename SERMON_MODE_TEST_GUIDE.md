@@ -11,7 +11,7 @@ Use the desktop **IOWO Media Studio** shortcut after restarting the application.
 4. Use **From / To → Show range**, or search a reference such as John 3:16–18,
    Matthew 5:1, 3, 7; Psalm 23; or 1 Kings 19:5–20:2.
 5. Keyword search works offline. Click a result to display it. Invalid references leave Program unchanged.
-6. Page arrows advance long passages without omitting text. Verse arrows navigate actual database rows.
+6. Page arrows advance long passages without omitting text. Verse arrows navigate actual database rows, including book boundaries. Chapter arrows browse the next/previous chapter without changing the live passage.
 7. Clear removes Scripture while retaining the camera, slide or background.
 
 Book colors identify Law, History, Poetry/Wisdom, Major/Minor Prophets, Gospels,
@@ -25,6 +25,9 @@ Repeated references are retained. Edit, duplicate, delete with confirmation,
 remove entries or drag entries into order. The gear beside an entry edits its
 notes, label, translation preference, preset and presentation/slide association.
 Lists store canonical references, not duplicated Bible text, and survive restart.
+Editing repeated passages preserves each entry's ID, notes, translation and slide
+association. **Duplicates…** offers confirmed removal of exact repetitions;
+differently labeled, annotated or associated entries remain intact.
 A database-only backup is available in **Settings → Database & sync**.
 
 ## Scripture style and scene panels
@@ -44,6 +47,9 @@ Undo and Save controls apply. Layout edits remain in Preview until Take Live.
 In **Area**, use **Scene Scripture panels / whole screen** for automatic panel
 routing, or **Whole screen** to override the scene and use an overlay.
 A selected ordinary panel can also bound the overlay without replacing its visual.
+When several Scripture panels have different shapes, progression uses the smallest
+visible page capacity so no panel skips text. Scene-panel text renders at the output
+resolution, up to 4K, with a bounded cache shared by the existing scene engine.
 
 ## PowerPoint, animation and transitions
 
@@ -56,20 +62,27 @@ A selected ordinary panel can also bound the overlay without replacing its visua
    **Native animations / builds**, wait for Preview, then **Take visual live**.
    **Build → / ← Build** controls original PowerPoint animation builds and slide
    transitions. Slide buttons jump to a specific slide. Play/Pause controls the
-   native show. The Microsoft PowerPoint application must remain installed and
+   native show. Native mode uses manual slide advancement; automatic effects
+   within each slide still use the presentation's animation sequence. Previous
+   Build rewinds the current build, and Next holds the final slide. The Microsoft PowerPoint application must remain installed and
    available.
 5. Native playback uses Windows GPU window capture. PowerPoint keeps a window
    behind Studio; do not minimize that window. Stop native freezes its last
    picture until another visual is published. Return to slide clears Scripture
    and restores the retained presentation composition after a temporary visual
    change, without restarting the native session or resetting its current build.
-6. **Animated playback** is a separate rendered-video option. It follows recorded
+6. Browsing another presentation prepares that file without controlling the native
+   deck already live. Select the running presentation to use its Build controls.
+   Recently opened presentations appear first in the library.
+7. **Animated playback** is a separate rendered-video option. It follows recorded
    timings; slides without timings use the export default. It does not provide
    original click-by-click animation builds. Static PDF/images have no animation.
 
 PowerPoint-rendered pages are Full HD; the existing video/TV quality pipeline and
 720p Facebook virtual camera are preserved. Native live capture currently supplies
 1280×720 frames. Test your actual fonts, effects and embedded-media codecs.
+An original embedded-MP4 test also produced moving frames through native capture.
+Other embedded-media codecs still need testing with the actual presentation.
 Native PowerPoint audio follows Windows audio routing; the virtual camera carries
 video only. This update does not add a virtual microphone or audio mixer.
 
@@ -81,6 +94,9 @@ hotspots. Click a reference to display it, correct it, remove it, or add it to a
 Verse List. All/current-slide generation preserves repeated sermon references.
 References are validated against the installed translation. Context inferred from
 other slides is marked for review. OCR can misread artwork; review before service.
+Use **+ Reference** to add a manually reviewed reference and label to a slide.
+Manual entries and corrections are saved separately from scanning results.
+Unapproved contextual references are kept out of the remote's quick-reference list.
 Rescan a selected slide or the whole presentation when needed. Scanning does not
 run continuously during a service. Displayed artwork is not modified by OCR.
 

@@ -203,3 +203,43 @@ driver configuration was not replaced.
 Local screenshots are saved in ignored build output:
 build/sermon-bible-design.png, build/sermon-powerpoint-design.png and
 build/sermon-native-playback.png. See SERMON_MODE_TEST_GUIDE.md for operator checks.
+
+## Follow-up verification — 6 December 2026
+
+The follow-up fixes preserve individual IDs and metadata when repeated Verse List
+entries are edited, provide confirmed duplicate cleanup and manual slide
+references, and navigate across actual book/chapter boundaries. Range selectors
+follow the selected verse. Pagination now includes every visible Scripture panel.
+
+Scripture scene layers render text at the output resolution with separate
+Preview/Program cache entries and a 96 MiB cache limit. Oversized panels draw
+directly instead of allocating oversized textures. A 4K pixel comparison checks
+the glyph regions against directly rendered text, independently of a physical TV.
+
+Native PowerPoint validates slide dimensions before starting its show and uses
+manual slide advancement. It rewinds the first build explicitly, holds the last
+slide, retries transient COM rejections and writes status atomically. Selecting
+another presentation cannot control the deck already live. Static/native controls
+are tested with populated thumbnails at 984×600, 1280×720 and 1536×864.
+
+Read-only compatibility testing used two existing 4:3 PPTX presentations (9 and 16
+slides) and one existing legacy PPT (10 slides). All imported, produced offline
+OCR results and native scene sources, and passed first/final-slide navigation.
+The legacy deck also passed captured click-triggered animation playback. Original
+file SHA-256 hashes were unchanged. One PPTX exposed a native startup division by
+zero; dimension validation before showing the presentation fixed the failing case.
+Private filenames, inventory and screenshots remain in ignored build output.
+
+The full Song/Sermon integration suite, browser layouts, real remote browsers and
+16 local TLS/permission checks passed. A physical HDMI repeat was unavailable
+because Windows detected only the primary laptop screen during this follow-up;
+the earlier measurements above are not presented as a new hardware test.
+
+For a private local compatibility run, use
+`SongStudioIntegration.exe --installed-bible --sermon-only --sermon-file "PATH"`.
+The test uses a temporary copy and checks the source hash again afterward.
+
+An original three-slide fixture containing an embedded MP4 also passed native
+playback: multiple changing video frames reached the shared scene source. Generate
+it with `Create-SermonFixtures.ps1 -WithEmbeddedVideo`. This verifies that fixture's
+video codec, not every external media codec or native audio routing.

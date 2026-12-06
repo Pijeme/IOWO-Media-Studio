@@ -116,3 +116,7 @@ body[data-workspace=sermon]>main{grid-template-rows:minmax(0,1fr) minmax(330px,5
 .sermon-native-controls button:not(:first-child){flex:1}
 .sermon-reference-choices{display:flex;flex-direction:column;gap:7px;margin-top:12px}
 .sermon-detected-row>input[type=checkbox]{flex:none;align-self:center}
+@media(max-height:800px){#sermonSlidesView{gap:2px}#sermonSlidesView .sermon-row{gap:3px}.sermon-native-controls{gap:2px}}
+
+.sermon-visual-actions{flex-wrap:wrap}.sermon-visual-actions button{white-space:nowrap}
+#sermonDetectedView .sermon-row,.sermon-column[aria-labelledby=sermonVerseListTitle]>.sermon-row{flex-wrap:wrap}
