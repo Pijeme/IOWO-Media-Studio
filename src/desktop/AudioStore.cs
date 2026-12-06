@@ -1,0 +1,25 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+
+namespace Iowo {
+    internal sealed class AudioProfile {
+        public string id,name,device="",mode="multitrack",broadcastOutput="",monitorOutput="";
+        public AudioMix mix=new AudioMix();public DateTime modified=DateTime.UtcNow;
+    }
+    internal sealed class AudioWorkspace {
+        public int schemaVersion=1;public string defaultProfile="";public AudioProfile working=new AudioProfile{id="working",name="Working mix"};
+        public List<AudioProfile> profiles=new List<AudioProfile>();public List<Dictionary<string,object>> overlays=new List<Dictionary<string,object>>();
+        public Dictionary<string,AudioProfile> deviceProfiles=new Dictionary<string,AudioProfile>();
+        public Dictionary<string,object> capabilities=new Dictionary<string,object>();
+    }
+    internal sealed class AudioStore {
+        private readonly string path;private bool blocked;private readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=8*1024*1024};
+        public AudioStore(string root){path=Path.Combine(root,".state","audio","workspace.json");}
+        private AudioWorkspace Read(string file){var value=json.Deserialize<AudioWorkspace>(File.ReadAllText(file));if(value==null||value.schemaVersion!=1||value.working==null||value.working.mix==null||value.working.mix.master==null||value.working.mix.channels==null)throw new IOException("Unsupported or invalid audio workspace. The existing file was preserved.");return value;}
+        public AudioWorkspace Load(){if(!File.Exists(path))return new AudioWorkspace();try{return Read(path);}catch{blocked=true;throw;}}
+        public void Save(AudioWorkspace value){if(blocked)throw new IOException("Audio configuration could not be loaded. Saving is disabled to preserve it; inspect .state/audio/workspace.json and its .previous backup before recovery.");if(value==null||value.schemaVersion!=1)throw new ArgumentException("Invalid audio workspace.");Directory.CreateDirectory(Path.GetDirectoryName(path));string staged=path+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(staged,json.Serialize(value),new System.Text.UTF8Encoding(false));if(File.Exists(path))File.Replace(staged,path,path+".previous",true);else File.Move(staged,path);}
+        public T Copy<T>(T value){return json.Deserialize<T>(json.Serialize(value));}
+    }
+}

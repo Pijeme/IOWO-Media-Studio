@@ -4,7 +4,7 @@ $sandbox=Join-Path $root ('build\splash-launch-test-'+[Guid]::NewGuid().ToString
 $testBuild=Join-Path $sandbox 'build'
 $testWeb=Join-Path $sandbox 'web'
 New-Item -ItemType Directory -Force -Path $testBuild,$testWeb,(Join-Path $sandbox '.state') | Out-Null
-foreach($name in @('IOWOLiveStudio.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll')){Copy-Item -LiteralPath (Join-Path $root ('build\'+$name)) -Destination $testBuild}
+foreach($name in @('IOWOLiveStudio.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','NAudio.Core.dll','NAudio.Asio.dll','NAudio.Wasapi.dll','Microsoft.Win32.Registry.dll')){Copy-Item -LiteralPath (Join-Path $root ('build\'+$name)) -Destination $testBuild}
 Get-ChildItem -LiteralPath (Join-Path $root 'web') -File | Copy-Item -Destination $testWeb
 $process=Start-Process -FilePath (Join-Path $testBuild 'IOWOLiveStudio.exe') -ArgumentList '--splash-smoke' -WindowStyle Hidden -PassThru
 if(!$process.WaitForExit(40000)){Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue;throw 'The production launch path did not finish within 40 seconds.'}

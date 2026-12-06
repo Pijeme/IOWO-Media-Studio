@@ -11,6 +11,7 @@ build/
 /PROJECT_PLAN.txt
 /ORIGINAL_PLAN.txt
 /Lyrics/
+/vendor/naudio/
 **/master_lyrics.json
 **/cebuano.json
 **/english.json

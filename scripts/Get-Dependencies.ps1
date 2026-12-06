@@ -15,4 +15,5 @@ if(!(Test-Path -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll")){
 if(!(Test-Path -LiteralPath "$projectRoot\web\qrcode.js")){
     Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/master/js/dist/qrcode.js' -OutFile "$projectRoot\web\qrcode.js"
 }
+& (Join-Path $PSScriptRoot 'Get-AudioDependencies.ps1')
 Write-Output 'Project-local dependencies are ready. No Visual Studio or Qt installation was needed.'

@@ -1,0 +1,159 @@
+# Audio and Live workspace implementation
+
+The current local feature branch is the source of truth. The recovery tag is
+`checkpoint/audio-live-start-20261206-184040` at `1aeeb31`. No remote source was
+pulled and no changes are being uploaded.
+
+## Verified hardware, 6 December 2026
+
+- Connected ZOOM L-20, USB VID 1686 / PID 0485; signed ZOOM driver 2.2.0.124,
+  with both x64 and x86 ASIO registrations.
+- The approved ASIO capability probe reported 22 input channels, four output
+  channels, a current 48 kHz clock and fixed 512-frame preferred/min/max buffer.
+  Only 48 kHz was accepted in the current physical configuration. No rate switch
+  was attempted.
+- Driver labels are In 1–20, Master L and Master R; outputs are Out 1–4. Custom
+  mixer labels, hardware faders, EQ and monitor A–F assignments were not exposed
+  by these standard ASIO metadata calls. Manual Studio names are separate.
+- ASIO reports 32 input-latency samples and 616 output-latency samples. These are
+  driver reports, not measured microphone-to-Facebook latency.
+- Windows shared-mode L-20 capture/render endpoints currently expose stereo,
+  48 kHz, 32-bit float. This is distinct from the actual ASIO multitrack mapping.
+- The separately approved 15-second input test received 1,410 blocks / 721,920
+  frames from 22 inputs. Channel 1 and the master pair carried signal. It requested
+  zero hardware output buffers and saved only aggregate levels, not microphone audio.
+- Initial enumeration found no virtual cable. The operator subsequently approved
+  opening the official VB-CABLE Pack 46 installer and installed it. Its x64 setup
+  and driver had valid VB-Audio signatures; its Windows 10 catalog had a valid
+  Microsoft Windows Hardware Compatibility Publisher signature. Both stereo cable
+  endpoints now report active, 48 kHz / 32-bit float. No restart was initiated.
+- A separately approved 15-second L-20 ? native software mixer ? CABLE Input ?
+  CABLE Output test received 719,520 frames. Peak was about ?77 dBFS (quiet input,
+  not a spoken-microphone level check). The final muted tail was exactly zero.
+  There were zero ASIO hardware output buffers, no headphone/speaker playback,
+  no changes to physical mixer settings and no retained microphone recording.
+  Startup produced three underrun events and no overruns; the output now primes
+  a bounded queue before playback consumption. This priming adjustment has been
+  tested offline, not by repeating the real hardware test.
+- The native DSP snapshot during that test was 0.3672 ms per 512-frame block,
+  about 3.44% of its 10.67 ms processing budget. This is a point measurement with
+  default bypassed processing, not a system-wide CPU or long-service benchmark.
+
+According to the [manufacturer's manual](https://zoomcorp.com/media/documents/E_L-20_OperationManual.pdf),
+the individual USB signals include the hardware compressor; the master pair is
+the stereo master-fader output. Software cannot undo upstream hardware processing.
+USB returns are separate from the six physical monitor mixes. No undocumented USB
+or Bluetooth control commands are used.
+
+## Dependency and real-time boundaries
+
+NAudio 2.4.0 is pinned to its .NET Standard 2.0 assemblies for compatibility with
+the existing .NET Framework application; NAudio 3.x would require a framework
+migration. Dependencies are downloaded locally with pinned SHA-256 checksums.
+
+The input adapter uses NAudio's low-level ASIO interop but requests input buffers
+only. The generic AsioDriverExt helper allocates all hardware output buffers even
+in record-only mode, so it is deliberately not used. There are no sample-rate,
+clock-source, hardware-routing or outputReady writes in this input adapter.
+
+Processing runs outside WebView JavaScript. Tests for mixing, pan, dB faders,
+monitor-only solo, high-pass filtering, compressor, gate, limiter, immediate mute
+after audio delay and exact sample delay run entirely in memory.
+
+Private discovery reports and aggregate capture-test results are in ignored build
+output. Capture and playback must remain stopped at application startup; real
+hardware testing beyond the completed approved checks needs further operator approval.
+
+## Implemented local application changes
+
+Live retains the shared upper Preview/Program, camera, scene, background and output
+controls. Its lower workspace now contains Audio Mixer, Broadcast Dashboard,
+Overlays & Announcements, and Monitoring & Diagnostics. Expand mixer hides only
+upper UI panels; it does not recreate an input or output. Settings ? Audio opens
+these same controls rather than creating another audio engine.
+
+The global native service has explicit ASIO, Windows shared-mode recording and
+clearly labeled simulated inputs. Read-only discovery refreshes every 30 seconds;
+ASIO initialization, capture, outputs and driver-panel access remain explicit.
+The L-20's approved metadata is cached privately so its 22 inputs can be shown
+without initializing its driver again. Independent mode enables its 20 individual
+inputs and excludes Master L/R. Hardware master mode enables the named pair;
+other interfaces can map an unnamed pair explicitly in Routing.
+
+Channel controls include dB trim/faders, pan, mute, headphone-only PFL/AFL, input
+mapping, reciprocal stereo links, polarity, enable/hide, name/color/icon, groups,
+ordering, raw/pre/post meters, RMS, peak hold, clip latch and processing reduction.
+There are four EQ bands plus HPF, channel compressor/gate, master EQ/stereo-linked
+compressor, limiter, bounded shared echo/room-ambience buses and adjustable 0?3000
+ms broadcast delay. Room ambience is a simple feedback effect, not a convolution
+reverb. Defaults leave EQ/dynamics/effects bypassed or off; gain changes ramp.
+Presets are editable starting points, not automatic normalization.
+
+Capture callback processing uses preallocated buffers outside WebView. Output
+queues are bounded and apply small resampling corrections for independent clocks.
+Disconnection/reset/format-change faults stop the selected input and close outputs;
+no internal microphone fallback is opened. Reconnect and application startup are
+muted and never automatically enable playback. Emergency mute also clears queued
+output and silences the delayed bus. Known mixer return names and virtual-cable
+self-routing are blocked; operator headphone confirmation remains necessary.
+
+Profiles support new/save-as-new, update, load, rename, delete, default, reset and
+per-device working configurations. Versioned atomic JSON is isolated in
+`.state/audio/workspace.json`, with a `.previous` backup. Invalid/unsupported
+configuration is preserved and saving is blocked rather than replacing it with
+fresh defaults. No Song, Bible, setlist, scene, camera or account database migration
+was performed. Diagnostics export includes device/mixer metadata, never microphone
+samples or account tokens. NAudio 2.4.0 and Microsoft.Win32.Registry 4.7.0 are local
+MIT dependencies; see AUDIO_THIRD_PARTY_NOTICES.txt. VB-CABLE is not bundled.
+
+Global announcements use the existing scene renderer with an opt-in transparent
+pass above dynamic presentation content. Supported overlays are scrolling text,
+static/welcome text, lower thirds, countdowns, library images/logos and muted video.
+Drafts show in Preview; Show publishes independently of presentation progression.
+Targets are Facebook, LED or Both (Same Output mirrors). Controls include styling,
+position, speed/direction, pause/resume, hide/stop, duration, fade/slide, and saved
+presets. Drag/resize uses the existing scene geometry helpers on Preview or a
+current-background settings preview. Escape leaves overlay layout editing.
+Standby/welcome/closing backgrounds reuse the existing Standby/Scenes controls.
+
+The dashboard shows measured local FPS, host-process CPU/RAM, audio processing
+load, buffer counters and device health. Its service timer is labeled manual.
+Facebook viewer/reaction/comment/share counts remain explicitly unavailable: no
+Meta application, token or supported personal-profile metric authorization has
+been configured. No scraping or invented metrics are used; the existing browser
+webcam workflow remains available.
+
+## Validation and practical limits
+
+- Portable DSP: stereo pan, independent dB faders, hiding, PFL isolation, mute after
+  delay, limiter, gate, HPF, compressor and exact-sample delay passed.
+- Offline native service: startup safety, cached metadata/master exclusion, stereo
+  linking, profiles/defaults, per-device restoration, simulation isolation, source
+  change protection, bounded queues, clock correction and output mute passed.
+- Actual desktop/WebView bridge: simulated native meters, repeated dialog/EQ edits,
+  continuous mixing across all modes, authoritative native persistence of repeated
+  UI edits, profiles, targeted transparent overlays and
+  global announcement access passed. Actual L-20 metadata was rendered while
+  hardware capture remained stopped. `build/live-audio-workspace.png` is an actual
+  app screenshot, not a generated concept image.
+- Existing full Song/Sermon/scene/media/account integration passed, including real
+  nested folder import, Preview safety, dynamic lyrics/Scripture and 4K HDMI frame
+  preservation. Browser layouts passed 984?600, 1024?640, 1280?720 and 1600?900.
+- Only the L-20 has been physically capture-tested. Other ASIO/WASAPI hardware is
+  capability-driven and remains untested. Unsupported ASIO sample formats fail
+  explicitly; the adapter currently handles Int16/24/32LSB and Float32LSB.
+- Actual Facebook Live audio, headphone playback, physical USB unplug/replug,
+  hour-long drift/lip-sync, and simultaneous real phone + HDMI + audio load still
+  need operator testing. No automatic lip-sync claim is made. Output buffering
+  adds latency; calibrate delay using a visible clap in a private test broadcast.
+- The future Audio Mixer Remote is not enabled: controls stay on the trusted
+  desktop bridge, meters are compact metadata, and existing remote role checks
+  have not been widened. Hardware monitor A?F control is not implemented.
+
+The supported virtual microphone is currently the real Windows endpoint
+**CABLE Output (VB-Audio Virtual Cable)**, not a custom driver named IOWO Virtual
+Microphone. This follows the plan's trusted user-installed cable alternative.
+See the [vendor installation page](https://vb-audio.com/Cable/) and
+[licensing terms](https://vb-audio.com/Services/licensing.htm). Organizational use
+and redistribution have separate licensing considerations; this project does not
+redistribute the driver or rename vendor endpoints.
