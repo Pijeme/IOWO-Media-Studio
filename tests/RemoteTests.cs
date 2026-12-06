@@ -25,6 +25,7 @@ internal static class RemoteTests {
    }
    Check(File.Exists(registry)&&json.Deserialize<Dictionary<string,string>>(File.ReadAllText(registry)).Count==3,"Approved remote identities persist independently of camera tokens");server.RevokeRemotes();Check(json.Deserialize<Dictionary<string,string>>(File.ReadAllText(registry)).Count==0,"Laptop revocation clears all remote access");
   }}
+  Check(LocalServer.RemoteAllowed("presentation","sermon")&&!LocalServer.RemoteAllowed("facebook","sermon")&&!LocalServer.RemoteAllowed("led","sermon"),"Only approved Presentation remotes can control Sermon progression");
   Check(LocalServer.RemoteAllowed("presentation","style")&&!LocalServer.RemoteAllowed("facebook","clear")&&!LocalServer.RemoteAllowed("led","song")&&!LocalServer.RemoteAllowed("unknown","camera"),"Unknown roles and lyric commands remain denied");Console.WriteLine(checks+" local TLS remote checks passed.");
  }finally{Directory.Delete(temp,true);}}
 }

@@ -48,9 +48,9 @@ nine layout presets, snapshot undo/redo, rotation-aware resizing and snapping.
 Layers have normalized bounds, stable camera IDs with legacy slot fallback,
 content-hashed media references, crop, fit/fill, zoom, rotation, opacity, borders,
 visibility, locking and optional background roles. Static text is separate from
-the shared dynamic lyric renderer. The renderer has a provider-registration hook
-for future dynamic content; unsupported types are rejected at import until their
-schema/provider is implemented.
+the shared dynamic lyric renderer. The provider-registration hook now supports
+dynamic Scripture and captured native PowerPoint frames. Unsupported types are
+rejected at import until their schema/provider is implemented.
 
 Source-neutral presets create named empty panels. `source-picker.js` shares one
 thumbnail chooser between editor additions, editor panel replacements and Preview.
@@ -187,12 +187,18 @@ explicitly unknown. The working Windows 11 virtual camera configuration is kept.
 Shared output identities, content/provider hooks, preview/program composition,
 Take Live, scene layers, presets, local remotes, permissions and SQLite stores can
 be reused by Scripture, slides and media presentation. Announcement overlays must
-remain independent of the shared content cursor. Sermon now has a lower-workspace
-design and read-only Bible browsing through `StudioBible` / `BibleLibrary`.
-Its corpus lives separately in private `.state/bibles/bible.db`; installation
-copies only validated Bible rows after matching fresh source hashes. Scripture
-publication, Verse Lists, PowerPoint, OCR, Sermon remotes, full audio mixing,
-update installation, alternate broadcast shapes and service preparation remain
+remain independent of the shared content cursor. Sermon reads its separate,
+private Bible corpus through StudioBible / BibleLibrary; search/range queries run
+off the UI thread. SermonLibrary owns a versioned SQLite preparation database,
+separate from account songs. Scripture uses shared character anchors and the
+existing canvas/scene provider registry. Quick layout edits still own Preview
+copies. Native PowerPoint uses an isolated STA PowerShell automation helper and
+a D3D11 Windows Graphics Capture process; a bounded acknowledged shared-buffer
+handoff supplies a reusable canvas source. This never replaces the Facebook or
+LED mailboxes. Import/OCR uses background helpers, immutable content-hash storage
+and generation-specific image URLs. Presentation remotes alone receive the
+Sermon command permission. Full audio mixing, virtual microphone routing, update
+installation, alternate broadcast shapes and whole-service preparation remain
 future work. Windows 10 presentation compatibility and a separate DirectShow
 virtual-camera backend require testing on Windows 10 hardware; no claim of a
 working Windows 10 broadcast backend is made.

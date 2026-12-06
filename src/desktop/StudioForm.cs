@@ -66,7 +66,7 @@ namespace Iowo {
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window,int id);
         public StudioForm(string folder,bool smokeTest=false,bool captureSong=false,SplashForm startupSplash=null,bool isolatedMailbox=false) {
             smoke=smokeTest;songScreenshot=captureSong;splash=startupSplash;if(smoke||songScreenshot||splash!=null){Opacity=0;if(smoke||songScreenshot)ShowInTaskbar=false;}
-            FormClosing+=(s,e)=>{if(mediaImport!=null)mediaImport.Cancel();};root=folder;Text="IOWO Media Studio — Prototype";
+            FormClosing+=(s,e)=>{if(mediaImport!=null)mediaImport.Cancel();if(nativeSlideTimer!=null||nativeRetiring.Count>0)StopNativePowerPoint(true);if(sermonCancelFile!=null)File.WriteAllText(sermonCancelFile,"cancel");};root=folder;Text="IOWO Media Studio — Prototype";
             try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
             var workingArea=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1240,workingArea.Width);Height=Math.Min(860,workingArea.Height);
@@ -131,6 +131,7 @@ namespace Iowo {
             try {
                 var message=Json.Decode(args.WebMessageAsJson);string type=Json.Text(message,"type");
                 if(HandleBibleMessage(message))return;
+                if(await HandleSermonMessage(message))return;
                 if(await HandleSuiteMessage(message))return;
                 if(songSyncRunning&&type.StartsWith("account",StringComparison.Ordinal)){Post(new{type="accountBusy",message="Song download is running…"});return;}
                 if(type=="ready") {
@@ -263,7 +264,7 @@ namespace Iowo {
         }
         protected override void OnFormClosed(FormClosedEventArgs args) {
             closing=true;startupTimeout.Dispose();if(splash!=null&&!splash.IsDisposed)splash.Close();for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
-            if(ledOutput!=null&&!ledWindows.Contains(ledOutput))ledWindows.Add(ledOutput);bool ledStopped=true;foreach(var output in ledWindows)ledStopped=output.CloseAndWait()&&ledStopped;if(server!=null)server.Dispose();browser.Dispose();if(shared!=null)shared.Dispose();if(ledShared!=null&&ledStopped)ledShared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
+            if(ledOutput!=null&&!ledWindows.Contains(ledOutput))ledWindows.Add(ledOutput);bool ledStopped=true;foreach(var output in ledWindows)ledStopped=output.CloseAndWait()&&ledStopped;if(server!=null)server.Dispose();browser.Dispose();foreach(var nativeBuffer in nativeBuffers)nativeBuffer.Dispose();if(shared!=null)shared.Dispose();if(ledShared!=null&&ledStopped)ledShared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
         }
     }
     internal sealed class AccountCredentialsDialog : Form {

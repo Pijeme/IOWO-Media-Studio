@@ -1,7 +1,7 @@
 # Sermon Mode foundation and Bible-source audit
 
-Reviewed 6 December 2026 (Asia/Singapore). This increment covers the lower
-workspace design and private offline Bible reading. It does not complete Sermon Mode.
+Reviewed 6 December 2026 (Asia/Singapore). The source audit is retained below;
+the current scope and operator guide describe the integrated Sermon workspace.
 
 ## Verified source references
 
@@ -84,49 +84,77 @@ personal data and is not the proposed transfer method.
 
 ## Current interface and behavior
 
-The Sermon button opens four lower panels: Content Library, Verse List,
-Content Navigation, and Scripture / Preview. Bible / PowerPoint / Media tabs
-switch their content without recreating the existing upper workspace.
+The integrated Sermon workspace retains the existing upper Preview/Program,
+camera, scene, background, virtual camera and independent LED rendering paths.
+Bible uses three lower columns; PowerPoint adds its slide/detection navigation
+column. Old/New Testament tabs remain visible above categorized book buttons.
 
-Working now:
+Working implementation:
 
-- Offline selection of NIV, CEBOCB and TCB.
-- Testament and book filtering; chapter and verse grids from actual database rows.
-- Exact indexed passage reading and previous/next rows within a chapter.
-- Grouped verse labels retain the source's verse-end number.
-- Media tab opens the existing global Backgrounds tab.
-- A clearly labeled Scripture-settings design mockup with synchronized position controls.
+- Three private offline translations, real chapter/verse counts, bridged source
+  rows, complete ranges and cross-chapter passages.
+- Reference/abbreviation and keyword searches, canonical multilingual book aliases,
+  immediate verse publication and complete synchronized pagination.
+- Persistent canonical Verse Lists, metadata, notes, reordering, duplication,
+  per-item presets and presentation associations, restart recovery and DB backup.
+- Separate Scripture formatting/default presets, live style preview, automatic
+  bounded fitting and dynamic Scripture scene panels with the existing editor.
+- PPTX/PPT through installed PowerPoint, Windows PDF rendering and sermon-image
+  import; original artwork remains independent of OCR.
+- Background import/OCR, cancellation, progress, content-hash identities,
+  immutable image generations, native text coordinates and Windows offline OCR.
+- Validated detected references, operator-only Preview hotspots, corrections,
+  current-slide/all-slide Verse List generation and original slide associations.
+- Original PowerPoint animation builds and transitions through a windowed native
+  slideshow and Windows GPU capture. Rendered-video playback remains a distinct
+  timing-based fallback; static slide mode is identified separately.
+- Sermon media transport, Return to slide, configurable desktop shortcuts and
+  approved Presentation Remote controls with server-enforced role boundaries.
 
-Design only: persistent Verse Lists, full reference/keyword search, cross-chapter
-navigation, passage-range selection, saved Scripture styles, Scripture scene
-layers/publication, PowerPoint import/playback, OCR, detected-reference hotspots,
-Return to Slide, and Sermon remote controls. Their publication/import actions are
-disabled. Bible reading and settings mockups do not change the live output.
+Take Live changes visual compositions. Clicking Scripture publishes it immediately
+to the chosen output. Clear leaves other visual sources in place. Both outputs
+can share one content anchor while using different line counts and formatting.
+Switching Same/Separate initializes the LED composition from the visible program
+instead of reviving a stale hidden scene.
 
-## Integration approach for subsequent work
+See SERMON_MODE_TEST_GUIDE.md for operation and the morning acceptance checks.
+Native PowerPoint playback requires Microsoft PowerPoint and an active desktop
+window; minimizing that source can suspend Windows capture. Native capture is
+1280×720; static page export and animated video are Full HD. Advanced effects,
+legacy PPT and embedded-media codecs need testing with the operator's real decks.
+OCR does not expose reliable numeric confidence here, so uncertain source/context
+is identified for review rather than assigned invented confidence scores.
+## Shared implementation boundaries
 
-Keep `BibleLibrary` independent of account-scoped songs and use canonical
-book/chapter/verse anchors with an explicit translation identity. Add versioned
-Sermon workspace storage for Verse Lists, slide metadata and OCR results without
-modifying the Bible corpus or existing song tables. A later shared progression
-controller should drive both output windows at one content anchor, respecting
+`BibleLibrary` remains independent of account-scoped songs and uses canonical
+book/chapter/verse anchors with an explicit translation identity. Versioned
+`SermonLibrary` storage holds Verse Lists, presets, slide metadata and OCR results
+without modifying the Bible corpus or existing song tables. The Scripture
+controller drives both outputs from a shared text anchor and accounts for
 different pagination sizes without skipping text.
 
-Reuse `IOWOSceneEngine`, Preview draft/Program copies, source picking, transforms,
-Take Live, output targeting and the separate LED transport. The provider hook
-needs explicit schema support for dynamic Scripture and slides before those
-layer types are accepted. Scripture styles should have their own preset namespace.
-Extend the existing remote permission whitelist only when Sermon actions are
-implemented and tested. OCR/import work belongs on bounded background workers.
+The implementation reuses `IOWOSceneEngine`, Preview draft/Program copies, source
+picking, transforms, Take Live, output targeting and the separate LED transport.
+Explicit Scripture and native PowerPoint providers use that engine. Scripture
+styles have their own preset namespace. Presentation Remote Sermon actions are
+server-allowlisted; visual remotes cannot change Scripture progression. Import,
+OCR and native PowerPoint automation run outside the UI rendering loop.
 
 ## Validation
 
 - `BibleLibraryTests.exe`: three translations, 66-book import, read-only source,
   exact Unicode wording, actual chapter counts, bridged verses, private-table
   exclusion, and atomic rejection of changed source files.
-- `SongStudioIntegration.exe --installed-bible`: actual private installed Bible
+- `SongStudioIntegration.exe --installed-bible --sermon-imports --physical-native`: actual private installed Bible
   reading through the desktop bridge; exact displayed wording for all three
-  translations; shared monitor/camera/lyrics preservation; design tabs/settings.
+  translations; complete range retrieval, multilingual reference search, Verse
+  Lists, presets and dynamic panels; shared monitor/camera/lyrics preservation;
+  actual PowerPoint import/OCR, reference hotspots, rendered export, native click
+  builds, intermediate animation frames, slide transitions and Return to Slide.
+- `SermonLibraryTests.exe`: versioned preparation storage, stable lists,
+  repeated references, restart persistence, CRUD, backup and table boundaries.
+- `Test-Loopback.ps1 -Remotes` and `-RemoteBrowser`: TLS pairing/approval,
+  role boundaries, real remote reconnect and immediate remote Scripture display.
 - `BrowserTests.exe`: existing camera/lyrics/output checks and Sermon layout at
   984×600, 1024×640, 1280×720 and 1600×900 without page scrolling.
 - Existing integration checks cover crop/resize/rotation, independent targets,
@@ -138,18 +166,40 @@ implemented and tested. OCR/import work belongs on bounded background workers.
   threshold; an unchanged Song baseline and repeated Sermon run both passed.
   This is a local synthetic workload, not certification of every phone/codec.
 
-## Changed files
+## Integrated validation — 6 December 2026
+
+The full Song/Sermon integration suite passed, including original click-triggered
+PowerPoint animation frames, original slide transitions and preservation of the
+native session/build when returning from a temporary visual composition.
+
+With the secondary 4K display connected, native animated PowerPoint measured
+24.5 desktop FPS / 19.7 TV FPS. The final camera/video comparison measured
+28.9 desktop / 27.9 TV FPS for camera and 28.0 desktop / 25.8 TV FPS for moving
+1080p video. Camera and moving-video retention with LED enabled were 101% and 98%.
+An earlier sample with the old Studio still running failed the moving-TV threshold;
+the old instance was closed gracefully before this isolated final comparison.
+These measurements describe this machine and synthetic fixtures.
+
+Browser checks passed at 984×600, 1024×640, 1280×720 and 1600×900. The populated
+Bible grid also has a dedicated minimum row-height check. Production launch
+passed splash initialization, WebView creation and 60 published program frames.
+
+New implementation files are grouped by purpose:
 
 | Area | Files |
 |---|---|
-| Bible-only storage and importer | `src/desktop/BibleLibrary.cs`, `src/desktop/StudioBible.cs`, `scripts/BibleImportTool.cs` |
-| Shared SQLite / host integration | `src/desktop/SongLibrary.cs`, `src/desktop/StudioForm.cs`, `scripts/Build.ps1` |
-| Sermon layout and navigation | `web/sermon-design.js`, `web/sermon-design.css`, `web/song.js`, `web/studio.html` |
-| Tests | `tests/BibleLibraryTests.cs`, `tests/BrowserTests.cs`, `tests/SongStudioIntegration.cs`, `tests/HdmiOutputTests.cs`, `tests/sermon-design-checks.js`, `tests/sermon-layout-checks.js` |
-| Documentation | `SERMON_FOUNDATION.md`, `README.md`, `ARCHITECTURE.md` |
+| Offline queries | BibleLibrary.cs, StudioBible.cs, bible-references.js |
+| Preparation storage | SermonLibrary.cs, StudioSermon.cs, sermon.js |
+| Dynamic Scripture | scripture.js, sermon-design.js/css, source-picker.js |
+| Presentation import and OCR | Import-Sermon.ps1, sermon-media.js |
+| Original animation playback | Play-PowerPoint.ps1, SlideCapture.cpp, sermon-native.js |
+| Shared outputs and remotes | suite.js, visual-studio.js, sermon-remote.js, remote-sermon.js |
+| Verification | SermonLibraryTests.cs, Create-SermonFixtures.ps1, scripture-checks.js, sermon-feature-checks.js and existing integration/browser/remote/HDMI tests |
 
-The Bible storage/import milestone is local commit `7f436f4`. The interface and
-audit form the following separate commit on `feature/sermon-design`.
+Private Bible data, imported presentations, render caches, credentials and generated
+test fixtures remain excluded from version control. The existing virtual-camera
+driver configuration was not replaced.
 
-Local screenshots are saved in ignored build output as
-`build/sermon-bible-design.png` and `build/sermon-powerpoint-design.png`.
+Local screenshots are saved in ignored build output:
+build/sermon-bible-design.png, build/sermon-powerpoint-design.png and
+build/sermon-native-playback.png. See SERMON_MODE_TEST_GUIDE.md for operator checks.

@@ -1,4 +1,4 @@
-param([switch]$SkipNative)
+param([switch]$SkipNative,[switch]$Staged)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
 Push-Location -LiteralPath $projectRoot
@@ -8,10 +8,11 @@ try {
     if(!(Test-Path -LiteralPath $compiler)){throw 'The Windows .NET Framework C# compiler is missing.'}
     $sdk=Join-Path $projectRoot 'vendor\webview2'
     if(!(Test-Path -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll")){throw 'Run scripts\Get-Dependencies.ps1 first.'}
+    $desktopOutput=if($Staged){'/out:build\IOWOLiveStudio.next.exe'}else{'/out:build\IOWOLiveStudio.exe'}
     $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll')),('/r:'+(Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll')))
-    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:web\studio.ico /win32manifest:src\desktop\app.manifest /out:build\IOWOLiveStudio.exe @refs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs src\desktop\ChurchAccount.cs
+    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:web\studio.ico /win32manifest:src\desktop\app.manifest $desktopOutput @refs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\StudioSermon.cs src\desktop\SermonLibrary.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs src\desktop\ChurchAccount.cs
     if($LASTEXITCODE -ne 0){throw 'Desktop compilation failed.'}
-    Copy-Item -LiteralPath "$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll","$sdk\lib\net462\Microsoft.Web.WebView2.WinForms.dll","$sdk\runtimes\win-x64\native\WebView2Loader.dll" -Destination 'build' -Force
+    foreach($dependency in @("$sdk\lib\net462\Microsoft.Web.WebView2.Core.dll","$sdk\lib\net462\Microsoft.Web.WebView2.WinForms.dll","$sdk\runtimes\win-x64\native\WebView2Loader.dll")){$target=Join-Path 'build' (Split-Path -Leaf $dependency);if(!(Test-Path -LiteralPath $target) -or (Get-FileHash -LiteralPath $dependency).Hash -ne (Get-FileHash -LiteralPath $target).Hash){Copy-Item -LiteralPath $dependency -Destination $target -Force}}
     if(!$SkipNative){
         $clang=Join-Path $projectRoot '.tools\llvm-mingw-20241217-ucrt-x86_64\bin\clang++.exe'
         if(!(Test-Path -LiteralPath $clang)){throw 'Portable C++ compiler missing. Run Get-Dependencies.ps1.'}
@@ -21,6 +22,8 @@ try {
         if($LASTEXITCODE -ne 0){throw 'Native media source compilation failed.'}
         & $clang @flags -municode src/native/CameraControl.cpp -o build/IOWOCamera.exe @libs
         if($LASTEXITCODE -ne 0){throw 'Camera controller compilation failed.'}
+        & $clang @flags -municode src/native/SlideCapture.cpp -o build/IOWOSlideCapture.exe -ld3d11 -ldxgi -lruntimeobject -lole32 -luuid
+        if($LASTEXITCODE -ne 0){throw 'PowerPoint GPU capture compilation failed.'}
         & $clang @flags -municode -DIOWO_NATIVE_TEST src/native/MediaSource.cpp -o build/NativeTests.exe @libs
         if($LASTEXITCODE -ne 0){throw 'Native verification compilation failed.'}
     }
@@ -36,9 +39,9 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Church account verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\SplashTests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll tests\SplashTests.cs src\desktop\SplashForm.cs
     if($LASTEXITCODE -ne 0){throw 'Splash verification compilation failed.'}
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SongStudioIntegration /out:build\SongStudioIntegration.exe @refs tests\SongStudioIntegration.cs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SongStudioIntegration /out:build\SongStudioIntegration.exe @refs tests\SongStudioIntegration.cs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\StudioSermon.cs src\desktop\SermonLibrary.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Song application integration compilation failed.'}
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SplashStartupTests /out:build\SplashStartupTests.exe @refs tests\SplashStartupTests.cs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /main:SplashStartupTests /out:build\SplashStartupTests.exe @refs tests\SplashStartupTests.cs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\StudioSermon.cs src\desktop\SermonLibrary.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Splash startup verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\BrowserTests.exe @refs tests\BrowserTests.cs
     if($LASTEXITCODE -ne 0){throw 'Browser verification compilation failed.'}
@@ -56,11 +59,13 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Media catalog tests failed to compile.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\RenderPerformanceTests.exe @refs tests\RenderPerformanceTests.cs
     if($LASTEXITCODE -ne 0){throw 'Rendering performance probe failed to compile.'}
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /win32manifest:src\desktop\app.manifest /main:HdmiOutputTests /out:build\HdmiOutputTests.exe @refs tests\HdmiOutputTests.cs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /win32manifest:src\desktop\app.manifest /main:HdmiOutputTests /out:build\HdmiOutputTests.exe @refs tests\HdmiOutputTests.cs src\desktop\StudioForm.cs src\desktop\StudioSuite.cs src\desktop\StudioBible.cs src\desktop\StudioSermon.cs src\desktop\SermonLibrary.cs src\desktop\BibleLibrary.cs src\desktop\MediaCatalog.cs src\desktop\SplashForm.cs src\desktop\FrameMailbox.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\ChurchAccount.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'HDMI output verification failed to compile.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\BibleImport.exe /r:System.Web.Extensions.dll scripts\BibleImportTool.cs src\desktop\BibleLibrary.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Bible importer compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\BibleLibraryTests.exe /r:System.Web.Extensions.dll tests\BibleLibraryTests.cs src\desktop\BibleLibrary.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Bible library tests failed to compile.'}
-    Write-Output 'Build complete: build\IOWOLiveStudio.exe'
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\SermonLibraryTests.exe /r:System.Web.Extensions.dll tests\SermonLibraryTests.cs src\desktop\SermonLibrary.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs
+    if($LASTEXITCODE -ne 0){throw 'Sermon persistence tests failed to compile.'}
+    Write-Output ('Build complete: '+$(if($Staged){'build\IOWOLiveStudio.next.exe'}else{'build\IOWOLiveStudio.exe'}))
 }finally{Pop-Location}

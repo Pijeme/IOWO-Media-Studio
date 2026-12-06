@@ -1,0 +1,119 @@
+# Sermon Mode — operator test guide
+
+This guide describes the integrated desktop build, not a list of future phases.
+Use the desktop **IOWO Media Studio** shortcut after restarting the application.
+
+## Bible presentation
+
+1. Open **Sermon → Bible**. Select NIV, Cebuano (CEBOCB), or Tagalog (TCB).
+2. Click **Old Testament / New Testament**, a colored book, a chapter, then a verse.
+3. The verse appears immediately on the selected output. **Take Live changes visual compositions only.**
+4. Use **From / To → Show range**, or search a reference such as John 3:16–18,
+   Matthew 5:1, 3, 7; Psalm 23; or 1 Kings 19:5–20:2.
+5. Keyword search works offline. Click a result to display it. Invalid references leave Program unchanged.
+6. Page arrows advance long passages without omitting text. Verse arrows navigate actual database rows.
+7. Clear removes Scripture while retaining the camera, slide or background.
+
+Book colors identify Law, History, Poetry/Wisdom, Major/Minor Prophets, Gospels,
+Pauline Letters, General Letters and Prophecy. Hover a book for its category.
+
+## Preparation and Verse Lists
+
+Create a Verse List, enter its name and optional sermon/preacher/date information,
+and paste one reference per line. An optional label follows a vertical bar.
+Repeated references are retained. Edit, duplicate, delete with confirmation,
+remove entries or drag entries into order. The gear beside an entry edits its
+notes, label, translation preference, preset and presentation/slide association.
+Lists store canonical references, not duplicated Bible text, and survive restart.
+A database-only backup is available in **Settings → Database & sync**.
+
+## Scripture style and scene panels
+
+The **Scripture settings** button opens a preview over the current visual.
+Position controls synchronize with the quick controls. Save, load, update,
+rename, duplicate using Save as new, delete or set default Scripture presets.
+These remain separate from Song presets.
+
+Font, color, outline, shadow, underline, padding, opacity, line/letter spacing,
+reference size/color, verse numbers, labels and optional bounded text fitting are
+available. Facebook and LED can have different styles while sharing progression.
+
+In the source picker, choose **Scripture** to replace or add a dynamic panel.
+The normal Preview/Scene Editor move, resize, framing, visibility, lock, order,
+Undo and Save controls apply. Layout edits remain in Preview until Take Live.
+In **Area**, use **Scene Scripture panels / whole screen** for automatic panel
+routing, or **Whole screen** to override the scene and use an overlay.
+A selected ordinary panel can also bound the overlay without replacing its visual.
+
+## PowerPoint, animation and transitions
+
+1. Open **Sermon → PowerPoint → Import** and select PPTX, PPT, PDF or an image.
+2. Import makes a private local copy, renders pages and scans references offline.
+   Progress and cancellation are shown. Existing Program output continues.
+3. Select a presentation and a slide thumbnail. Take visual live publishes it.
+   **Advance static slides live** enables immediate static-slide navigation.
+4. For original click-triggered animations and transitions, choose
+   **Native animations / builds**, wait for Preview, then **Take visual live**.
+   **Build → / ← Build** controls original PowerPoint animation builds and slide
+   transitions. Slide buttons jump to a specific slide. Play/Pause controls the
+   native show. The Microsoft PowerPoint application must remain installed and
+   available.
+5. Native playback uses Windows GPU window capture. PowerPoint keeps a window
+   behind Studio; do not minimize that window. Stop native freezes its last
+   picture until another visual is published. Return to slide clears Scripture
+   and restores the retained presentation composition after a temporary visual
+   change, without restarting the native session or resetting its current build.
+6. **Animated playback** is a separate rendered-video option. It follows recorded
+   timings; slides without timings use the export default. It does not provide
+   original click-by-click animation builds. Static PDF/images have no animation.
+
+PowerPoint-rendered pages are Full HD; the existing video/TV quality pipeline and
+720p Facebook virtual camera are preserved. Native live capture currently supplies
+1280×720 frames. Test your actual fonts, effects and embedded-media codecs.
+Native PowerPoint audio follows Windows audio routing; the virtual camera carries
+video only. This update does not add a virtual microphone or audio mixer.
+
+## Detected Scriptures and OCR
+
+The Detected Scriptures tab shows references and their source slide. Native
+PowerPoint paragraphs and offline Windows OCR provide operator-only Preview
+hotspots. Click a reference to display it, correct it, remove it, or add it to a
+Verse List. All/current-slide generation preserves repeated sermon references.
+References are validated against the installed translation. Context inferred from
+other slides is marked for review. OCR can misread artwork; review before service.
+Rescan a selected slide or the whole presentation when needed. Scanning does not
+run continuously during a service. Displayed artwork is not modified by OCR.
+
+## Media, remotes and shortcuts
+
+The Media tab reuses indexed global images/videos and provides play, pause,
+restart, seek and volume controls. Take visual live publishes the prepared source.
+A Presentation Remote has Song/Sermon controls, Bible navigation/search, Verse Lists,
+page/verse/slide/build navigation, Clear, Return to slide and formatting.
+Visual remotes retain their assigned output and cannot change Sermon progression.
+
+Default Sermon keys: Up/Down = verse; Left/Right = Scripture page;
+Page Up/Down = slide; F3 = search; F7 = take visual; F8 = return to slide;
+Space / Backspace = next / previous native animation build; Escape = clear Scripture. Configure them in **Settings → Shortcuts → Sermon shortcuts**.
+Text fields and dialogs suspend these keys. Numpad banks remain unchanged.
+
+## Private storage and recovery
+
+- Bible text remains in .state/bibles/bible.db, unchanged and read-only.
+- Preparation data uses versioned .state/sermons/sermons.db.
+- Imported files, page images and animated exports live in .state/render/sermons/.
+- A database backup contains preparation records, not the rendered-media folder.
+  Back up both locations when moving the full workspace.
+- Reimporting a changed original makes a new content identity. Existing sources
+  remain available. Removing a library entry does not delete the original file.
+- Bible datasets, private slides, OCR caches and credentials are excluded from Git.
+
+## Morning checks
+
+- Display a single verse and a range in each translation; test next/previous and Clear.
+- Create a Verse List, restart Studio and reopen it.
+- Put Scripture beside a camera, then test an independent LED/Facebook layout.
+- Import one of your real sermon decks. Test thumbnail navigation and reference detection.
+- Start native playback; test several click animations and slide transitions before going live.
+- Show LED on the TV and check both moving footage and text during a camera switch.
+- Pair a Presentation Remote and verify its Sermon controls.
