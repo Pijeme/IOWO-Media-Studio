@@ -49,7 +49,7 @@ function applyDevices(next){
   }
   for(const [id,source] of sources)if(!devices.some(d=>d.id===id)){if(source.pc)source.pc.close();sources.delete(id);}
   if(activeDevice){const active=sources.get(activeDevice);switcher.active=active?active.device.slot:0;}
-  for(const slot of slots)displaySource(slot);refreshVisibleSources();tally();
+  for(const slot of slots)displaySource(slot);refreshVisibleSources();tally();window.dispatchEvent(new Event('cameradeviceschange'));
 }
 function tally(){
   const active=bySlot(switcher.active)?.device;$('onAir').textContent=facebookImage instanceof HTMLVideoElement?'VIDEO':facebookImage?'IMAGE':facebookColor?'COLOR':active?`${active.slot} · ${active.name}`:'STANDBY';$('onAir').classList.toggle('live',!!active||!!facebookColor||!!facebookImage||!!window.iowoSuite?.programLabel());

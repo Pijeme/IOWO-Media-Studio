@@ -104,7 +104,7 @@ configuration is preserved and saving is blocked rather than replacing it with
 fresh defaults. No Song, Bible, setlist, scene, camera or account database migration
 was performed. Diagnostics export includes device/mixer metadata, never microphone
 samples or account tokens. NAudio 2.4.0 and Microsoft.Win32.Registry 4.7.0 are local
-MIT dependencies; see AUDIO_THIRD_PARTY_NOTICES.txt. VB-CABLE is not bundled.
+MIT dependencies; see AUDIO_THIRD_PARTY_NOTICES.txt. Standard VB-CABLE setup is now offered separately; see VBCABLE_SETUP.md.
 
 Global announcements use the existing scene renderer with an opt-in transparent
 pass above dynamic presentation content. Supported overlays are scrolling text,
@@ -246,3 +246,37 @@ wrapper tests, and thirteen prepared-source checks pass. WDK analysis reports
 Microsoft signing, kernel/device validation and real Facebook reception remain
 outstanding. No custom driver was loaded; VB-CABLE remains the working route.
 Full status: VIRTUAL_AUDIO_DEVELOPMENT.md.
+
+
+## Fixed phone microphone and finishing changes - 8 December 2026
+
+Custom driver work was canceled; no custom kernel driver is installed or offered
+by setup. Standard VB-CABLE remains the broadcast route. The original vendor ZIP
+is verified by hash and signer and offered through an optional setup dialog.
+Existing devices, Windows defaults and saved mixer levels are preserved.
+
+Phone microphones are an alternative input, not an extra automatic camera mic.
+One paired phone is chosen explicitly; switching pictures never switches audio.
+The phone requests microphone access only after its operator taps Enable. Capture
+uses a separate audio-only stream so camera video stays in its existing WebRTC
+connection. Mono PCM16/48 kHz/20 ms packets travel over the existing local TLS
+connection directly into native DSP. Only the selected authenticated phone and
+current session may send frames. Packet size/rate and the jitter queue are bounded;
+stalls become silence, with no microphone file recording. Stop or another input
+releases the phone. Reconnection shows its microphone prompt again. Existing EQ,
+dynamics, FX, broadcast delay, headphones and authorized remote monitoring apply.
+
+All processors retain preset identity; edits show the original name as modified.
+Channel FX sends and master Reverb/Delay returns have separate named presets.
+They reuse the existing ambience/echo DSP, not additional reverb algorithms.
+Headphone 0 dB removes monitoring attenuation only; remote 100% is listener-local.
+Neither control changes broadcast level or starts listening. No saved levels were
+changed automatically. The lower-left Standby button now opens its settings;
+Save & show standby publishes, and Numpad 0 still switches standby immediately.
+
+Verification uses generated PCM and isolated profiles: native DSP/engine tests,
+authenticated TLS phone input and Streaming remote tests, 44.1/48/96 kHz microphone
+resampling, permission/stop/retry races, preset persistence and full Song/Sermon
+UI regression checks. No physical mixer capture or speaker playback was opened.
+Actual iPhone Safari/Android microphone permissions, simultaneous video capture,
+headphone loudness and Facebook reception require a real-device check.

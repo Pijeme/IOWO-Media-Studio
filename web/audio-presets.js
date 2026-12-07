@@ -20,5 +20,36 @@ window.IOWOAudioPresets=(()=>{
   'Worship track / video playback':{eq:{},compressor:{ratio:1.5,attackMs:30,releaseMs:250}},
   'Broadcast master — gentle':{eq:{lowHz:100,lowDb:-.5,midHz:300,midDb:-.5,highDb:.5},compressor:{thresholdDb:-12,ratio:1.5,attackMs:30,releaseMs:250}}
  };
- return {names:()=>Object.keys(entries),create:(kind,name)=>{if(!entries[name]||!['eq','compressor','gate'].includes(kind))throw Error('Unknown church processing preset.');return Object.assign(({eq,compressor,gate})[kind](),entries[name][kind]||{});}};
+ const channelFx={
+  'Dry / FX off':{reverbSendDb:-90,delaySendDb:-90},
+  'Reverb — Gentle send':{reverbSendDb:-18,delaySendDb:-90},
+  'Reverb — Worship vocal send':{reverbSendDb:-12,delaySendDb:-90},
+  'Delay — Gentle send':{reverbSendDb:-90,delaySendDb:-18},
+  'Reverb + Delay — Worship send':{reverbSendDb:-15,delaySendDb:-21}
+ };
+ const masterFx={
+  'Dry / FX off':{reverbReturnDb:-90,delayReturnDb:-90,echoMs:350,echoFeedback:.25},
+  'Reverb — Gentle ambience':{reverbReturnDb:-18,delayReturnDb:-90,echoMs:350,echoFeedback:.25},
+  'Reverb — Worship ambience':{reverbReturnDb:-12,delayReturnDb:-90,echoMs:350,echoFeedback:.25},
+  'Delay — Short echo · 140 ms':{reverbReturnDb:-90,delayReturnDb:-18,echoMs:140,echoFeedback:.12},
+  'Delay — Worship echo · 350 ms':{reverbReturnDb:-90,delayReturnDb:-18,echoMs:350,echoFeedback:.25},
+  'Reverb + Delay — Worship':{reverbReturnDb:-15,delayReturnDb:-21,echoMs:350,echoFeedback:.2}
+ };
+ function table(kind,scope){return kind==='effects'?(scope==='master'?masterFx:channelFx):entries;}
+ function keys(kind,scope){return kind==='effects'?Object.keys((scope==='master'?masterFx:channelFx)['Dry / FX off']):Object.keys(({eq,compressor,gate})[kind]());}
+ function signature(kind,value,scope){return JSON.stringify(keys(kind,scope).map(key=>[key,value[key]]));}
+ function names(kind='eq',scope='channel'){return Object.keys(table(kind,scope));}
+ function describe(kind,value,scope='channel'){
+  const name=value?.[kind==='effects'?'effectsPresetName':'presetName']||'',saved=value?.[kind==='effects'?'effectsPresetSignature':'presetSignature']||'';
+  const modified=!!name&&saved!==signature(kind,value,scope);
+  return {name,modified,label:name?(name+(modified?' (modified)':'')):'Custom / no preset'};
+ }
+ function create(kind,name,scope='channel'){
+  const presets=table(kind,scope);if(!presets[name]||!['eq','compressor','gate','effects'].includes(kind))throw Error('Unknown church processing preset.');
+  const value=kind==='effects'?{...presets[name]}:Object.assign(({eq,compressor,gate})[kind](),presets[name][kind]||{});
+  value[kind==='effects'?'effectsPresetName':'presetName']=name;
+  value[kind==='effects'?'effectsPresetSignature':'presetSignature']=signature(kind,value,scope);
+  return value;
+ }
+ return {names,create,describe};
 })();

@@ -34,3 +34,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Standard VB-CABLE (VB-Audio)
+---------------------------
+Optional third-party dependency, not covered by the MIT notices above.
+Donationware by VB-Audio, free to download and try. Professional and organizational
+licensing conditions apply. Original vendor package is distributed unchanged,
+with its readme/licence; A+B and C+D products are not included.
+Website/donations: https://vb-audio.com/Cable/
+Licensing: https://vb-audio.com/Services/licensing.htm
+Setup/package details: VBCABLE_SETUP.md

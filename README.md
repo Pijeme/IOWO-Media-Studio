@@ -28,10 +28,17 @@ Streaming / Live remote. Physical mixer controls remain separate. The working
 Facebook microphone route currently uses an installed virtual cable such as
 VB-CABLE; see [audio operation and tests](AUDIO_LIVE_TEST_GUIDE.md).
 
-IOWO's own x64 virtual audio driver now compiles and passes Windows/WHQL INF
-validation. It remains **unsigned and uninstalled**, with inherited code-analysis
-warnings and kernel/runtime validation outstanding. It cannot replace VB-CABLE
-yet. See [driver development status](VIRTUAL_AUDIO_DEVELOPMENT.md).
+Custom audio-driver development has stopped. Setup offers the original standard
+VB-CABLE installer with VB-Audio credit, donationware information, licensing links
+and a skip option. Existing installations are preserved. See
+[VB-CABLE setup and distribution](VBCABLE_SETUP.md).
+
+Choose a paired **Phone microphone** in the mixer to use one fixed phone's audio.
+On that phone, tap **Enable microphone for Studio** and grant permission. Switching
+visual cameras keeps that microphone selected. EQ, compressor, gate and FX preset
+names persist on the laptop and Streaming / Live remote, with manual edits marked.
+Headphone **0 dB** and phone **100% reference** remove local listening attenuation
+without changing Facebook volume.
 
 The Broadcast Dashboard can read authorized Facebook statistics and recent
 comments through a protected Meta API connection. Connecting your own permitted

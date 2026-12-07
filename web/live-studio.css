@@ -36,3 +36,6 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .audio-master>#masterLevelText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:11px;min-height:11px}
 @media(max-height:650px){.audio-master>#masterLevelText{display:none}.audio-master .master-safety-row button{font-size:8px;padding:2px 1px}}
 .facebook-stale,#facebookStatistics.facebook-stale + #facebookRecentComments{opacity:.55}#facebookRecentComments{max-height:110px;overflow:auto}#facebookRecentComments p{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #31475c;padding-top:4px}
+.audio-active-preset{padding:7px 10px;border:1px solid #3a8e79;background:#123b33;border-radius:5px;color:#a8ffe4!important;font-weight:600}.audio-processing>label{display:flex;gap:10px;align-items:center;font-size:12px}.audio-processing>label>select{flex:1;min-width:0}
+
+.headphone-volume-heading{display:flex;align-items:center;justify-content:space-between;gap:3px}.headphone-volume-heading button{font-size:8px;padding:0 3px!important;min-height:14px}#laptopListenUnity{color:#a8f5dd}

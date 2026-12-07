@@ -125,6 +125,33 @@ unattended test run. See AUDIO_LIVE_NOTES.md for exact hardware-tested limits.
   points and do not change faders, physical mixer settings or other processors.
 - A headphone-device failure closes that monitor without muting the broadcast.
 
-IOWO's custom audio driver is under development; it is **not installed**. See
-[VIRTUAL_AUDIO_DEVELOPMENT.md](VIRTUAL_AUDIO_DEVELOPMENT.md) for source, actual test
-coverage, build prerequisites, signing and the remaining device validation.
+Custom driver work is stopped. Use standard VB-CABLE; see
+[VBCABLE_SETUP.md](VBCABLE_SETUP.md) for the optional installer and licensing notice.
+
+## Phone microphone and listening reference
+
+1. Pair the phone normally. Choose its **Phone microphone** entry in Live > Audio
+   Mixer. The input connects immediately; no physical mixer driver is opened.
+2. On that phone, tap **Enable microphone for Studio** and allow access. Confirm
+   its channel and master meters. Switching camera pictures keeps this mic fixed.
+   Stopping audio or choosing another input releases the mic. After a phone
+   reconnects, tap Enable again. Video stays on its existing connection.
+3. Use headphones for monitoring, especially when capturing a phone microphone,
+   to prevent sound from the laptop speaker returning into the microphone.
+4. If laptop headphones are too quiet, check the saved headphone dB attenuation.
+   The **0 dB** button restores full software monitoring level, only when clicked.
+   It neither starts headphones nor changes Facebook audio. Start listening at a
+   comfortable level. Phone **100% reference** is also local to that listener.
+5. Choose EQ/Comp/Gate/FX presets. Reopen each dialog: its name stays selected;
+   manual parameter edits retain the name followed by **(modified)**. Save/load a
+   profile and check again. Channel FX presets change sends only; master FX
+   presets change returns/delay only. Set both for audible effects.
+6. Select **CABLE Output** in Facebook. Check sound in a private live test and
+   adjust broadcast delay using a visible clap. Phone/network buffering adds
+   latency; fixed automatic lip synchronization is not provided.
+7. The lower-left **Standby** button opens customization. Save does not switch
+   sources; **Save & show standby** does. **Numpad 0** still switches directly.
+
+Automated checks cover actual local TLS transport with synthetic phones and audio,
+source/session rejection, microphone consent and cancellation using browser mocks,
+plus the native mixer. They do not substitute for real iPhone/Android testing.

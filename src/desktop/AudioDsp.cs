@@ -4,21 +4,26 @@ using System.Threading;
 
 namespace Iowo {
     internal sealed class AudioEq {
+        public string presetName="",presetSignature="";
         public bool bypass=true,highPass;public double highPassHz=80,lowHz=120,lowDb,midHz=1200,midDb,midQ=1,mid2Hz=3500,mid2Db,mid2Q=1,highHz=8000,highDb;
     }
     internal sealed class AudioDynamics {
+        public string presetName="",presetSignature="";
         public bool bypass=true;public double thresholdDb=-18,ratio=3,attackMs=10,releaseMs=150,makeupDb;
     }
     internal sealed class AudioGate {
+        public string presetName="",presetSignature="";
         public bool bypass=true;public double thresholdDb=-55,attackMs=5,holdMs=150,releaseMs=180,rangeDb=-60;
     }
     internal sealed class AudioChannel {
+        public string effectsPresetName="",effectsPresetSignature="";
         public string id,name,driverName,color="#3acbb0",group="Other Audio",icon="",role="input";
         public int input,order,link=-1;public bool enabled=true,hidden,mute,solo,polarity,favorite;
         public double trimDb,faderDb=-12,pan,reverbSendDb=-90,delaySendDb=-90;
         public AudioEq eq=new AudioEq();public AudioDynamics compressor=new AudioDynamics();public AudioGate gate=new AudioGate();
     }
     internal sealed class AudioMaster {
+        public string effectsPresetName="",effectsPresetSignature="";
         public double faderDb=-6,delayMs,ceilingDb=-1,monitorDb=-30,reverbReturnDb=-90,delayReturnDb=-90,echoMs=350,echoFeedback=.25;
         public bool mute=true,limiter=true,monitorMute=true,preFaderSolo=true;
         public AudioEq eq=new AudioEq();public AudioDynamics compressor=new AudioDynamics();

@@ -65,6 +65,7 @@ async function offer(){if(!running||!stream||!studioReady||makingOffer)return;ma
   try{await current.setLocalDescription(await current.createOffer());if(pc===current)send({type:'offer',description:current.localDescription});}catch(error){status(error.message,true);}finally{if(pc===current)makingOffer=false;}
 }
 async function signal(message){
+  if(message.type==='phoneAudioRequest'){window.iowoPhoneAudio?.request(message);return;}
   if(message.type==='hello'){authError=false;deviceId=message.deviceId||deviceId;camera=Number(message.camera)||camera;}
   if(message.type==='assignment'){camera=Number(message.camera);deviceId=message.deviceId;$('cameraName').textContent=`${camera} · ${message.name}${message.placement?' · '+message.placement:''}`;saved('name',message.name);await applyCapture(message);}
   else if(message.type==='studio'){const wasReady=studioReady;studioReady=message.connected;if(studioReady){reportCameraZoom();if(!wasReady||!pc)await offer();}else{closePeer();status('Waiting for Studio…');}}
@@ -80,7 +81,7 @@ async function signal(message){
 function connect(){if(!running)return;const current=new WebSocket('wss://'+location.host+'/signal');socket=current;
   current.onopen=()=>send({type:'hello',role:'phone',camera,deviceId,token,name:saved('name')||(/iPhone|iPad/.test(navigator.userAgent)?'iPhone camera':/Android/.test(navigator.userAgent)?'Android camera':'Phone camera')});
   current.onmessage=e=>{signalQueue=signalQueue.catch(()=>{}).then(()=>signal(JSON.parse(e.data))).catch(error=>status(error.message,true));};
-  current.onclose=()=>{if(socket!==current)return;studioReady=false;closePeer();if(running){if(!authError)status('Reconnecting to Studio…',true);retry=setTimeout(connect,authError?5000:1500);}};
+  current.onclose=()=>{if(socket!==current)return;window.iowoPhoneAudio?.disconnect();studioReady=false;closePeer();if(running){if(!authError)status('Reconnecting to Studio…',true);retry=setTimeout(connect,authError?5000:1500);}};
   current.onerror=()=>{if(!authError)status('Waiting for the local Studio connection…',true);};
 }
 async function start(){if(running||starting)return;if(!/^[a-f0-9]{64}$/.test(token||'')){requestPair();return;}if(!window.isSecureContext||!navigator.mediaDevices){status('Trust the local HTTPS certificate first.',true);return;}
@@ -89,7 +90,7 @@ async function start(){if(running||starting)return;if(!/^[a-f0-9]{64}$/.test(tok
   catch(error){stream?.getTracks().forEach(t=>t.stop());stream=null;status('Tap Start camera to retry: '+error.message,true);}
   finally{starting=false;$('startPhone').disabled=false;}
 }
-function stop(){running=false;clearTimeout(retry);restore();socket?.close();closePeer();stream?.getTracks().forEach(t=>t.stop());stream=null;$('localVideo').srcObject=null;wakeLock?.release();$('startGate').hidden=false;$('dimScreen').hidden=true;}
+function stop(){window.iowoPhoneAudio?.disconnect();running=false;clearTimeout(retry);restore();socket?.close();closePeer();stream?.getTracks().forEach(t=>t.stop());stream=null;$('localVideo').srcObject=null;wakeLock?.release();$('startGate').hidden=false;$('dimScreen').hidden=true;}
 $('startPhone').onclick=()=>{enterFullscreen();start();};$('localVideo').onclick=enterFullscreen;$('dimScreen').onclick=event=>{event.stopPropagation();enterFullscreen();dim();};$('dimOverlay').onclick=restore;
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible'){wake();if(pc?.connectionState==='failed')offer();}});window.addEventListener('pagehide',stop);window.addEventListener('pageshow',()=>{if(saved('remember')==='yes')start();});setInterval(()=>send({type:'ping'}),10000);
 $('cameraName').textContent=camera?`Camera ${camera}`:'IOWO Camera';

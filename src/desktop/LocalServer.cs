@@ -53,6 +53,20 @@ namespace Iowo {
         private readonly string remoteFile;
         private object remoteState,audioState;private readonly Dictionary<Peer,string> audioListeners=new Dictionary<Peer,string>();public Action<Dictionary<string,object>> AudioCommand;public int AudioListenerCount{get{lock(gate)return audioListeners.Count;}}
         private Peer studio;
+        public Action<string,byte[]> PhoneAudioPacket;
+        private string phoneAudioId,phoneAudioSession="";private long phoneAudioVersion;
+        public void SetPhoneAudioSource(string id){
+            var device=String.IsNullOrEmpty(id)?null:Devices.FindId(id);if(id!=null&&(device==null||!device.Paired))throw new InvalidOperationException("Pair this phone before choosing its microphone.");
+            Peer old=null,next=null;long version;string session;
+            lock(gate){if(phoneAudioId!=null)phones.TryGetValue(phoneAudioId,out old);phoneAudioId=id;phoneAudioSession=id==null?"":Token();session=phoneAudioSession;version=++phoneAudioVersion;if(id!=null)phones.TryGetValue(id,out next);}
+            Task.Run(()=>{if(old!=null&&old!=next)try{old.Send(new{type="phoneAudioRequest",enabled=false,session="",version});}catch{old.Close();}if(next!=null)try{next.Send(new{type="phoneAudioRequest",enabled=true,session,version});}catch{next.Close();}});
+        }
+        private void SendPhoneAudioRequest(Peer peer){string session;long version;bool enabled;lock(gate){enabled=peer.DeviceId!=null&&peer.DeviceId==phoneAudioId;session=enabled?phoneAudioSession:"";version=phoneAudioVersion;}peer.Send(new{type="phoneAudioRequest",enabled,session,version});}
+        private void AcceptPhoneAudio(Peer peer,Dictionary<string,object> message){
+            lock(gate){Peer current;if(peer.IsStudio||peer.DeviceId==null||peer.DeviceId!=phoneAudioId||Json.Text(message,"session")!=phoneAudioSession||!phones.TryGetValue(peer.DeviceId,out current)||current!=peer)return;}
+            if((DateTime.UtcNow-peer.AudioWindow).TotalSeconds>=1){peer.AudioWindow=DateTime.UtcNow;peer.AudioFrames=0;}if(++peer.AudioFrames>100)return;
+            string encoded=Json.Text(message,"pcm");if(encoded.Length!=2560)return;byte[] pcm;try{pcm=Convert.FromBase64String(encoded);}catch(FormatException){return;}if(pcm.Length==1920&&PhoneAudioPacket!=null)PhoneAudioPacket(peer.DeviceId,pcm);
+        }
         private volatile bool stopping;
         public readonly string OperatorToken=Token();
         public readonly DeviceStore Devices;
@@ -111,10 +125,10 @@ namespace Iowo {
                     Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
                 }
                 if(route!="/signal"){
-                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"},{"/remote-audio.js","remote-audio.js"},{"/audio-player.js","audio-player.js"},{"/audio-presets.js","audio-presets.js"},{"/audio-fader.js","audio-fader.js"},{"/audio-worklet.js","audio-worklet.js"}};
+                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/phone-audio.js","phone-audio.js"},{"/phone-audio-worklet.js","phone-audio-worklet.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"},{"/remote-audio.js","remote-audio.js"},{"/audio-player.js","audio-player.js"},{"/audio-presets.js","audio-presets.js"},{"/audio-fader.js","audio-fader.js"},{"/audio-worklet.js","audio-worklet.js"}};
                     string filename;if(!routes.TryGetValue(route,out filename)){Respond(stream,404,"text/plain",new byte[0]);return;}
                     string mime=filename.EndsWith(".js")?"text/javascript":filename.EndsWith(".css")?"text/css":"text/html";
-                    Respond(stream,200,mime+"; charset=utf-8",File.ReadAllBytes(Path.Combine(webRoot,filename)));return;
+                    Respond(stream,200,mime+"; charset=utf-8",File.ReadAllBytes(Path.Combine(webRoot,filename)),route=="/phone.html");return;
                 }
                 string key,upgrade,origin,version;
                 headers.TryGetValue("Sec-WebSocket-Key",out key);headers.TryGetValue("Upgrade",out upgrade);
@@ -146,9 +160,10 @@ namespace Iowo {
                     Devices.Remember(device.Id,Json.Text(hello,"name"));camera=device.Slot;
                     lock(gate){Peer old;if(phones.TryGetValue(device.Id,out old))old.Close();phones[device.Id]=peer;peer.Camera=camera;peer.DeviceId=device.Id;}
                 }else {peer.Send(new{type="authError",message="This phone link is not paired. Import its old link in Studio Settings or scan a new pairing code."});throw new IOException("Invalid pairing token");}
-                client.ReceiveTimeout=30000;peer.Send(new{type="hello",role=role,camera=camera,deviceId=peer.DeviceId});SendPresence();
+                client.ReceiveTimeout=30000;peer.Send(new{type="hello",role=role,camera=camera,deviceId=peer.DeviceId});if(!peer.IsStudio)SendPhoneAudioRequest(peer);SendPresence();
                 while(!stopping){var message=Json.Decode(peer.ReadText());string type=Json.Text(message,"type");
                     if(type=="ping"){peer.Send(new{type="pong"});continue;}
+                    if(type=="phoneAudioFrame"){AcceptPhoneAudio(peer,message);continue;}
                     if(peer.IsStudio&&type=="remoteApprove"){ApproveRemote(Json.Text(message,"requestId"),Json.Text(message,"role"));continue;}
                     if(peer.IsStudio&&type=="remoteReject"){RejectRemote(Json.Text(message,"requestId"));continue;}
                     if(peer.IsStudio&&type=="remoteState"){object state;if(message.TryGetValue("state",out state)){Peer[] targets;lock(gate){remoteState=state;targets=remotes.Values.ToArray();}foreach(var target in targets)try{target.Send(new{type="state",state});}catch{target.Close();}}continue;}
@@ -197,9 +212,10 @@ namespace Iowo {
             foreach(var phone in connected)try{var device=snapshot.Devices.First(d=>d.Id==phone.DeviceId);phone.Send(new{type="assignment",camera=device.Slot,deviceId=device.Id,name=device.Name,placement=device.Placement,resolution=device.Resolution,bitrate=device.Bitrate,facingMode=device.FacingMode});phone.Send(new{type="studio",connected=op!=null});}catch{phone.Close();}
         }
         private static string ReadHeader(Stream stream){var buffer=new List<byte>();int value;while((value=stream.ReadByte())>=0){buffer.Add((byte)value);if(buffer.Count>16384)throw new IOException("Headers too large");int n=buffer.Count;if(n>=4 && buffer[n-4]==13 && buffer[n-3]==10 && buffer[n-2]==13 && buffer[n-1]==10)return Encoding.ASCII.GetString(buffer.ToArray());}throw new EndOfStreamException();}
-        private static void Respond(Stream stream,int status,string mime,byte[] data){var header=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+" "+(status==200?"OK":"Error")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+data.Length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nPermissions-Policy: camera=(self), microphone=()\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n");stream.Write(header,0,header.Length);stream.Write(data,0,data.Length);}
+        private static void Respond(Stream stream,int status,string mime,byte[] data,bool phoneMicrophone=false){var header=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+" "+(status==200?"OK":"Error")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+data.Length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nPermissions-Policy: camera=(self), microphone="+(phoneMicrophone?"(self)":"()")+"\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n");stream.Write(header,0,header.Length);stream.Write(data,0,data.Length);}
         public void Dispose(){stopping=true;tlsListener.Stop();certificateListener.Stop();lock(gate){foreach(var client in clients.ToArray())client.Close();}certificate.Dispose();}
         internal sealed class Peer {
+            public DateTime AudioWindow=DateTime.UtcNow;public int AudioFrames;
             private readonly TcpClient client;private readonly Stream stream;private readonly object sendGate=new object();
             public bool IsStudio;public int Camera;public string DeviceId;
             public Peer(TcpClient client,Stream stream){this.client=client;this.stream=stream;}
