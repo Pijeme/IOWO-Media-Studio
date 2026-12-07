@@ -146,9 +146,10 @@ webcam workflow remains available.
   hour-long drift/lip-sync, and simultaneous real phone + HDMI + audio load still
   need operator testing. No automatic lip-sync claim is made. Output buffering
   adds latency; calibrate delay using a visible clap in a private test broadcast.
-- The future Audio Mixer Remote is not enabled: controls stay on the trusted
-  desktop bridge, meters are compact metadata, and existing remote role checks
-  have not been widened. Hardware monitor A?F control is not implemented.
+- Streaming / Live now includes audio mixing and listening under its existing
+  approved Facebook role; Presentation and LED roles cannot use these audio
+  capabilities. Hardware monitor A?F control remains outside this feature.
+
 
 The supported virtual microphone is currently the real Windows endpoint
 **CABLE Output (VB-Audio Virtual Cable)**, not a custom driver named IOWO Virtual
@@ -157,3 +158,52 @@ See the [vendor installation page](https://vb-audio.com/Cable/) and
 [licensing terms](https://vb-audio.com/Services/licensing.htm). Organizational use
 and redistribution have separate licensing considerations; this project does not
 redistribute the driver or rename vendor endpoints.
+
+## Mixer and Streaming / Live redesign ? 7 December 2026
+
+The Live mixer now displays eight larger strips per bank, a fixed broadcast master,
+and a Custom bank. Reordering is disabled in ordinary operation; only explicit
+Arrange handles move channels. Shared mouse/touch pointer tracking controls fader
+values directly while retaining keyboard input. A settings dialog holds detailed
+input/recovery, filters and profile management. Status rows and notifications move
+to the footer, with expandable details; no main-page scrolling is needed at the
+validated desktop sizes. Existing global Announcements access is retained.
+
+Explicitly choosing a source connects it and prepares a recognized virtual output;
+the remembered source has a Connect audio action. Application startup and read-only
+source discovery do not start capture. Automatic routing prefers an existing saved
+route or the installed stereo CABLE Input endpoint, retains mix levels and does
+not enable headphone monitoring. The real Windows recording-device name selected
+in Facebook is still CABLE Output; no custom IOWO driver has been installed.
+
+The existing approved Facebook remote is now labeled Streaming / Live. Its Visuals
+and Audio mixer tabs share one pairing/token. Authoritative native controls cover
+channel faders, mute, pan, EQ/compressor/gate, master volume/mute and broadcast
+0?3000 ms delay. Changes travel both ways between laptop and remote. Channel and
+master routing/source/device identifiers are not exposed as remote write controls.
+Only the Streaming / Live role is permitted to use audio commands or listening;
+commands are validated and rate limited, and revocation closes monitoring access.
+
+Phone and optional laptop listening use one bounded copy of the processed stereo
+broadcast bus, including its master mute and delay. PCM16 stereo packets travel
+through authenticated local TLS WebSockets without internet relays. A browser
+AudioWorklet decodes/resamples into a bounded queue and the listener's local volume
+control. Capture never waits on network clients: packet generation and network
+writers run separately, and slow clients have only one pending audio packet.
+Monitoring is user-initiated, requires a modern AudioWorklet-capable browser, and
+is not a synchronized Facebook playback or low-latency in-ear reference. The
+visual remote's thumbnail remains periodically refreshed; it is not promoted as
+an A/V synchronization measurement. Six monitoring clients are supported.
+
+Validation includes actual desktop + remote browser pairing, native fader/EQ/delay
+persistence, two-way updates, stereo packets received by the approved remote,
+master-mute silence, in-memory browser decoder/resampler and buffer-limit checks,
+and denial of Presentation/LED listening. The hardware input test approved on
+7 December captured all 22 USB inputs and measured signal above ?60 dBFS on
+18 individual inputs plus Master L/R. Individual inputs 17 and 18 were quiet. It
+produced 741 processed stereo monitoring packets in approximately 15.48 seconds,
+and measured an exactly silent muted tail. It opened zero hardware output buffers,
+no speakers/headphones/virtual-cable playback, and retained no microphone audio.
+Actual iPhone/Android speaker/headphone playback and Facebook Live audio still need
+operator verification. Test screenshots in build are actual application captures
+with explicitly simulated audio, not generated concept artwork.

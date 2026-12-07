@@ -1,0 +1,13 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Web.Script.Serialization;
+using Iowo;
+internal static class AudioMonitorSmoke {
+    private static int Main(string[] args){if(args.Length!=2||args[0]!="--approved-input-monitor-test"){Console.Error.WriteLine("Requires approval: 15-second L-20 input/DSP monitoring test. No output devices or audio recordings.");return 2;}try{string root=Path.GetFullPath(args[1]),sandbox=Path.Combine(Path.GetTempPath(),"iowo-monitor-smoke-"+Guid.NewGuid().ToString("N"));var json=new JavaScriptSerializer();long packets=0,bytes=0;double decodedPeak=0,mutedTail=0;var watch=System.Diagnostics.Stopwatch.StartNew();using(var engine=new AudioEngine(sandbox)){
+        engine.WantsListen=()=>true;engine.ListenPacket=packet=>{Interlocked.Increment(ref packets);Interlocked.Add(ref bytes,packet.Length);for(int i=16;i<packet.Length;i+=2){double value=Math.Abs(BitConverter.ToInt16(packet,i)/32768.0);decodedPeak=Math.Max(decodedPeak,value);if(watch.Elapsed.TotalSeconds>14)mutedTail=Math.Max(mutedTail,value);}};
+        engine.OnOwner(()=>{engine.CacheCapabilities("asio:ZOOM L-20 ASIO Driver",json.DeserializeObject(File.ReadAllText(Path.Combine(root,"build","zoom-l20-asio-capabilities.json"))));engine.Select("asio:ZOOM L-20 ASIO Driver","multitrack");engine.Start();engine.SetMute(false);return true;}).GetAwaiter().GetResult();watch.Restart();var rawPeaks=new double[22];for(int tick=0;tick<120;tick++){Thread.Sleep(100);var m=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(json.Serialize(engine.OnOwner(engine.Meters).GetAwaiter().GetResult()));var channels=(System.Collections.IEnumerable)m["channels"];int index=0;foreach(System.Collections.Generic.Dictionary<string,object> c in channels){if(index<rawPeaks.Length)rawPeaks[index]=Math.Max(rawPeaks[index],Convert.ToDouble(c["raw"]));index++;}}
+        engine.OnOwner(()=>{engine.SetMute(true);return true;}).GetAwaiter().GetResult();Thread.Sleep(3000);var state=engine.OnOwner(engine.State).GetAwaiter().GetResult();engine.OnOwner(()=>{engine.Stop();return true;}).GetAwaiter().GetResult();bool ok=packets>100&&decodedPeak>.0001&&mutedTail==0;Console.WriteLine(json.Serialize(new{ok,seconds=watch.Elapsed.TotalSeconds,channels=22,activeIncludingMasterAboveMinus60=rawPeaks.Count(x=>x>.001),activeIndividualAboveMinus60=rawPeaks.Take(20).Count(x=>x>.001),rawPeaks,monitorPackets=packets,monitorBytes=bytes,decodedPeak,mutedTail,state,hardwareOutputBuffers=0,playbackStarted=false,audioFilesWritten=false,hardwareSettingsChanged=false}));return ok?0:1;}
+    }catch(Exception error){Console.Error.WriteLine(error);return 1;}}
+}

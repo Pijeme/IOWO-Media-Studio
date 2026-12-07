@@ -51,7 +51,7 @@ namespace Iowo {
         private readonly Dictionary<string,Peer> remotes=new Dictionary<string,Peer>(),pendingRemotes=new Dictionary<string,Peer>();
         private readonly Dictionary<string,string> remoteTokens=new Dictionary<string,string>();
         private readonly string remoteFile;
-        private object remoteState;
+        private object remoteState,audioState;private readonly Dictionary<Peer,string> audioListeners=new Dictionary<Peer,string>();public Action<Dictionary<string,object>> AudioCommand;public int AudioListenerCount{get{lock(gate)return audioListeners.Count;}}
         private Peer studio;
         private volatile bool stopping;
         public readonly string OperatorToken=Token();
@@ -111,7 +111,7 @@ namespace Iowo {
                     Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
                 }
                 if(route!="/signal"){
-                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"}};
+                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"},{"/remote-audio.js","remote-audio.js"},{"/audio-player.js","audio-player.js"},{"/audio-fader.js","audio-fader.js"},{"/audio-worklet.js","audio-worklet.js"}};
                     string filename;if(!routes.TryGetValue(route,out filename)){Respond(stream,404,"text/plain",new byte[0]);return;}
                     string mime=filename.EndsWith(".js")?"text/javascript":filename.EndsWith(".css")?"text/css":"text/html";
                     Respond(stream,200,mime+"; charset=utf-8",File.ReadAllBytes(Path.Combine(webRoot,filename)));return;
@@ -127,6 +127,7 @@ namespace Iowo {
                 string role=Json.Text(hello,"role"),token=Json.Text(hello,"token");int camera=0;
                 CameraDevice device=role=="phone"?Devices.FindToken(token):null;
                 if(Json.Text(hello,"type")!="hello")throw new IOException("Pairing required");
+                if(role=="audioListen"){HandleAudioListen(peer,hello,client,origin=="https://studio.iowo.local");return;}
                 if((role=="requestRemote"||role=="remote")&&origin=="https://"+host){HandleRemote(peer,hello,client);return;}
                 if(role=="requestPair" && origin=="https://"+host){
                     string requestId=Token();Peer currentStudio;lock(gate){if(pendingPhones.Count>=9)throw new IOException("Too many waiting phones");pendingPhones[requestId]=peer;currentStudio=studio;}
@@ -171,20 +172,24 @@ namespace Iowo {
                 }
             }catch(Exception error){if(!stopping && !(error is EndOfStreamException))WriteLog("Local connection: "+error.Message);}
             finally {
-                lock(gate){clients.Remove(client);if(peer!=null){if(studio==peer)studio=null;Peer current;if(peer.DeviceId!=null && phones.TryGetValue(peer.DeviceId,out current) && current==peer)phones.Remove(peer.DeviceId);foreach(var key in remotes.Where(p=>p.Value==peer).Select(p=>p.Key).ToArray())remotes.Remove(key);foreach(var key in pendingRemotes.Where(p=>p.Value==peer).Select(p=>p.Key).ToArray())pendingRemotes.Remove(key);}}
-                client.Close();if(peer!=null)SendPresence();
+                lock(gate){clients.Remove(client);if(peer!=null){audioListeners.Remove(peer);if(studio==peer)studio=null;Peer current;if(peer.DeviceId!=null && phones.TryGetValue(peer.DeviceId,out current) && current==peer)phones.Remove(peer.DeviceId);foreach(var key in remotes.Where(p=>p.Value==peer).Select(p=>p.Key).ToArray())remotes.Remove(key);foreach(var key in pendingRemotes.Where(p=>p.Value==peer).Select(p=>p.Key).ToArray())pendingRemotes.Remove(key);}}
+                client.Close();if(peer!=null){peer.Close();SendPresence();}
             }
         }
         public void RefreshDevices(){SendPresence();}
         public static bool RemoteRole(string role){return role=="presentation"||role=="facebook"||role=="led";}
-        public static bool RemoteAllowed(string role,string action){return role=="presentation"?new[]{"next","previous","section","song","setlist","search","clear","style","sermon"}.Contains(action):(role=="facebook"||role=="led")&&new[]{"camera","scene","media","color","transition","zoom","take"}.Contains(action);}
+        public static bool RemoteAllowed(string role,string action){if(action=="audio")return role=="facebook";return role=="presentation"?new[]{"next","previous","section","song","setlist","search","clear","style","sermon"}.Contains(action):(role=="facebook"||role=="led")&&new[]{"camera","scene","media","color","transition","zoom","take"}.Contains(action);}
         private void HandleRemote(Peer peer,Dictionary<string,object> hello,TcpClient client){string token=Json.Text(hello,"token"),role=null;lock(gate)remoteTokens.TryGetValue(token,out role);
             if(role==null){string requested=Json.Text(hello,"remoteRole");if(!RemoteRole(requested))throw new IOException("Invalid remote role.");string id=Token();Peer op;lock(gate){if(pendingRemotes.Count>=8)throw new IOException("Too many waiting remotes.");pendingRemotes[id]=peer;op=studio;}if(op==null){peer.Send(new{type="unavailable",message="Open Studio on the laptop first."});return;}peer.Send(new{type="waiting"});op.Send(new{type="remoteRequest",requestId=id,role=requested,name=Json.Text(hello,"name").Substring(0,Math.Min(80,Json.Text(hello,"name").Length))});client.ReceiveTimeout=30000;while(!stopping){var message=Json.Decode(peer.ReadText());if(Json.Text(message,"type")=="ping")peer.Send(new{type="pong"});}return;}
-            object snapshot;lock(gate){Peer old;if(remotes.TryGetValue(token,out old))old.Close();remotes[token]=peer;snapshot=remoteState;}client.ReceiveTimeout=30000;peer.Send(new{type="approved",role});if(snapshot!=null)peer.Send(new{type="state",state=snapshot});DateTime window=DateTime.UtcNow;int commands=0;while(!stopping){var message=Json.Decode(peer.ReadText());string type=Json.Text(message,"type");if(type=="ping"){peer.Send(new{type="pong"});continue;}if(type!="command"||!RemoteAllowed(role,Json.Text(message,"action")))continue;if((DateTime.UtcNow-window).TotalSeconds>=60){window=DateTime.UtcNow;commands=0;}if(++commands>180)throw new IOException("Remote command limit reached.");Peer op;lock(gate){if(!remoteTokens.ContainsKey(token))return;op=studio;}if(op!=null)op.Send(new{type="remoteCommand",role,command=message});}
+            object snapshot;lock(gate){Peer old;if(remotes.TryGetValue(token,out old))old.Close();remotes[token]=peer;snapshot=remoteState;}client.ReceiveTimeout=30000;if(role=="facebook")peer.StartNotifications();peer.Send(new{type="approved",role});if(snapshot!=null)peer.Send(new{type="state",state=snapshot});if(role=="facebook"&&audioState!=null)peer.Send(new{type="audioState",state=audioState});DateTime window=DateTime.UtcNow;int commands=0,audioCommands=0;while(!stopping){var message=Json.Decode(peer.ReadText());string type=Json.Text(message,"type");if(type=="ping"){peer.Send(new{type="pong"});continue;}if(type!="command"||!RemoteAllowed(role,Json.Text(message,"action")))continue;if((DateTime.UtcNow-window).TotalSeconds>=60){window=DateTime.UtcNow;commands=audioCommands=0;}if(Json.Text(message,"action")=="audio"){if(++audioCommands>1800)throw new IOException("Audio control rate limit reached.");var payload=message.ContainsKey("value")?message["value"] as Dictionary<string,object>:null;if(payload!=null&&AudioCommand!=null)try{AudioCommand(payload);}catch(Exception error){peer.Send(new{type="audioError",message=error.Message});}continue;}if(++commands>180)throw new IOException("Remote command limit reached.");Peer op;lock(gate){if(!remoteTokens.ContainsKey(token))return;op=studio;}if(op!=null)op.Send(new{type="remoteCommand",role,command=message});}
         }
+        public void PublishAudioState(object state){Peer[] targets;lock(gate){audioState=state;targets=remotes.Where(p=>remoteTokens.ContainsKey(p.Key)&&remoteTokens[p.Key]=="facebook").Select(p=>p.Value).ToArray();}byte[] payload=Encoding.UTF8.GetBytes(Json.Encode(new{type="audioState",state}));foreach(var peer in targets)peer.QueueNotification(payload,true);}
+        public void PublishAudioMeters(object meters){Peer[] targets;lock(gate)targets=remotes.Where(p=>remoteTokens.ContainsKey(p.Key)&&remoteTokens[p.Key]=="facebook").Select(p=>p.Value).ToArray();byte[] payload=Encoding.UTF8.GetBytes(Json.Encode(meters));foreach(var peer in targets)peer.QueueNotification(payload,false);}
+        public void PublishAudioPacket(byte[] packet){Peer[] targets;lock(gate)targets=audioListeners.Keys.ToArray();foreach(var peer in targets)peer.QueueAudio(packet);}
+        private void HandleAudioListen(Peer peer,Dictionary<string,object> hello,TcpClient client,bool laptop){string token=Json.Text(hello,"token"),role=null;lock(gate){if(laptop&&token==OperatorToken)role="studio";else remoteTokens.TryGetValue(token,out role);if(role!="facebook"&&role!="studio"){peer.Send(new{type="unavailable",message="Pair the Streaming / Live remote before listening."});return;}if(audioListeners.Count>=6){peer.Send(new{type="unavailable",message="Six monitoring listeners are already connected."});return;}audioListeners[peer]=token;}client.SendTimeout=500;client.SendBufferSize=8192;client.ReceiveTimeout=30000;peer.Send(new{type="audioApproved",format="pcm16-stereo",latency="Local network monitoring"});peer.StartAudio();try{while(!stopping){var message=Json.Decode(peer.ReadText());if(Json.Text(message,"type")=="ping")peer.Send(new{type="pong"});}}finally{lock(gate)audioListeners.Remove(peer);peer.StopAudio();}}
         private void ApproveRemote(string id,string role){if(!RemoteRole(role))return;Peer applicant;lock(gate){if(!pendingRemotes.TryGetValue(id,out applicant))return;pendingRemotes.Remove(id);if(remoteTokens.Count>=30){applicant.Send(new{type="unavailable",message="Remote limit reached. Revoke unused remotes on the laptop."});return;}string token=Token();remoteTokens[token]=role;File.WriteAllText(remoteFile,new JavaScriptSerializer().Serialize(remoteTokens));applicant.Send(new{type="paired",token,role});}applicant.Close();}
         private void RejectRemote(string id){Peer applicant;lock(gate){if(!pendingRemotes.TryGetValue(id,out applicant))return;pendingRemotes.Remove(id);}applicant.Send(new{type="unavailable",message="Laptop declined pairing."});applicant.Close();}
-        public void RevokeRemotes(){lock(gate){remoteTokens.Clear();File.WriteAllText(remoteFile,"{}");foreach(var peer in remotes.Values)peer.Close();foreach(var peer in pendingRemotes.Values)peer.Close();remotes.Clear();pendingRemotes.Clear();remoteState=null;}}
+        public void RevokeRemotes(){lock(gate){foreach(var listener in audioListeners.Keys.ToArray())listener.Close();audioListeners.Clear();remoteTokens.Clear();File.WriteAllText(remoteFile,"{}");foreach(var peer in remotes.Values)peer.Close();foreach(var peer in pendingRemotes.Values)peer.Close();remotes.Clear();pendingRemotes.Clear();remoteState=null;}}
         public void DisconnectDevice(string id){lock(gate){Peer peer;if(phones.TryGetValue(id,out peer))peer.Close();}}
         private void SendPresence(){Peer op;Peer[] connected;lock(gate){op=studio;connected=phones.Values.ToArray();}
             var snapshot=Devices.Snapshot();
@@ -198,7 +203,7 @@ namespace Iowo {
             private readonly TcpClient client;private readonly Stream stream;private readonly object sendGate=new object();
             public bool IsStudio;public int Camera;public string DeviceId;
             public Peer(TcpClient client,Stream stream){this.client=client;this.stream=stream;}
-            public void Close(){client.Close();}
+            public void Close(){audioSending=notifications=false;client.Close();}
             private byte[] Read(int length){var data=new byte[length];for(int done=0;done<length;){int n=stream.Read(data,done,length-done);if(n==0)throw new EndOfStreamException();done+=n;}return data;}
             public string ReadText(){using(var message=new MemoryStream()){bool started=false;while(true){var head=Read(2);bool final=(head[0]&128)!=0;int opcode=head[0]&15;
                 if((head[0]&112)!=0 || (head[1]&128)==0)throw new IOException("Invalid WebSocket frame");
@@ -210,6 +215,13 @@ namespace Iowo {
                 if((!started && opcode!=1) || (started && opcode!=0))throw new IOException("Text signaling required");started=true;message.Write(payload,0,payload.Length);
                 if(final)return new UTF8Encoding(false,true).GetString(message.ToArray());
             }}}
+            private volatile bool notifications;private byte[] pendingState,pendingMeters;
+            public void QueueNotification(byte[] packet,bool state){if(state)Interlocked.Exchange(ref pendingState,packet);else Interlocked.Exchange(ref pendingMeters,packet);}
+            public void StartNotifications(){notifications=true;new Thread(()=>{try{while(notifications){var state=Interlocked.Exchange(ref pendingState,null);var meters=Interlocked.Exchange(ref pendingMeters,null);if(state!=null)SendFrame(1,state);if(meters!=null)SendFrame(1,meters);Thread.Sleep(30);}}catch{Close();}}){IsBackground=true,Name="IOWO remote meter updates"}.Start();}
+            private volatile bool audioSending;private byte[] audioPending;private Thread audioSender;
+            public void QueueAudio(byte[] packet){if(audioSending)Interlocked.Exchange(ref audioPending,packet);}
+            public void StartAudio(){audioSending=true;audioSender=new Thread(()=>{while(audioSending){var packet=Interlocked.Exchange(ref audioPending,null);if(packet!=null)try{SendFrame(2,packet);}catch{audioSending=false;Close();break;}Thread.Sleep(20);}}){IsBackground=true,Name="IOWO approved remote monitor"};audioSender.Start();}
+            public void StopAudio(){audioSending=false;Interlocked.Exchange(ref audioPending,null);if(audioSender!=null&&audioSender!=Thread.CurrentThread)audioSender.Join(750);}
             public void Send(object value){SendFrame(1,Encoding.UTF8.GetBytes(Json.Encode(value)));}
             private void SendFrame(int opcode,byte[] payload){lock(sendGate){using(var frame=new MemoryStream()){frame.WriteByte((byte)(128|opcode));if(payload.Length<126)frame.WriteByte((byte)payload.Length);else if(payload.Length<=65535){frame.WriteByte(126);frame.WriteByte((byte)(payload.Length>>8));frame.WriteByte((byte)payload.Length);}else{frame.WriteByte(127);for(int shift=56;shift>=0;shift-=8)frame.WriteByte((byte)((ulong)payload.Length>>shift));}frame.Write(payload,0,payload.Length);var bytes=frame.ToArray();stream.Write(bytes,0,bytes.Length);}}}
         }

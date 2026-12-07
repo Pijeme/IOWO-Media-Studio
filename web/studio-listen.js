@@ -1,0 +1,6 @@
+'use strict';
+(()=>{const L=iowoLiveStudio,$=id=>document.getElementById(id),player=new IOWOAudioPlayer(text=>{$('laptopListenStatus').textContent=text;}),button=L.node('button','🎧 Listen',{id:'laptopListen',title:'Use headphones. Listening volume is separate from Facebook volume.'}),status=L.node('span','Listening off',{id:'laptopListenStatus'}),volume=L.node('input','',{id:'laptopListenVolume',type:'range',min:'0',max:'1',step:'.01',value:'.6','aria-label':'Laptop listening volume only'});let listening=false;
+ function mount(){if(!button.isConnected)$('audioMaster').append(button,volume,status);}mount();window.addEventListener('audiostatechange',mount);button.onclick=async()=>{try{if(listening){player.stop();listening=false;button.textContent='🎧 Listen';return;}L.send('audioListenInfo');}catch(e){L.notice(e.message,true);}};volume.oninput=()=>player.setVolume(volume.value);
+ chrome.webview.addEventListener('message',async e=>{if(e.data.type==='audioListenInfo')try{await player.start(e.data.url,e.data.token);listening=true;button.textContent='Stop listening';}catch(error){L.notice(error.message,true);}});
+ window.iowoLaptopListen={player,stop:()=>{player.stop();listening=false;button.textContent='🎧 Listen';}};
+})();

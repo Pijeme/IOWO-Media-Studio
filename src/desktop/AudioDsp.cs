@@ -14,7 +14,7 @@ namespace Iowo {
     }
     internal sealed class AudioChannel {
         public string id,name,driverName,color="#3acbb0",group="Other Audio",icon="",role="input";
-        public int input,order,link=-1;public bool enabled=true,hidden,mute,solo,polarity;
+        public int input,order,link=-1;public bool enabled=true,hidden,mute,solo,polarity,favorite;
         public double trimDb,faderDb=-12,pan,reverbSendDb=-90,delaySendDb=-90;
         public AudioEq eq=new AudioEq();public AudioDynamics compressor=new AudioDynamics();public AudioGate gate=new AudioGate();
     }
