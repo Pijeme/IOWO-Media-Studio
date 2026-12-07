@@ -207,3 +207,40 @@ no speakers/headphones/virtual-cable playback, and retained no microphone audio.
 Actual iPhone/Android speaker/headphone playback and Facebook Live audio still need
 operator verification. Test screenshots in build are actual application captures
 with explicitly simulated audio, not generated concept artwork.
+
+
+## Mixer simplification and church presets — 7 December 2026
+
+The laptop now has one native headphone playback path. The master strip's
+Headphones On/Off command exclusively owns it; its one volume slider changes
+monitorDb. Routing chooses the endpoint, with one Apply routing action for
+broadcast configuration. No independent Headphone mute checkbox remains.
+Headphones are optional and off at startup. PFL affects this native monitor;
+Streaming / Live phones continue to receive the final delayed broadcast bus.
+A monitor-device failure no longer mutes or closes the broadcast route.
+
+Input-mode eligibility is automatic. Ordinary legacy disabled channels are
+migrated to visible mute (routingPolicyVersion 1) to preserve silence. Channel
+Mute becomes the single operator control. The hardware master pair remains
+automatically excluded from the independent mix. Profile/data storage remains
+local JSON with its existing atomic backup; no lyrics/Bible/account database
+schema changed. No faders, processing, endpoint defaults or hardware settings
+were adjusted as part of installation.
+
+Fourteen shared church starting presets now configure EQ, compression or gate on
+the laptop and approved Streaming / Live remote. Channel sends and global FX
+returns have separate pages. Presets do not change faders or other processors.
+
+Actual checks: native DSP; profile migration and persistence; output-failure
+isolation; desktop WebView preset-to-native parameters; remote preset-to-native
+parameters; real pointer fader drag without channel rearrangement; authenticated
+stereo network packets and in-memory phone decoder. All use simulated inputs;
+no new hardware capture/playback test was run without approval.
+
+IOWO Virtual Audio source and its stereo bridge tests are now present. The
+portable buffer tests passed seven checks, including concurrent independent
+readers and clearing stale history. Source preparation verifies a pinned clean
+Microsoft SysVAD revision and emits a manifest. Kernel build was attempted but
+cannot proceed because Visual Studio C++ and the WDK are absent. No .sys,
+catalog, signing certificate or driver installation is claimed. VB-CABLE remains
+the working route. Full status: VIRTUAL_AUDIO_DEVELOPMENT.md.

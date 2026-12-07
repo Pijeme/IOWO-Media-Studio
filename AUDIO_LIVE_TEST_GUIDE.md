@@ -35,14 +35,21 @@ laptop's authoritative software mix: channel volume, mute, pan, EQ/compressor/ga
 master volume/mute, and broadcast delay (0?3000 ms). Laptop changes return to the
 phone. No physical mixer gain, fader or monitor output is modified.
 
-Tap **Listen to live mix** and use headphones. **My listening volume** changes
-only that phone's playback. It does not change Facebook volume. The laptop has
-its own **Listen** button and listening-volume slider in the master strip.
-Listening is off until requested. Use Stop listening to end that monitor stream.
-Laptop listening uses the Windows default playback device; a recognized mixer or
-virtual-cable return is blocked. Select laptop headphones/speakers in Windows first.
+Tap **Listen to live mix** on the phone. **My listening volume** changes only
+that phone's playback and never Facebook volume.
 
-Monitoring carries only the processed, delayed stereo broadcast mix over local
+On the laptop, choose your **Headphone device** under **Routing / delay**, then
+use **Headphones: On/Off** and **Headphone Volume** in the master strip. This is
+the only laptop monitoring switch. It uses the selected endpoint directly; it
+does not require the Windows default device or local network server. PFL changes
+this laptop monitor to the selected channel(s), without changing Facebook or the
+phone's final-mix monitor. Turning headphones off never mutes Facebook.
+
+There is no separate Headphone mute checkbox or second laptop volume. Mixer and
+virtual-cable return endpoints are blocked as headphone destinations. Listening
+starts off; reconnecting a source does not start headphone playback.
+
+Phone monitoring carries the processed, delayed stereo broadcast mix over local
 TLS WebSockets, with a bounded PCM queue and browser AudioWorklet resampling.
 There is no internet relay and no raw multitrack phone stream. Stereo PCM uses
 about 1.54 Mbps per listener at 48 kHz, plus network overhead. A maximum of six
@@ -102,3 +109,22 @@ control and stereo network-transport checks using simulation only. The phone
 decoder/resampler is also tested in memory without opening speakers.
 The hardware utilities have explicit approval flags and must not be added to an
 unattended test run. See AUDIO_LIVE_NOTES.md for exact hardware-tested limits.
+
+## Simpler controls and church presets — 7 December 2026
+
+- Channel **Mute** is the only operator on/off switch. Input-mode eligibility is
+  automatic; L-20 Master L/R stay excluded in the independent mix to avoid doubling
+  audio. Legacy disabled ordinary channels migrate to visibly muted channels.
+- **Apply routing** replaces separate Save and Enable buttons. It applies the
+  broadcast route while headphone playback stays under its own On/Off switch.
+- Shared effect returns are under master **FX**; channel FX windows contain sends.
+- Click **EQ**, **Comp** or **Gate** and choose a **Church starting preset**:
+  pastor/sermon, lectern, headset/lapel, worship vocals, choir/congregation,
+  instruments, worship playback, or gentle broadcast master. The same presets
+  are in the existing Streaming / Live remote. Presets are editable starting
+  points and do not change faders, physical mixer settings or other processors.
+- A headphone-device failure closes that monitor without muting the broadcast.
+
+IOWO's custom audio driver is under development; it is **not installed**. See
+[VIRTUAL_AUDIO_DEVELOPMENT.md](VIRTUAL_AUDIO_DEVELOPMENT.md) for source, actual test
+coverage, build prerequisites, signing and the remaining device validation.

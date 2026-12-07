@@ -111,7 +111,7 @@ namespace Iowo {
                     Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
                 }
                 if(route!="/signal"){
-                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"},{"/remote-audio.js","remote-audio.js"},{"/audio-player.js","audio-player.js"},{"/audio-fader.js","audio-fader.js"},{"/audio-worklet.js","audio-worklet.js"}};
+                    var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"},{"/remote-audio.js","remote-audio.js"},{"/audio-player.js","audio-player.js"},{"/audio-presets.js","audio-presets.js"},{"/audio-fader.js","audio-fader.js"},{"/audio-worklet.js","audio-worklet.js"}};
                     string filename;if(!routes.TryGetValue(route,out filename)){Respond(stream,404,"text/plain",new byte[0]);return;}
                     string mime=filename.EndsWith(".js")?"text/javascript":filename.EndsWith(".css")?"text/css":"text/html";
                     Respond(stream,200,mime+"; charset=utf-8",File.ReadAllBytes(Path.Combine(webRoot,filename)));return;

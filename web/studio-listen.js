@@ -1,6 +1,13 @@
 'use strict';
-(()=>{const L=iowoLiveStudio,$=id=>document.getElementById(id),player=new IOWOAudioPlayer(text=>{$('laptopListenStatus').textContent=text;}),button=L.node('button','🎧 Listen',{id:'laptopListen',title:'Use headphones. Listening volume is separate from Facebook volume.'}),status=L.node('span','Listening off',{id:'laptopListenStatus'}),volume=L.node('input','',{id:'laptopListenVolume',type:'range',min:'0',max:'1',step:'.01',value:'.6','aria-label':'Laptop listening volume only'});let listening=false;
- function mount(){if(!button.isConnected)$('audioMaster').append(button,volume,status);}mount();window.addEventListener('audiostatechange',mount);button.onclick=async()=>{try{if(listening){player.stop();listening=false;button.textContent='🎧 Listen';return;}L.send('audioListenInfo');}catch(e){L.notice(e.message,true);}};volume.oninput=()=>player.setVolume(volume.value);
- chrome.webview.addEventListener('message',async e=>{if(e.data.type==='audioListenInfo')try{await player.start(e.data.url,e.data.token);listening=true;button.textContent='Stop listening';}catch(error){L.notice(error.message,true);}});
- window.iowoLaptopListen={player,stop:()=>{player.stop();listening=false;button.textContent='🎧 Listen';}};
+(()=>{
+ const L=iowoLiveStudio,$=id=>document.getElementById(id);
+ const button=L.node('button','🎧 Headphones: Off',{id:'laptopListen','aria-label':'Headphone listening','aria-pressed':'false',title:'Listen through the headphone device selected in Audio setup. Does not mute Facebook.'});
+ const label=L.node('label','Headphone Volume',{class:'headphone-volume-label'});
+ const volume=L.node('input','',{id:'laptopListenVolume',type:'range',min:'-60',max:'0',step:'.5',value:'-30','aria-label':'Headphone volume in dB'});
+ const status=L.node('span','Listening off',{id:'laptopListenStatus','aria-live':'polite'});label.appendChild(volume);
+ function refresh(){if(!button.isConnected)$('audioMaster').append(button,label,status);const state=L.state(),m=state.profile?.mix.master,on=!!state.monitorActive&&!m?.monitorMute;button.textContent=on?'🎧 Headphones: On':'🎧 Headphones: Off';button.setAttribute('aria-pressed',String(on));if(!volume.matches(':active')&&document.activeElement!==volume)volume.value=m?.monitorDb??-30;status.textContent=on?(state.profile.mix.channels.some(c=>c.enabled&&c.solo)?'PFL · selected channels':'Live mix')+' · '+Number(m.monitorDb).toFixed(1)+' dB':'Listening off';}
+ button.onclick=()=>L.send('audioListen',{enable:!(L.state().monitorActive&&!L.state().profile?.mix.master.monitorMute)});
+ volume.oninput=()=>{const p=L.state().profile;if(!p)return;p.mix.master.monitorDb=Number(volume.value);L.profileChanged();status.textContent=Number(volume.value).toFixed(1)+' dB';};
+ window.addEventListener('audiostatechange',refresh);refresh();
+ window.iowoLaptopListen={stop:()=>L.send('audioListen',{enable:false})};
 })();

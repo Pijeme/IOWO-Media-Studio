@@ -5,6 +5,7 @@ using System.Web.Script.Serialization;
 
 namespace Iowo {
     internal sealed class AudioProfile {
+        public int routingPolicyVersion;
         public string id,name,device="",mode="multitrack",broadcastOutput="",monitorOutput="";
         public AudioMix mix=new AudioMix();public DateTime modified=DateTime.UtcNow;
     }
