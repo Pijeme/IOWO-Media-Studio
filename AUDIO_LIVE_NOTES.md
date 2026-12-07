@@ -237,10 +237,12 @@ parameters; real pointer fader drag without channel rearrangement; authenticated
 stereo network packets and in-memory phone decoder. All use simulated inputs;
 no new hardware capture/playback test was run without approval.
 
-IOWO Virtual Audio source and its stereo bridge tests are now present. The
-portable buffer tests passed seven checks, including concurrent independent
-readers and clearing stale history. Source preparation verifies a pinned clean
-Microsoft SysVAD revision and emits a manifest. Kernel build was attempted but
-cannot proceed because Visual Studio C++ and the WDK are absent. No .sys,
-catalog, signing certificate or driver installation is claimed. VB-CABLE remains
-the working route. Full status: VIRTUAL_AUDIO_DEVELOPMENT.md.
+IOWO Virtual Audio now compiles as an x64 Windows kernel driver, with Windows
+and WHQL INF validation and unsigned catalog generation passing. The authorized
+Visual Studio C++, SDK and WDK tools are installed; users of a future signed
+release will not need these kits. Seven ring-buffer tests, seven production bridge
+wrapper tests, and thirteen prepared-source checks pass. WDK analysis reports
+77 inherited Microsoft sample warnings, with none in original IowoCable code.
+Microsoft signing, kernel/device validation and real Facebook reception remain
+outstanding. No custom driver was loaded; VB-CABLE remains the working route.
+Full status: VIRTUAL_AUDIO_DEVELOPMENT.md.

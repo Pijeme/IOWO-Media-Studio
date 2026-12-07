@@ -35,7 +35,7 @@ try{
     switch($c.action){
      'exit'{$exitRequested=$true}
      'next'{if($show.View.Slide.SlideIndex -lt $deck.Slides.Count -or $show.View.GetClickIndex() -lt $show.View.GetClickCount()){$show.View.Next()}}
-     'previous'{$index=[int]$show.View.GetClickIndex();if($index -gt 0){$show.View.GotoClick($index-1)}elseif($show.View.Slide.SlideIndex -gt 1){$show.View.Previous()}}
+     'previous'{$index=[int]$show.View.GetClickIndex();if($index -eq 1){$show.View.GotoSlide([int]$show.View.Slide.SlideIndex,-1)}elseif($index -gt 1){$show.View.GotoClick($index-1)}elseif($show.View.Slide.SlideIndex -gt 1){$show.View.Previous()}}
      'slide'{if([int]$c.slide -ge 1 -and [int]$c.slide -le $deck.Slides.Count){$show.View.GotoSlide([int]$c.slide,0)}}
      'pause'{$show.View.State=2}
      'play'{$show.View.State=1}

@@ -35,3 +35,4 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .master-safety-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px;align-items:center;flex:none}.audio-master .master-safety-row label{min-height:18px;font-size:8px;gap:1px}.audio-master .master-safety-row input{margin:0;width:12px;height:12px}
 .audio-master>#masterLevelText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:11px;min-height:11px}
 @media(max-height:650px){.audio-master>#masterLevelText{display:none}.audio-master .master-safety-row button{font-size:8px;padding:2px 1px}}
+.facebook-stale,#facebookStatistics.facebook-stale + #facebookRecentComments{opacity:.55}#facebookRecentComments{max-height:110px;overflow:auto}#facebookRecentComments p{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #31475c;padding-top:4px}

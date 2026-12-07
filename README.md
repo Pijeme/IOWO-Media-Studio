@@ -20,6 +20,24 @@ broadcast continuity should be tested before relying on it for a live event.
 Phone-to-laptop video is designed to stay on the local network; broadcasting
 to Facebook requires internet access.
 
+## Live audio and broadcast information
+
+Live Mode includes an independent multitrack software mix, church processing
+presets, laptop headphone monitoring and audio mixing/listening in the approved
+Streaming / Live remote. Physical mixer controls remain separate. The working
+Facebook microphone route currently uses an installed virtual cable such as
+VB-CABLE; see [audio operation and tests](AUDIO_LIVE_TEST_GUIDE.md).
+
+IOWO's own x64 virtual audio driver now compiles and passes Windows/WHQL INF
+validation. It remains **unsigned and uninstalled**, with inherited code-analysis
+warnings and kernel/runtime validation outstanding. It cannot replace VB-CABLE
+yet. See [driver development status](VIRTUAL_AUDIO_DEVELOPMENT.md).
+
+The Broadcast Dashboard can read authorized Facebook statistics and recent
+comments through a protected Meta API connection. Connecting your own permitted
+Live Video ID and token is still required; unavailable metrics remain labelled.
+See [Facebook setup and limitations](FACEBOOK_LIVE_SETUP.md).
+
 ## Song Mode
 
 The upper workspace has **Preview** on the left and **Live** on the right.

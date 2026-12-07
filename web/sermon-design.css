@@ -120,3 +120,18 @@ body[data-workspace=sermon]>main{grid-template-rows:minmax(0,1fr) minmax(330px,5
 
 .sermon-visual-actions{flex-wrap:wrap}.sermon-visual-actions button{white-space:nowrap}
 #sermonDetectedView .sermon-row,.sermon-column[aria-labelledby=sermonVerseListTitle]>.sermon-row{flex-wrap:wrap}
+
+/* PowerPoint presents one transport; maintenance lives in Options. */
+#sermonWorkspace[data-content=powerpoint] .sermon-columns{grid-template-columns:.85fr 1.65fr 1fr}
+#sermonWorkspace[data-content=powerpoint].presentation-with-list .sermon-columns{grid-template-columns:.85fr .75fr 1.4fr 1fr}
+.presentation-legacy-transport{display:none!important}
+.presentation-toolbar{flex-wrap:wrap;flex:none}.presentation-toolbar label{font-size:10px;color:#a8bed1}
+.presentation-toolbar select{max-width:100%;flex:1}
+.presentation-transport{display:flex;flex-direction:column;gap:4px;flex:none}
+.presentation-transport output{flex:1;text-align:center;font-size:10px;color:#8ce7ce}
+.presentation-transport button{white-space:nowrap;min-height:25px}
+.presentation-options{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.presentation-options label{flex-basis:100%;display:flex;gap:6px;align-items:center}
+#presentationOptionsDialog{width:min(650px,calc(100vw - 30px))}
+#presentationOptionsDialog p{font-size:12px;line-height:1.6;color:#bad0e1}
+#presentationOptionsDialog #sermonPlaybackMode{max-height:none;flex-basis:100%}.presentation-options h3{flex-basis:100%;margin:6px 0 0;font-size:12px}

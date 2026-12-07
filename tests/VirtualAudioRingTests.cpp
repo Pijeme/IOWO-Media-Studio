@@ -1,4 +1,5 @@
 #include "../src/virtual-audio/IowoCableRing.h"
+#include <stdint.h>
 #include <assert.h>
 #include <stdio.h>
 #include <thread>

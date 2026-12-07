@@ -243,3 +243,25 @@ An original three-slide fixture containing an embedded MP4 also passed native
 playback: multiple changing video frames reached the shared scene source. Generate
 it with `Create-SermonFixtures.ps1 -WithEmbeddedVideo`. This verifies that fixture's
 video codec, not every external media codec or native audio routing.
+
+## Simpler presentation operation — 7 December 2026
+
+PowerPoint now uses three working columns by default: presentation library,
+larger slide navigation, and Scripture controls. The prepared Verse List can be
+shown from **Options**. Rescan, rescan current slide, remove, timed video export
+and static-slide instant publication also remain available there.
+
+Choose **Slide images** to prepare static Preview, or **PowerPoint · animations**
+and **Start PowerPoint** to run the original deck. Use the shared **Take Live**
+above Preview to publish. One visible Previous / Next pair advances static slides
+or original PowerPoint animation builds, according to the actual active player.
+The slide / build indicator follows native playback. Thumbnail clicks still jump
+directly to slides. End PowerPoint and Return to Slide remain readily available.
+Keyboard and remote commands keep their established behavior.
+
+Returning from the first animation build now resets the current slide explicitly;
+this avoids PowerPoint reporting build zero while retaining the completed visual.
+The original animation/transition fixture passes through the new visible transport,
+including intermediate captured frames, reverse build, final-slide hold, returning
+to the same native session, and browsing a different deck without touching Program.
+Populated controls fit 984×600, 1280×720 and 1536×864. No private deck was committed.

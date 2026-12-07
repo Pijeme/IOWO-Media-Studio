@@ -35,7 +35,8 @@ HKR,Drivers\wave\wdmaud.drv,Driver,,wdmaud.drv
 HKR,Drivers\wave\wdmaud.drv,Description,,%Device%
 HKR,Drivers\mixer\wdmaud.drv,Driver,,wdmaud.drv
 HKR,Drivers\mixer\wdmaud.drv,Description,,%Device%
-HKR,MediaCategories\{d48deb08-fd1c-4d1e-b821-9064d49ae96e},Name,,%Microphone%
+HKR,MediaCategories\{4157eec8-4317-4bf5-8c40-4d87aa09e0c3},Name,,%Microphone%
+HKR,MediaCategories\{39b10de6-448f-4c37-93f1-9677a3058d9b},Name,,%Cable%
 
 [IOWOAudio.NT.Interfaces]
 AddInterface=%Audio%,WaveSpeaker,RenderWave

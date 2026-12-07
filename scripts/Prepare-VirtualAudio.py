@@ -58,7 +58,11 @@ file=DEST/'TabletAudioSample/minipairs.h';s=file.read_text(encoding='utf-8')
 for name,body in [('g_RenderEndpoints','&SpeakerMiniports,'),('g_CaptureEndpoints','&MicInMiniports,')]:
  s,count=re.subn(r'('+name+r'\[\]\s*=\s*\{).*?(\};)',r'\1\n    '+body+r'\n\2',s,flags=re.S);assert count==1
 s=s.replace('ENDPOINT_OFFLOAD_SUPPORTED,','ENDPOINT_NO_FLAGS,')
+s=s.replace('    SpeakerModulesWaveFilter, \n    SIZEOF_ARRAY(SpeakerModulesWaveFilter),\n    &SpeakerModuleNotificationDeviceId,','    NULL, 0, NULL, // IOWO performs processing in the user-mode mixer.')
 file.write_text(s,encoding='utf-8')
+patch('TabletAudioSample/micintoptable.h','0xd48deb08, 0xfd1c, 0x4d1e, 0xb8, 0x21, 0x90, 0x64, 0xd4, 0x9a, 0xe9, 0x6e','0x4157eec8, 0x4317, 0x4bf5, 0x8c, 0x40, 0x4d, 0x87, 0xaa, 0x09, 0xe0, 0xc3')
+patch('EndpointsCommon/speakertoptable.h','#define _SYSVAD_SPEAKERTOPTABLE_H_', '#define _SYSVAD_SPEAKERTOPTABLE_H_\nDEFINE_GUID(IOWO_CABLE_CUSTOM_NAME,0x39b10de6,0x448f,0x4c37,0x93,0xf1,0x96,0x77,0xa3,0x05,0x8d,0x9b);')
+patch('EndpointsCommon/speakertoptable.h','&KSNODETYPE_SPEAKER,                              // Category\n      NULL,                                             // Name','&KSNODETYPE_SPEAKER,                              // Category\n      &IOWO_CABLE_CUSTOM_NAME,                          // Name')
 
 # Keep table indices used by the sample but make every advertised device/host format identical.
 for name,prefix in [('EndpointsCommon/speakerwavtable.h','SPEAKER'),('TabletAudioSample/micinwavtable.h','MICIN')]:
@@ -70,18 +74,74 @@ for name,prefix in [('EndpointsCommon/speakerwavtable.h','SPEAKER'),('TabletAudi
  if prefix=='SPEAKER':s=re.sub(r'(#define\s+SPEAKER_MAX_INPUT_SYSTEM_STREAMS\s+)6',r'\g<1>1',s)
  file.write_text(s,encoding='utf-8')
 
+# A software cable has no hardware audio engine. Advertising the sample's offload
+# engine node while withholding its interface would make PortCls initialization fail.
+file=DEST/'EndpointsCommon/speakerwavtable.h';s=file.read_text(encoding='utf-8')
+def keep_table_entries(text,name,indices):
+ match=re.search(r'\b'+name+r'\[\]\s*=\s*\{',text);assert match,name
+ begin=match.end();at=begin;depth=0;entry=None;entries=[]
+ while at<len(text):
+  if text.startswith('//',at):
+   at=text.find('\n',at);assert at>=0;continue
+  if text.startswith('/*',at):
+   at=text.index('*/',at)+2;continue
+  ch=text[at]
+  if ch=='{':
+   if depth==0:entry=at
+   depth+=1
+  elif ch=='}':
+   if depth==0:break
+   depth-=1
+   if depth==0:entries.append(text[entry:at+1])
+  at+=1
+ assert at<len(text) and entries,name
+ return text[:begin]+'\n    '+',\n    '.join(entries[i] for i in indices)+'\n'+text[at:]
+s=keep_table_entries(s,'SpeakerWaveMiniportPins',[0,3])
+s=keep_table_entries(s,'SpeakerPinDeviceFormatsAndModes',[0,3])
+s=s.replace('SIZEOF_ARRAY(SpeakerWaveMiniportNodes),         // NodeCount','0,                                             // NodeCount')
+s=s.replace('SpeakerWaveMiniportNodes,                       // Nodes','NULL,                                          // Nodes')
+s,count=re.subn(r'(SpeakerWaveMiniportConnections\[\]\s*=\s*\{).*?(\};)',r'\1\n    { PCFILTER_NODE, KSPIN_WAVE_RENDER3_SINK_SYSTEM, PCFILTER_NODE, KSPIN_WAVE_RENDER3_SOURCE },\n\2',s,flags=re.S);assert count==1
+for macro in ['SPEAKER_MAX_INPUT_OFFLOAD_STREAMS','SPEAKER_MAX_OUTPUT_LOOPBACK_STREAMS']:
+ s,count=re.subn(r'(#define\s+'+macro+r'\s+)\w+',r'\g<1>0',s);assert count==1
+file.write_text(s,encoding='utf-8')
+file=DEST/'TabletAudioSample/minipairs.h';s=file.read_text(encoding='utf-8')
+s,count=re.subn(r'(SpeakerTopologyPhysicalConnections\[\]\s*=\s*\{).*?(\};)',r'\1\n    { KSPIN_TOPO_WAVEOUT_SOURCE, KSPIN_WAVE_RENDER3_SOURCE, CONNECTIONTYPE_WAVE_OUTPUT },\n\2',s,flags=re.S);assert count==1
+file.write_text(s,encoding='utf-8')
+
 for project in ['EndpointsCommon/EndpointsCommon.vcxproj','TabletAudioSample/TabletAudioSample.vcxproj']:
  file=DEST/project;s=file.read_text(encoding='utf-8-sig').replace(';SYSVAD_BTH_BYPASS','').replace(';SYSVAD_USB_SIDEBAND','')
  if project.startswith('EndpointsCommon'):
   s=s.replace('<ClCompile Include="minwavertstream.cpp" />','<ClCompile Include="minwavertstream.cpp" />\n    <ClCompile Include="IowoCableBridge.cpp" />')
  else:
   s=s.replace('<RequiresPackageProject>true</RequiresPackageProject>','<RequiresPackageProject>false</RequiresPackageProject>')
-  s=s.replace('<RootNamespace>','<TargetName>IOWOVirtualAudio</TargetName>\n    <RootNamespace>',1)
-  s=s.replace('<Inf Exclude="@(Inx)" Include="*.inx" />','<Inf Include="IOWOVirtualAudio.inf" />')
+  s=s.replace('<TargetName>TabletAudioSample</TargetName>','<TargetName>IOWOVirtualAudio</TargetName>')
+  s=s.replace('<Inf Exclude="@(Inx)" Include="*.inx" />','<Inf Include="IOWOVirtualAudio.inf"><SpecifyDriverVerDirectiveDate>false</SpecifyDriverVerDirectiveDate><SpecifyDriverVerDirectiveVersion>false</SpecifyDriverVerDirectiveVersion></Inf>')
  file.write_text(s,encoding='utf-8')
-patch('TabletAudioSample/TabletAudioSample.rc','Microsoft Virtual Audio Tablet Sample Driver','IOWO Virtual Audio Driver')
-patch('TabletAudioSample/TabletAudioSample.rc','TabletAudioSample.sys','IOWOVirtualAudio.sys')
-manifest={'upstream':'https://github.com/microsoft/Windows-driver-samples','revision':REVISION,'status':'source-prepared-not-kernel-compiled','sampleLicense':'LICENSE.Microsoft','iowoLicense':'LICENSE.IOWO','format':'48000 Hz stereo PCM16','files':{str(f.relative_to(DEST)).replace('\\','/'):hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(DEST.rglob('*')) if f.is_file() and f.name!='source-manifest.json'}}
+
+# The pinned sample has eight unguarded hardware-sideband volume/mute branches.
+# Keep their software-only alternatives; this driver never controls USB/Bluetooth hardware.
+file=DEST/'EndpointsCommon/MiniportAudioEngineNode.cpp';s=file.read_text(encoding='utf-8');removed=0
+pattern=r'    if \(IsSidebandDevice\(\) && m_pSidebandDevice->Is(?:Volume|Mute)Supported\(m_DeviceType\)\)\s*\{'
+while True:
+ match=re.search(pattern,s)
+ if not match:break
+ at=match.end();depth=1
+ while depth:
+  if s[at]=='{':depth+=1
+  elif s[at]=='}':depth-=1
+  at+=1
+ end=at
+ while end<len(s) and s[end].isspace():end+=1
+ if s.startswith('else',end):end+=4
+ else:end=at
+ s=s[:match.start()]+s[end:];removed+=1
+assert removed==8,('Unexpected sideband branches',removed)
+file.write_text(s,encoding='utf-8')
+shutil.copyfile(OWN/'IOWOVirtualAudio.rc',DEST/'TabletAudioSample/TabletAudioSample.rc')
+source_names={f.relative_to(UPSTREAM/'audio/sysvad').as_posix() for f in (UPSTREAM/'audio/sysvad').rglob('*') if f.is_file()}
+source_names.update('EndpointsCommon/'+f.name for f in OWN.glob('IowoCable*'))
+source_names.update(['LICENSE.Microsoft','LICENSE.IOWO','TabletAudioSample/IOWOVirtualAudio.inf'])
+manifest={'upstream':'https://github.com/microsoft/Windows-driver-samples','revision':REVISION,'status':'source-prepared','sampleLicense':'LICENSE.Microsoft','iowoLicense':'LICENSE.IOWO','format':'48000 Hz stereo PCM16','files':{name:hashlib.sha256((DEST/name).read_bytes()).hexdigest() for name in sorted(source_names)}}
 (DEST/'source-manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
 print('IOWO Virtual Audio source prepared:',DEST)
 print('One render endpoint -> bounded stereo bridge -> independently readable microphone. No device installed.')
