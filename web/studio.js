@@ -252,8 +252,32 @@ function loadPreferences(m){if(m.phoneTokens)config.phoneTokens=m.phoneTokens;if
 function editing(open){host.postMessage({type:'editingSettings',open});}
 function settingsTab(name){for(const key of ['cameras','recovery','account']){$('panel-'+key).hidden=key!==name;$('tab-'+key).setAttribute('aria-selected',String(key===name));}if(name==='account')host.postMessage({type:'accountInfo'});}
 function openSettings(){renderSettings();settingsTab('cameras');$('settingsStatus').textContent='';editing(true);$('settingsDialog').showModal();}
+// Wait for host configuration AND the saved operating mode before starting.
+let virtualCameraMode=null,virtualCameraPending=null,virtualCameraActual=null,virtualCameraAttempt=null,virtualCameraError='';
+function setVirtualCameraMode(mode){
+ const next=mode==='presentation'?'presentation':'full';
+ if(virtualCameraMode!==next){virtualCameraMode=next;virtualCameraAttempt=null;virtualCameraError='';}
+ syncVirtualCamera();
+}
+function syncVirtualCamera(retry=false){
+ const start=$('startCamera'),stop=$('stopCamera'),label=$('cameraStatus');
+ const presentation=virtualCameraMode==='presentation',command=presentation?'stop':'start';
+ start.hidden=true;stop.hidden=true;start.disabled=true;stop.disabled=true;
+ if(!config||virtualCameraMode===null){label.textContent='Preparing automatic virtual camera…';return;}
+ if(!config.installed){label.textContent=presentation?'Presentation Only · virtual camera disabled':'Virtual camera component not installed';return;}
+ if(virtualCameraPending){label.textContent=virtualCameraPending==='start'?'Starting virtual camera automatically…':'Stopping virtual camera…';return;}
+ if(virtualCameraActual===command){label.textContent=presentation?'Presentation Only · virtual camera disabled':'Running automatically · 16:9 landscape output';return;}
+ if(virtualCameraAttempt===command&&!retry){
+  label.textContent=(virtualCameraError||'Virtual camera operation failed')+' · Retry available';
+  const button=presentation?stop:start;button.hidden=false;button.disabled=false;button.textContent=presentation?'Retry stop':'Retry virtual camera';return;
+ }
+ virtualCameraAttempt=command;virtualCameraPending=command;virtualCameraError='';
+ label.textContent=presentation?'Stopping virtual camera…':'Starting virtual camera automatically…';
+ host.postMessage({type:'camera',command});
+}
 function message(m){
-  if(m.type==='config'){config=m;loadPreferences(m);$('networkInfo').textContent=m.error||`Ethernet ${m.network?.Address} · Saved phones reconnect at this address`;$('startCamera').disabled=!m.installed;if(!m.installed)$('cameraStatus').textContent='Install the virtual camera component to use Facebook';if(m.error)notice(m.error,true);else connect();}
+  if(m.type==='config'){config=m;loadPreferences(m);$('networkInfo').textContent=m.error||`Ethernet ${m.network?.Address} · Saved phones reconnect at this address`;syncVirtualCamera();if(m.error)notice(m.error,true);else connect();}
+  else if(m.type==='suiteData'){if(virtualCameraMode===null){const mode=(m.settings||[]).find(s=>s.id==='operatingMode')?.value;setVirtualCameraMode(mode);}}
   else if(m.type==='devices'){loadPreferences(m);renderSettings();}
   else if(m.type==='pairingBlocked'){$('lanTitle').textContent=m.lanMissing?'LAN connection required':'Phone network needs attention';$('lanMessage').textContent=m.message;editing(true);if(!$('lanDialog').open)$('lanDialog').showModal();}
   else if(m.type==='pairingReady')showPairing(m);
@@ -263,7 +287,7 @@ function message(m){
   else if(m.type==='settingsSaved'){$('settingsStatus').textContent=m.message;notice(m.message);settingsDirty=false;}
   else if(m.type==='captureSaved'){quickSaving=false;applyDevices(devices.map(d=>d.id===m.deviceId?{...d,resolution:m.resolution,bitrate:m.bitrate,facingMode:m.facingMode}:d));notice(m.message);}
   else if(m.type==='error'){quickSaving=false;refreshQuickCapture();notice(m.message,true);$('settingsStatus').textContent=m.message;}
-  else if(m.type==='cameraResult'){$('startCamera').disabled=!config.installed;$('stopCamera').disabled=false;$('cameraStatus').textContent=m.ok?(m.command==='start'?'Running · 16:9 landscape output':m.command==='stop'?'Virtual camera stopped':m.message):m.message;notice(m.ok?m.message:'Camera operation failed: '+m.message,!m.ok);}
+  else if(m.type==='cameraResult'){if(m.command===virtualCameraPending){virtualCameraPending=null;if(m.ok)virtualCameraActual=m.command;else{virtualCameraActual=null;virtualCameraError=m.message||'Virtual camera operation failed';notice(virtualCameraError,true);}syncVirtualCamera();}else if(!m.ok)notice(m.message,true);}
   else if(m.type==='accountState'){$('accountStatus').textContent=m.message;$('connectAccount').disabled=!!m.connected;for(const id of ['checkAccount','checkCatalog','syncSongs','disconnectAccount'])$(id).disabled=!m.connected;}
   else if(m.type==='accountBusy'){$('accountStatus').textContent=m.message;for(const id of ['connectAccount','checkAccount','checkCatalog','syncSongs','disconnectAccount'])$(id).disabled=true;}
   else if(m.type==='backgrounds'){backgrounds=Array.isArray(m.items)?m.items:[];const picker=$('backgroundSelect'),selected=picker.value;picker.replaceChildren(option('','Select saved color'));for(const item of backgrounds)picker.appendChild(option(item.id,item.name));picker.value=backgrounds.some(item=>item.id===selected)?selected:'';$('deleteBackground').disabled=!picker.value;if($('backgroundKind').value==='color')$('backgroundStatus').textContent=backgrounds.length+' saved colors';}
@@ -302,7 +326,7 @@ window.addEventListener('pointerup',endViewInteraction);window.addEventListener(
 for(const id of ['settingsDialog','pairDialog','lanDialog','backgroundsDialog'])$(id).addEventListener('close',()=>editing(['settingsDialog','pairDialog','lanDialog','backgroundsDialog'].some(key=>$(key).open)));document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$(button.dataset.close).close());
 $('checkLan').onclick=()=>{if(pendingPairSlot)pair(pendingPairSlot);};
 $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($('legacySlot').value),link:$('legacyLink').value.trim()});
-for(const command of ['start','stop'])$(command+'Camera').onclick=()=>{$('startCamera').disabled=true;$('stopCamera').disabled=true;host.postMessage({type:'camera',command});};
+for(const command of ['start','stop'])$(command+'Camera').onclick=()=>syncVirtualCamera(true);
 $('startLed').onclick=()=>host.postMessage({type:'ledStart',display:$('ledDisplay').value});$('stopLed').onclick=()=>host.postMessage({type:'ledStop'});$('ledDisplay').onfocus=()=>host.postMessage({type:'ledRefresh'});
 setInterval(()=>send({type:'ping'}),10000);setInterval(readStats,1000);setInterval(()=>{if(!demo)for(const slot of slots)displaySource(slot);},1000);window.addEventListener('beforeunload',()=>{closed=true;socket?.close();});
 window.iowoTest={select,selectTarget,toggleDemo,render,switcher,canvas,ledCanvas,outputBuffersReady:()=>!!shared&&!!ledShared,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight}:null}))};

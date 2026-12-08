@@ -224,7 +224,7 @@ namespace Iowo {
                     }
                 }else if(type=="camera") {
                     string command=Json.Text(message,"command");if(command!="start" && command!="stop" && command!="probe")return;
-                    var result=await RunCamera(command);Post(new{type="cameraResult",command=command,ok=result.Item1==0,message=result.Item2});
+                    try{var result=await RunCamera(command);Post(new{type="cameraResult",command=command,ok=result.Item1==0,message=result.Item2});}catch(Exception error){Post(new{type="cameraResult",command=command,ok=false,message=error.Message});}
                 }else if(type=="saveDevices"){
                     var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
                     var changes=serializer.Deserialize<CameraDevice[]>(serializer.Serialize(message["devices"]));
