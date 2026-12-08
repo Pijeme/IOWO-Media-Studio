@@ -1,5 +1,5 @@
 'use strict';
-// One LED snapshot in flight. TV readback/ack never gates Facebook publication.
+// One Second Screen snapshot in flight. TV readback/ack never gates Facebook publication.
 (()=>{
  let worker=null,busy=false,generation=0,active=false,nativePending=false;
  const stats={submitted:0,acknowledged:0,skipped:0,readbackMs:0,copyMs:0,errors:0,mode:'worker'};

@@ -1,0 +1,28 @@
+/* The tab row grows when System wraps, keeping camera controls below it. */
+#settingsDialog .settings-shell{grid-template-rows:34px auto minmax(0,1fr) 36px}
+#settingsDialog .settings-tabs{flex-wrap:wrap;align-content:start;gap:5px;min-height:32px}
+#settingsDialog .settings-tabs button{flex:none;white-space:nowrap;line-height:18px}
+#panel-cameras{grid-template-rows:auto minmax(0,1fr) 28px}
+#panel-cameras .settings-options{flex-wrap:wrap;align-items:center;gap:8px 22px;min-height:34px;padding:1px 0}
+#panel-cameras .settings-options label{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;line-height:26px}
+#panel-cameras .settings-options select{margin:0}
+#shareWifi{font-size:11px;padding:5px 13px;line-height:18px;white-space:nowrap}
+#wifiShareDialog{width:min(720px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:18px;overflow:auto}
+#wifiShareDialog p,#wifiShareDialog label{font-size:12px;line-height:1.45}
+#wifiConnectionInfo{color:var(--muted);margin:12px 0}
+.wifi-share-body{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:24px}
+.wifi-share-fields{display:grid;align-content:start;gap:10px}
+.wifi-share-fields label{display:flex;flex-direction:column;gap:5px;margin:0}
+.wifi-share-fields input:not([type=checkbox]),.wifi-share-fields select{width:100%;max-width:none;min-width:0;margin:0;padding:7px;color:var(--text);background:#0c1522;border:1px solid var(--line);border-radius:5px}
+.wifi-share-fields .wifi-check{flex-direction:row;align-items:center;gap:7px}
+.wifi-share-actions{display:flex;flex-wrap:wrap;gap:7px}
+.wifi-share-actions button{font-size:11px;padding:7px 10px}
+.wifi-share-code{align-self:center;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;min-width:0}
+#wifiQr{width:260px;height:260px;display:grid;place-items:center;background:white;padding:8px;border-radius:8px}
+#wifiQr:empty:after{content:'Wi-Fi QR code';color:#526274;font-size:14px}
+#wifiQr svg{display:block;width:100%;height:100%}
+#wifiQrName{overflow-wrap:anywhere;max-width:100%}
+#wifiShareStatus{margin:0;color:var(--accent);min-height:34px;overflow-wrap:anywhere}
+#wifiShareDialog>small{display:block;margin-top:14px;color:var(--muted);font-size:11px;line-height:1.4}
+@media(max-height:620px){#settingsDialog .settings-shell{grid-template-rows:30px auto minmax(0,1fr) 32px;gap:5px}#panel-cameras{grid-template-rows:auto minmax(0,1fr) 23px;gap:3px}#settingsDialog .settings-tabs{min-height:28px}#panel-cameras .settings-options{min-height:28px}#wifiShareDialog{padding:12px}.wifi-share-fields{gap:6px}#wifiQr{width:230px;height:230px}}
+@media(max-width:600px){.wifi-share-body{grid-template-columns:1fr}.wifi-share-code{justify-self:center}.wifi-share-body{gap:14px}}

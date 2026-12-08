@@ -41,6 +41,7 @@ namespace Iowo {
         private string ledDevice;
         private LocalServer server;
         private NetworkConfig network;
+        private Func<WifiShare.Catalogue> wifiNetworks=WifiShare.List;private Func<string,WifiShare.Details> wifiProfile=WifiShare.Read;
         private readonly DeviceStore devices;
         private SongLibrary songLibrary;
         private string loadedSongAccount;
@@ -130,6 +131,8 @@ namespace Iowo {
             if(args.Source!="https://studio.iowo.local/studio.html")return;
             try {
                 var message=Json.Decode(args.WebMessageAsJson);string type=Json.Text(message,"type");
+                if(type=="wifiNetworks"){string requestId=Json.Text(message,"requestId");var networks=await Task.Run(()=>wifiNetworks());Post(new{type="wifiNetworks",requestId,catalogue=networks});return;}
+                if(type=="wifiProfile"){string requestId=Json.Text(message,"requestId");try{string id=Json.Text(message,"id");var wifi=await Task.Run(()=>wifiProfile(id));Post(new{type="wifiProfile",requestId,details=wifi});}catch(Exception){Post(new{type="wifiError",requestId,message="Windows could not provide this network's details. Enter its Wi-Fi name and password manually."});}return;}
                 if(HandleBibleMessage(message))return;
                 if(await HandleSermonMessage(message))return;if(await HandleFacebookMessage(message))return;if(await HandleAudioMessage(message))return;
                 if(await HandleSuiteMessage(message))return;
@@ -157,7 +160,7 @@ namespace Iowo {
                 }else if(type=="ledFrame"){
                     int width=Convert.ToInt32(message["width"]),height=Convert.ToInt32(message["height"]),generation=Convert.ToInt32(message["generation"]);
                     Action acknowledge=()=>{if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>Post(new{type="ledFrameAck",generation})));}catch(InvalidOperationException){}};
-                    if(width<1||height<1||width>LedOutputForm.MaximumWidth||height>LedOutputForm.MaximumHeight){acknowledge();throw new ArgumentException("Invalid LED frame dimensions.");}
+                    if(width<1||height<1||width>LedOutputForm.MaximumWidth||height>LedOutputForm.MaximumHeight){acknowledge();throw new ArgumentException("Invalid Second Screen frame dimensions.");}
                     if(ledOutput!=null&&!ledOutput.IsDisposed)ledOutput.SubmitFrame(ledShared.Buffer,width,height,acknowledge);else acknowledge();
                 }else if(type=="ledRefresh"){
                     PostDisplays();
@@ -165,8 +168,8 @@ namespace Iowo {
                     if(ledOutput!=null)ledOutput.Close();
                 }else if(type=="ledStart"){
                     string id=Json.Text(message,"display");Screen target=null;foreach(var screen in Screen.AllScreens)if(!screen.Primary&&screen.DeviceName==id)target=screen;
-                    if(target==null)throw new InvalidOperationException("Connect an extended display and select it for the LED wall.");
-                    if(ledOutput!=null)ledOutput.Close();ledDevice=id;LedOutputWindow output=null;output=new LedOutputWindow(target.Bounds,()=>{if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(ledOutput==output){ledOutput=null;ledDevice=null;PostDisplays();}}));}catch(InvalidOperationException){}},root,error=>{if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{Post(new{type="error",message="LED output stopped: "+error});if(output!=null)output.Close();}));}catch(InvalidOperationException){}});ledOutput=output;ledWindows.Add(output);PostDisplays();
+                    if(target==null)throw new InvalidOperationException("Connect an extended display and select it for the Second Screen.");
+                    if(ledOutput!=null)ledOutput.Close();ledDevice=id;LedOutputWindow output=null;output=new LedOutputWindow(target.Bounds,()=>{if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(ledOutput==output){ledOutput=null;ledDevice=null;PostDisplays();}}));}catch(InvalidOperationException){}},root,error=>{if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{Post(new{type="error",message="Second Screen output stopped: "+error});if(output!=null)output.Close();}));}catch(InvalidOperationException){}});ledOutput=output;ledWindows.Add(output);PostDisplays();
                 }else if(type=="songList"){
                     PostSongs();
                 }else if(type=="backgroundList"){
@@ -298,10 +301,10 @@ namespace Iowo {
         public long PresentedFrames{get{return System.Threading.Interlocked.Read(ref presented);}}public string LastFrameError{get;private set;}
         public event Action<string> OutputError;
         [DllImport("kernel32.dll",EntryPoint="RtlMoveMemory")]private static extern void CopyMemory(IntPtr destination,IntPtr source,UIntPtr length);
-        public AcceleratedLedForm(Rectangle bounds,string folder){root=folder;Text="IOWO LED output";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;BackColor=Color.Black;AutoScaleMode=AutoScaleMode.None;ConfigureBounds(bounds);browser.Dock=DockStyle.Fill;Controls.Add(browser);Load+=async(s,e)=>await Initialize();}
+        public AcceleratedLedForm(Rectangle bounds,string folder){root=folder;Text="IOWO Second Screen output";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;BackColor=Color.Black;AutoScaleMode=AutoScaleMode.None;ConfigureBounds(bounds);browser.Dock=DockStyle.Fill;Controls.Add(browser);Load+=async(s,e)=>await Initialize();}
         public void ConfigureBounds(Rectangle bounds){Bounds=bounds;}
         private async Task Initialize(){try{var options=new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows");var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","led-webview-profile"),options);if(closing)return;await browser.EnsureCoreWebView2Async(environment);if(closing)return;buffer=environment.CreateSharedBuffer((ulong)LedOutputForm.MaximumBytes);var view=browser.CoreWebView2;view.SetVirtualHostNameToFolderMapping("led.iowo.local",Path.Combine(root,".state","render"),CoreWebView2HostResourceAccessKind.DenyCors);view.Settings.AreDefaultContextMenusEnabled=false;view.Settings.AreDevToolsEnabled=false;view.Settings.IsStatusBarEnabled=false;view.NewWindowRequested+=(s,e)=>e.Handled=true;view.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;view.NavigationStarting+=(s,e)=>{if(e.Uri!="https://led.iowo.local/led-output.html")e.Cancel=true;};view.WebMessageReceived+=(s,e)=>{if(e.Source!="https://led.iowo.local/led-output.html")return;var m=Json.Decode(e.WebMessageAsJson);string type=Json.Text(m,"type");if(type=="ready")view.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadOnly,"{}");else if(type=="bufferReady")ready=true;else if(type=="painted"&&Convert.ToInt32(m["sequence"])==sequence){busy=false;LastFrameError=Json.Text(m,"error");if(String.IsNullOrEmpty(LastFrameError))System.Threading.Interlocked.Increment(ref presented);else if(OutputError!=null)OutputError(LastFrameError);}else if(type=="close")Close();};browser.Source=new Uri("https://led.iowo.local/led-output.html");}catch(Exception error){LastFrameError=error.Message;if(!closing&&OutputError!=null)OutputError(LastFrameError);}}
-        public bool SubmitFrame(IntPtr source,int width,int height){if(!ready||busy||closing)return false;if(width<1||height<1||width>LedOutputForm.MaximumWidth||height>LedOutputForm.MaximumHeight)throw new ArgumentException("Invalid LED dimensions.");CopyMemory(buffer.Buffer,source,new UIntPtr((uint)checked(width*height*4)));busy=true;browser.CoreWebView2.PostWebMessageAsJson(Json.Encode(new{type="frame",width,height,sequence=++sequence}));return true;}
+        public bool SubmitFrame(IntPtr source,int width,int height){if(!ready||busy||closing)return false;if(width<1||height<1||width>LedOutputForm.MaximumWidth||height>LedOutputForm.MaximumHeight)throw new ArgumentException("Invalid Second Screen dimensions.");CopyMemory(buffer.Buffer,source,new UIntPtr((uint)checked(width*height*4)));busy=true;browser.CoreWebView2.PostWebMessageAsJson(Json.Encode(new{type="frame",width,height,sequence=++sequence}));return true;}
         protected override void Dispose(bool disposing){if(disposing){closing=true;ready=false;browser.Dispose();if(buffer!=null)buffer.Dispose();}base.Dispose(disposing);}
     }
     internal sealed class LedOutputForm : Form {
@@ -314,7 +317,7 @@ namespace Iowo {
         public int RenderWidth{get;private set;}public int RenderHeight{get;private set;}public int FrameInterval{get{return RenderWidth*RenderHeight>1920*1080?67:33;}}
         public static Size ResolutionFor(Rectangle bounds){int units=Math.Max(1,Math.Min(240,Math.Min(bounds.Width/16,bounds.Height/9)));return new Size(units*16,units*9);}
         public void ConfigureBounds(Rectangle bounds){var size=ResolutionFor(bounds);RenderWidth=size.Width;RenderHeight=size.Height;Bounds=bounds;}
-        public LedOutputForm(Rectangle bounds){Text="IOWO LED output";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;ConfigureBounds(bounds);BackColor=Color.Black;DoubleBuffered=true;KeyPreview=true;KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)Close();};}
+        public LedOutputForm(Rectangle bounds){Text="IOWO Second Screen output";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;ConfigureBounds(bounds);BackColor=Color.Black;DoubleBuffered=true;KeyPreview=true;KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)Close();};}
         public void UpdateFrame(IntPtr source,int width=FrameMailbox.Width,int height=FrameMailbox.Height){
             if(width<1||height<1||width>MaximumWidth||height>MaximumHeight)throw new ArgumentException("Invalid TV frame size.");
             if(frame.Width!=width||frame.Height!=height){frame.Dispose();frame=new Bitmap(width,height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);bytes=new byte[checked(width*height*4)];}

@@ -45,6 +45,19 @@ comments through a protected Meta API connection. Connecting your own permitted
 Live Video ID and token is still required; unavailable metrics remain labelled.
 See [Facebook setup and limitations](FACEBOOK_LIVE_SETUP.md).
 
+## Wi-Fi sharing and Second Screen
+
+**Settings > Camera settings > Share Wi-Fi** shows a local QR code for joining
+Wi-Fi before phone pairing. It uses the connected Windows Wi-Fi profile when
+available. On Ethernet, choose the router's saved Wi-Fi profile or enter its
+SSID/password manually. Windows may restrict saved password access; manual entry
+still works. The dialog clears its details and QR when closed. Sharing does not
+create a mobile hotspot or change the laptop's Ethernet configuration.
+
+The display output is labelled **Second Screen** for TVs, projectors and LED
+walls. Use **Show screen / Stop screen** and the existing output target controls.
+Saved scenes, remote pairing and output settings retain their existing IDs.
+
 ## Song Mode
 
 The upper workspace has **Preview** on the left and **Live** on the right.
