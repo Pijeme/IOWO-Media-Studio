@@ -33,8 +33,9 @@ namespace Iowo {
                 return true;
             }
             if(type=="suiteSave"||type=="suiteDelete"){string table=Json.Text(m,"table"),id=Json.Text(m,"id");if(table!="settings"&&table!="lyrics_presets"&&table!="scenes")throw new ArgumentException("Invalid settings category.");if(type=="suiteSave")Songs().PutRecord(table,id,m["value"]);else Songs().RemoveRecord(table,id);PostSuite();return true;}
+            if(type!=null&&type.StartsWith("sermonMedia",StringComparison.Ordinal))return await HandleSermonMedia(type,m);
             if(type=="suiteMediaFolder"||type=="mediaRefresh"){
-                if(mediaImport!=null){Post(new{type="mediaImport",running=true,message="A folder scan is already running."});return true;}
+                if(mediaImport!=null){Post(new{type="mediaImport",running=!sermonMediaBusy,message="A media scan is already running."});return true;}
                 string folder=null;
                 if(type=="suiteMediaFolder"){
                     if(SelectMediaFolder!=null)folder=SelectMediaFolder();else using(var picker=new FolderBrowserDialog{Description="Choose a background folder. Subfolders are included.",ShowNewFolderButton=false}){if(picker.ShowDialog(this)==DialogResult.OK)folder=picker.SelectedPath;}
@@ -71,6 +72,44 @@ namespace Iowo {
 
             var json=new System.Web.Script.Serialization.JavaScriptSerializer();foreach(var pending in library.SetlistOutbox(account)){var sent=json.Deserialize<Dictionary<string,object>>(json.Serialize(pending));var response=Account().Request("setlists/save",pending);if(response.ContainsKey("ok")&&Convert.ToBoolean(response["ok"]))library.ReceiveSetlist(account,(Dictionary<string,object>)response["setlist"],Convert.ToString(sent["mutation_id"]));else if(response.ContainsKey("current")&&response["current"] is Dictionary<string,object>)library.ReceiveSetlist(account,(Dictionary<string,object>)response["current"],"conflict");else throw new IOException("Setlist was not accepted.");}foreach(var remote in incoming)library.ReceiveSetlist(account,remote);
         }
+        // Dedicated media index; content-addressed playback copies are shared only at filesystem level.
+        private async Task<bool> HandleSermonMedia(string type,Dictionary<string,object> m){
+            var library=Songs();
+            if(mediaImport!=null){Post(new{type="sermonMediaImport",running=sermonMediaBusy,message="Wait for the current media scan, or cancel it first."});return true;}
+            if(type=="sermonMediaConverter"){
+                using(var picker=new OpenFileDialog{Title="Choose your separately installed FFmpeg executable",Filter="FFmpeg executable|ffmpeg.exe",CheckFileExists=true,Multiselect=false}){
+                    if(picker.ShowDialog(this)==DialogResult.OK){if(!String.Equals(Path.GetFileName(picker.FileName),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Choose ffmpeg.exe from a trusted FFmpeg installation.");library.PutRecord("settings","sermon-ffmpeg",new[]{new{path=Path.GetFullPath(picker.FileName)}});PostSuite();Post(new{type="sermonMediaImport",running=false,message="FFmpeg selected. Refresh or import video files before the service."});}
+                }return true;
+            }
+            var folders=SettingArray(library,"sermon-media-folders").ToList();var previous=SettingArray(library,"sermon-media");
+            if(type=="sermonMediaRemoveFolder"){
+                string id=Json.Text(m,"id");folders.RemoveAll(f=>Convert.ToString(f["id"])==id);var kept=new List<Dictionary<string,object>>();foreach(var item in previous){var ids=MediaRoots(item);ids.Remove(id);if(ids.Count==0)continue;item["folders"]=ids.ToArray();item["folder"]=ids.First();kept.Add(item);}library.PutRecord("settings","sermon-media-folders",folders.ToArray());library.PutRecord("settings","sermon-media",kept.ToArray());PostSuite();Post(new{type="sermonMediaImport",running=false,message="Removed from sermon media. Original files and cached live scenes remain."});return true;
+            }
+            string selectedId=null;
+            if(type=="sermonMediaFolder"){
+                string folder=null;using(var picker=new FolderBrowserDialog{Description="Choose a sermon media folder. Subfolders are included.",ShowNewFolderButton=false})if(picker.ShowDialog(this)==DialogResult.OK)folder=picker.SelectedPath;
+                if(String.IsNullOrEmpty(folder))return true;folder=Path.GetFullPath(folder);selectedId=MediaCatalog.Hash(folder.ToUpperInvariant());if(!folders.Any(f=>Convert.ToString(f["id"])==selectedId))folders.Add(new Dictionary<string,object>{{"id",selectedId},{"name",Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))},{"path",folder}});
+            }else if(type=="sermonMediaFiles"){
+                string[] paths;using(var picker=new OpenFileDialog{Title="Import sermon media",Filter="Images and video|*.png;*.jpg;*.jpeg;*.webp;*.mp4;*.webm;*.avi;*.mpeg;*.mpg;*.mpe;*.m4v;*.mov;*.mkv;*.wmv;*.flv;*.ts;*.m2ts;*.mts;*.3gp;*.vob;*.asf",Multiselect=true,CheckFileExists=true}){if(picker.ShowDialog(this)!=DialogResult.OK)return true;paths=picker.FileNames;}
+                selectedId="individual-files";var entry=folders.FirstOrDefault(f=>Convert.ToString(f["id"])==selectedId);if(entry==null){entry=new Dictionary<string,object>{{"id",selectedId},{"name","Imported files"},{"path",""},{"paths",new string[0]}};folders.Add(entry);}var all=((IList)entry["paths"]).Cast<object>().Select(Convert.ToString).Concat(paths.Select(Path.GetFullPath)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(all.Length>2000)throw new IOException("Choose at most 2,000 sermon files.");entry["paths"]=all;
+            }else if(type!="sermonMediaRefresh")return false;
+            if(folders.Count==0){Post(new{type="sermonMediaImport",running=false,message="Add sermon media files or folders first."});return true;}
+            var configured=SettingArray(library,"sermon-ffmpeg").FirstOrDefault();string ffmpeg=configured!=null&&configured.ContainsKey("path")?Convert.ToString(configured["path"]):null;
+            if(String.IsNullOrEmpty(ffmpeg)||!File.Exists(ffmpeg)){string bundledLocation=Path.Combine(root,"vendor","ffmpeg","bin","ffmpeg.exe");string standard=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"FFmpeg","bin","ffmpeg.exe");ffmpeg=File.Exists(bundledLocation)?bundledLocation:File.Exists(standard)?standard:null;}
+            sermonMediaBusy=true;mediaImport=new System.Threading.CancellationTokenSource();var current=mediaImport;var cancellation=current.Token;Post(new{type="sermonMediaImport",running=true,message="Preparing sermon media. Video conversion may take time; cancel if needed."});
+            try{
+                var merged=previous.ToDictionary(x=>Convert.ToString(x["id"]),x=>x);var serializer=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};int found=0,skipped=0,needs=0,failed=0;DateTime last=DateTime.MinValue;
+                string destination=Path.Combine(root,".state","render","media");
+                foreach(var folder in folders){string id=Convert.ToString(folder["id"]);if(selectedId!=null&&id!=selectedId)continue;var groups=new List<Tuple<string,string[]>>();if(id=="individual-files"){foreach(var group in ((IList)folder["paths"]).Cast<object>().Select(Convert.ToString).Where(File.Exists).GroupBy(Path.GetDirectoryName,StringComparer.OrdinalIgnoreCase))groups.Add(Tuple.Create(group.Key,group.ToArray()));}else{string dir=Convert.ToString(folder["path"]);if(Directory.Exists(dir))groups.Add(Tuple.Create(dir,(string[])null));else skipped++;}
+                    foreach(var group in groups){var scan=await Task.Run(()=>MediaCatalog.Scan(group.Item1,destination,(examined,indexed)=>{if((DateTime.UtcNow-last).TotalMilliseconds<400)return;last=DateTime.UtcNow;if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(ReferenceEquals(mediaImport,current))Post(new{type="sermonMediaImport",running=true,message="Sermon media: "+examined+" checked, "+indexed+" ready. Converting videos when needed…"});}));}catch(InvalidOperationException){}},cancellation,true,ffmpeg,group.Item2));found+=scan.Items.Length;skipped+=scan.Skipped;needs+=scan.NeedsConverter;failed+=scan.ConversionFailures;
+                        foreach(var item in scan.Items){var value=serializer.Deserialize<Dictionary<string,object>>(serializer.Serialize(item));string assetId=Convert.ToString(value["id"]);Dictionary<string,object> old;var ids=merged.TryGetValue(assetId,out old)?MediaRoots(old):new HashSet<string>();ids.Add(id);value["folders"]=ids.ToArray();value["folder"]=ids.First();merged[assetId]=value;}
+                    }
+                }
+                cancellation.ThrowIfCancellationRequested();if(merged.Count>2000)throw new IOException("The sermon media library supports up to 2,000 entries.");foreach(var item in merged.Values){string file=Path.GetFileName(new Uri(Convert.ToString(item["url"])).AbsolutePath);item["missing"]=!File.Exists(Path.Combine(destination,file));}library.PutRecord("settings","sermon-media",merged.Values.ToArray());library.PutRecord("settings","sermon-media-folders",folders.ToArray());if(ReferenceEquals(library,Songs()))PostSuite();Post(new{type="sermonMediaImport",running=false,message=found+" sermon files ready. "+(needs>0?needs+" need FFmpeg (choose Video decoder, then Refresh). ":"")+(failed>0?failed+" video conversions failed. ":"")+(skipped>0?skipped+" unavailable or oversized files skipped.":"")});
+            }catch(OperationCanceledException){Post(new{type="sermonMediaImport",running=false,message="Cancelled. Existing sermon library was kept."});}catch(Exception error){Post(new{type="sermonMediaImport",running=false,message="Sermon import failed: "+error.Message});}finally{current.Dispose();mediaImport=null;sermonMediaBusy=false;}return true;
+        }
+        private static HashSet<string> MediaRoots(Dictionary<string,object> item){object values;return item.TryGetValue("folders",out values)&&values is IList?new HashSet<string>(((IList)values).Cast<object>().Select(Convert.ToString)):new HashSet<string>(item.ContainsKey("folder")?new[]{Convert.ToString(item["folder"])}:new string[0]);}
+        private bool sermonMediaBusy;
         private System.Threading.CancellationTokenSource mediaImport;
         internal Func<string> SelectMediaFolder=null;
         private static Dictionary<string,object>[] SettingArray(SongLibrary library,string id){var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};foreach(var raw in library.Records("settings")){var record=json.Deserialize<Dictionary<string,object>>(json.Serialize(raw));if(Convert.ToString(record["id"])!=id)continue;var values=record["value"] as IList;if(values==null)return new Dictionary<string,object>[0];return values.Cast<object>().Select(x=>(Dictionary<string,object>)x).ToArray();}return new Dictionary<string,object>[0];}

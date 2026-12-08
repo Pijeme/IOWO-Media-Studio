@@ -135,3 +135,5 @@ body[data-workspace=sermon]>main{grid-template-rows:minmax(0,1fr) minmax(330px,5
 #presentationOptionsDialog{width:min(650px,calc(100vw - 30px))}
 #presentationOptionsDialog p{font-size:12px;line-height:1.6;color:#bad0e1}
 #presentationOptionsDialog #sermonPlaybackMode{max-height:none;flex-basis:100%}.presentation-options h3{flex-basis:100%;margin:6px 0 0;font-size:12px}
+/* Dedicated sermon media controls. */
+#sermonMediaPanel .sermon-row{flex-wrap:wrap}#sermonMediaPanel .sermon-row>input[type=search]{min-width:90px}#sermonMediaPanel .sermon-row>select{min-width:80px}#sermonMediaPanel .sermon-row>label{display:flex;gap:4px;align-items:center;min-width:0}#sermonMediaPanel #sermonMediaList{min-height:58px}#sermonMediaPanel [aria-pressed=true]{background:#164d43;border-color:#67e4c2}
