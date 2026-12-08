@@ -196,6 +196,34 @@ internal Windows camera and data paths. The webcam is named **IOWO Virtual
 Camera**. Build tools and the WebView2 SDK are downloaded by the dependency
 script and are excluded from the repository.
 
+## Camera frames and sermon media
+
+In Settings → Scenes & backgrounds choose the default frame style for new
+camera layers (Soft Glow unless explicitly changed). Existing saved scenes keep
+their original style. In Scene Editor → Layer Properties each camera has a
+separate style, effect intensity, border color, feather or glow control, and
+Reset camera frame. The frame remains rectangular apart from optional rounding.
+
+Sermon → Media has its own folder/file index, independent of Backgrounds.
+Import media before a service. MP4 and WebM can play directly when WebView2
+supports their codecs. For AVI, MPEG, MKV, MOV, WMV, FLV and other containers,
+select a trusted separately installed ffmpeg.exe using Video decoder, then
+Refresh. Converted playback copies use H.264/AAC MP4; originals are retained.
+An unsupported or failed import reports its status instead of taking a broken
+file live.
+
+For live sermon-video sound, first connect the Live audio mixer to a real
+input, enable its approved virtual audio output (for example VB-CABLE), and
+unmute the master. In Facebook select that virtual recording endpoint as the
+microphone. The live video follows its own volume, mute and playback controls
+and the existing broadcast master processing; Preview is silent. Test
+play/pause, seek, mute, scene changes and the recorded broadcast sound before
+using this in a service.
+
+Full Media Studio starts the installed virtual camera automatically; Presentation
+Only stops it. A failed or timed-out camera operation exposes the appropriate
+retry button.
+
 ## Verification
 
 After building, run `build\ProtocolTests.exe` and `build\BrowserTests.exe`.

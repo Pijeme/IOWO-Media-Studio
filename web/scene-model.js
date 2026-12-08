@@ -4,6 +4,8 @@ window.IOWOSceneModel=(()=>{
  const color=(v,f='#ffffff')=>/^#[a-f0-9]{6}$/i.test(v)?v:f;
  const edgeStyles=[['plain','Plain Box'],['soft-glow','Soft Glow'],['feathered','Feathered Edge'],['rounded-glow','Rounded Glow'],['paint-splash','Paint Splash'],['brush-stroke','Brush Stroke'],['bevel','Elegant Bevel']];
  const validEdge=v=>edgeStyles.some(([id])=>id===v)?v:'plain';
+ const defaultCameraEdge=v=>edgeStyles.some(([id])=>id===v)?v:'soft-glow';
+ function applyCameraFrameDefault(l,v){return setCameraEdge(l,defaultCameraEdge(v));}
  function resetCameraFrame(l){Object.assign(l,{edgeStyle:'plain',edgeFeather:24,edgeGlow:14,edgeIntensity:.75,border:0,borderColor:'#ffffff',radius:0});return l;}
  function setCameraEdge(l,v){l.edgeStyle=validEdge(v);return l;}
  const kinds=['empty','camera','image','video','color','text','scripture','powerpoint'];
@@ -24,7 +26,7 @@ window.IOWOSceneModel=(()=>{
  function renderLayers(scene,output='facebook'){const layers=scene?.layers||[],content=scene?.presentationContent;return layers.map(l=>{if(content&&l.id===scene.presentationArea)return {...l,kind:content.kind,source:content.source,mediaSnapshot:content.mediaSnapshot,mediaName:content.mediaName,loop:false,muted:content.muted!==false,mediaAudio:!!content.mediaAudio,volume:content.volume??.8,playing:content.playing!==false};const bg=scene.scriptureAreas?.[output]===l.id&&l.scriptureBackground;if(bg)return {...l,...bg,fit:'fill',left:0,right:0,top:0,bottom:0,zoom:1,loop:true,muted:true,playing:true};return l;});}
  function pruneAssignments(scene){const ids=new Set(scene.layers.map(l=>l.id));for(const output of ['facebook','led']){if(scene.lyricsAreas&&!ids.has(scene.lyricsAreas[output]))scene.lyricsAreas[output]='whole';if(scene.scriptureAreas&&!ids.has(scene.scriptureAreas[output]))scene.scriptureAreas[output]=null;}if(!ids.has(scene.presentationArea)){scene.presentationArea=null;scene.presentationContent=null;}return scene;}
  function remapAssignments(scene,ids){for(const output of ['facebook','led']){scene.lyricsAreas[output]=ids.get(scene.lyricsAreas[output])||'whole';if(scene.scriptureAreas)scene.scriptureAreas[output]=ids.get(scene.scriptureAreas[output])||null;}scene.presentationArea=ids.get(scene.presentationArea)||null;if(!scene.presentationArea)scene.presentationContent=null;}
- return {edgeStyles,validEdge,resetCameraFrame,setCameraEdge,renderLayers,pruneAssignments,remapAssignments,clone,layer,normalize,normalizeLayer,layout,presets,create,exportScene,importScene,History,snap,resize,snapLayout,number,crop};
+ return {edgeStyles,validEdge,defaultCameraEdge,applyCameraFrameDefault,resetCameraFrame,setCameraEdge,renderLayers,pruneAssignments,remapAssignments,clone,layer,normalize,normalizeLayer,layout,presets,create,exportScene,importScene,History,snap,resize,snapLayout,number,crop};
 })();
 window.IOWOSceneEngine=(()=>{
  const providers=new Map(),cameraFrames=new Map();

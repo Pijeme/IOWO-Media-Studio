@@ -258,7 +258,7 @@ namespace Iowo {
             string installed=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"IOWO Live Studio","IOWOCamera.exe");
             string helper=File.Exists(installed)?installed:Path.Combine(root,"build","IOWOCamera.exe");
             var info=new ProcessStartInfo(helper,command){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
-            using(var process=Process.Start(info)){string text=process.StandardOutput.ReadToEnd()+process.StandardError.ReadToEnd();process.WaitForExit();return Tuple.Create(process.ExitCode,text);}
+            using(var process=Process.Start(info)){var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();if(!process.WaitForExit(15000)){try{process.Kill();process.WaitForExit(2000);}catch{}return Tuple.Create(1,"Virtual camera helper timed out. Retry the operation.");}process.WaitForExit();return Tuple.Create(process.ExitCode,stdout.GetAwaiter().GetResult()+stderr.GetAwaiter().GetResult());}
         });}
         protected override void WndProc(ref Message message) {
             if(message.Msg==0x0312 && rendererReady){int camera=message.WParam.ToInt32()-100;if(camera>=0 && camera<=DeviceStore.Capacity)Post(new{type="switch",camera=camera});}
