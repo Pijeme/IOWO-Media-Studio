@@ -13,14 +13,13 @@
  for(const id of ['sermonPreviousSlide','sermonTakeSlide','sermonNativeStart'])$(id).parentElement.classList.add('presentation-legacy-transport');
  transport.querySelectorAll('.sermon-row')[1].appendChild($('sermonReturnSlide'));
  const options=document.createElement('dialog');options.className='sermon-dialog';options.id='presentationOptionsDialog';
- options.innerHTML='<div class="dialog-heading"><h2>Presentation options</h2><button id="closePresentationOptions">Close</button></div><p>Slide images prepare Preview. Start PowerPoint to preserve the original animations, transitions and embedded videos, then use Take Live above Preview.</p><div id="presentationAdvanced" class="presentation-options"></div>';
+ options.innerHTML='<div class="dialog-heading"><h2>Presentation options</h2><button id="closePresentationOptions">Close</button></div><p>Click a slide or use Previous / Next to show it live immediately. Start PowerPoint for original animations, transitions and embedded videos. Take Live is for background and scene changes.</p><div id="presentationAdvanced" class="presentation-options"></div>';
  document.body.appendChild(options);
  const advanced=$('presentationAdvanced');
  for(const id of ['sermonRescan','sermonRescanSlide','sermonRemovePresentation','sermonAnimated'])advanced.appendChild($(id));
  $('sermonAnimated').textContent='Prepare timed video';
  const notes=document.createElement('h3');notes.textContent='Import / compatibility notes';advanced.append(notes,$('sermonPlaybackMode'));
  const playbackNote=document.createElement('p');playbackNote.className='sermon-note';library.appendChild(playbackNote);
- advanced.appendChild($('sermonSlidesInstant').parentElement);
  const verseToggle=document.createElement('label');verseToggle.innerHTML='<input id="presentationShowVerseList" type="checkbox"> Show prepared Verse List beside slides';advanced.appendChild(verseToggle);
  const verseColumn=$('sermonVerseListTitle').closest('.sermon-column');
  function layout(){const visible=panel.dataset.content!=='powerpoint'||$('presentationShowVerseList').checked;verseColumn.hidden=!visible;panel.classList.toggle('presentation-with-list',!visible?false:$('presentationShowVerseList').checked);}
@@ -38,11 +37,11 @@
   $('presentationStart').hidden=!animation||native;$('presentationStart').disabled=$('sermonNativeStart').disabled;
   $('presentationStart').textContent=n.running&&!n.ready?'Opening PowerPoint…':'Start PowerPoint';
   $('presentationEnd').hidden=!n.running;
-  playbackNote.textContent=native?'Original PowerPoint player · animations, transitions and embedded video.':p?'Static images in Preview. Choose PowerPoint for original animations.':'Import PowerPoint, PDF or a sermon image.';
+  playbackNote.textContent=native?'Original PowerPoint player · animations, transitions and embedded video.':p?'Slides change live immediately. Choose PowerPoint for original animations.':'Import PowerPoint, PDF or a sermon image.';
   $('presentationPosition').textContent=!p?'No presentation selected':native?'Slide '+n.slide+' / '+p.slides.length+' · Build '+n.click+' / '+n.clicks:'Slide '+(S.slideIndex()+1)+' / '+p.slides.length;
   $('presentationPrevious').disabled=!p||(native?false:$('sermonPreviousSlide').disabled);
   $('presentationNext').disabled=!p||(native?false:$('sermonNextSlide').disabled);
-  $('presentationHint').textContent=native?'Previous / Next advances original builds and transitions. Click a thumbnail to jump to a slide.':animation?'Start PowerPoint, then Take Live above Preview. Office PowerPoint must be installed.':'Click a thumbnail to prepare Preview. Use Take Live above Preview to publish.';
+  $('presentationHint').textContent=native?'Previous / Next advances original builds and transitions. Click a thumbnail to jump to a slide.':animation?'Start PowerPoint to show it live with original animations. Office PowerPoint must be installed.':'Click a thumbnail or use Previous / Next to change the live slide immediately.';
  }
  $('presentationPlayback').onchange=()=>{const {native}=state();if($('presentationPlayback').value==='images'){if(native){S.status('End PowerPoint before switching to slide images. The live frame is preserved.');$('presentationPlayback').value='native';}else if(S.presentation())S.stageSlide(S.slideIndex());}refresh();};
  $('presentationStart').onclick=()=>$('sermonNativeStart').click();$('presentationEnd').onclick=()=>$('sermonNativeStop').click();

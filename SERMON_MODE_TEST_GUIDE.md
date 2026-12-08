@@ -53,14 +53,20 @@ resolution, up to 4K, with a bounded cache shared by the existing scene engine.
 
 ## PowerPoint, animation and transitions
 
+Take Live remains for backgrounds, scene layouts and prepared media. Slide
+progression preserves each output's live framing and layers; it does not publish
+unrelated background edits waiting in Preview.
+
 1. Open **Sermon → PowerPoint → Import** and select PPTX, PPT, PDF or an image.
 2. Import makes a private local copy, renders pages and scans references offline.
    Progress and cancellation are shown. Existing Program output continues.
-3. Select a presentation and a slide thumbnail. Take visual live publishes it.
-   **Advance static slides live** enables immediate static-slide navigation.
+3. Click a presentation or a slide thumbnail to show it live immediately.
+   Previous / Next, Page Up / Down and Presentation Remote slide navigation also
+   change the selected output directly. No Take Live or advance-live option is needed.
 4. For original click-triggered animations and transitions, choose
-   **Native animations / builds**, wait for Preview, then **Take visual live**.
-   **Build → / ← Build** controls original PowerPoint animation builds and slide
+   **PowerPoint · animations** playback and click **Start PowerPoint**. The first
+   ready frame appears live automatically. **Next / Previous** controls original
+   PowerPoint animation builds and slide
    transitions. Slide buttons jump to a specific slide. Play/Pause controls the
    native show. Native mode uses manual slide advancement; automatic effects
    within each slide still use the presentation's animation sequence. Previous
@@ -71,10 +77,11 @@ resolution, up to 4K, with a bounded cache shared by the existing scene engine.
    picture until another visual is published. Return to slide clears Scripture
    and restores the retained presentation composition after a temporary visual
    change, without restarting the native session or resetting its current build.
-6. Browsing another presentation prepares that file without controlling the native
-   deck already live. Select the running presentation to use its Build controls.
+6. Clicking another presentation shows its slides immediately without controlling
+   the previous native deck. Select the running presentation to use its Build controls.
    Recently opened presentations appear first in the library.
-7. **Animated playback** is a separate rendered-video option. It follows recorded
+7. **Options > Prepare timed video** is a separate rendered-video option. Use
+   Take Live above Preview to publish the prepared video. It follows recorded
    timings; slides without timings use the export default. It does not provide
    original click-by-click animation builds. Static PDF/images have no animation.
 

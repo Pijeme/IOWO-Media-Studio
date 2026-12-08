@@ -69,11 +69,12 @@ window opens maximized every time.
 The **Sermon** workspace includes offline NIV, CEBOCB and TCB, categorized book
 navigation, reference/keyword search, verse ranges, immediate Scripture display,
 persistent Verse Lists, Scripture styles/presets, scene panels, PowerPoint/image/PDF
-import, offline OCR and detected-reference Preview controls. Native PowerPoint
+import, offline OCR and detected-reference Preview controls. Clicking a slide or
+using Previous / Next updates live output immediately, like lyrics. Native PowerPoint
 playback preserves original click-triggered builds and slide transitions through
 Windows GPU capture; installed Microsoft PowerPoint is required. A separate
-animated-video option follows recorded timings. The existing virtual camera and
-LED pipeline are retained. Private Bible datasets and imported sermon materials
+animated-video option follows recorded timings. Background and scene changes
+still use Take Live. The existing virtual camera and Second Screen pipeline are retained. Private Bible datasets and imported sermon materials
 are not included in public builds. Read the [operator test guide](SERMON_MODE_TEST_GUIDE.md)
 and [Bible source audit](SERMON_FOUNDATION.md).
 The complete Song workspace includes searchable offline lyrics, automatic section
