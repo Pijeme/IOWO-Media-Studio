@@ -17,3 +17,5 @@
 .background-card .resource-key{left:4px;right:auto;pointer-events:none}.background-card:has(.locate-background) .resource-key{top:26px}.scene-source-card .resource-key{pointer-events:none}
 
 .content-assignment{border:1px solid #37536a;border-radius:8px;padding:8px 10px;margin:10px 0 4px;min-width:0}.content-assignment legend{padding:0 6px;color:#bcd9ea;font-weight:600;font-size:12px}.content-assignment small{display:block;color:#a8bfd2;margin-top:6px}.content-assignment button[aria-pressed=true]{background:#1b6156;border-color:#6bdab9}.content-assignment[hidden]{display:none!important}
+
+#scripturePanelBackground{margin-top:8px;padding-top:8px;border-top:1px solid #37536a}#scripturePanelBackground[hidden],#scripturePanelBackground [hidden]{display:none!important}#scripturePanelBackground .visual-tools{display:flex;flex-wrap:wrap;align-items:end;gap:8px}#scripturePanelAsset{max-width:340px}#scripturePanelBackground label{display:flex;flex-direction:column;gap:3px}
