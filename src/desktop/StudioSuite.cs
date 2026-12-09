@@ -53,13 +53,13 @@ namespace Iowo {
             if(category=="verse_lists"||category=="scripture_presets"||category=="scripture_settings"){if(deleted)sermon.Remove(table,id);else sermon.Put(table,id,value);}
             else{if(deleted)library.RemoveRecord(table,id);else library.PutRecord(table,id,value);}
         }
-        private async Task<string> SyncPortableWorkspace(){
+        private async Task<string> SyncPortableWorkspace(string resolutionCategory=null,string resolutionId=null,string resolutionChoice=null){
             var library=Songs();var sermon=Sermons();string account=library.WorkAccount;
             if(account.Length==0)throw new InvalidOperationException("Activate a church account first.");
             string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(account))).Replace("-","");
             string folder=Path.Combine(root,".state","accounts",key);Directory.CreateDirectory(folder);
             string ledgerPath=Path.Combine(folder,"portable-sync.db");
-            int updated=0,conflicts=0;
+            int updated=0,conflicts=0;var conflictRows=new List<object>();
             using(var ledger=new SqliteDatabase(ledgerPath)){
                 ledger.Execute("CREATE TABLE IF NOT EXISTS baseline(category TEXT,id TEXT,version INTEGER NOT NULL,fingerprint TEXT NOT NULL,deleted INTEGER NOT NULL,PRIMARY KEY(category,id))");
                 foreach(string category in portableCategories){
@@ -82,7 +82,11 @@ namespace Iowo {
                         bool localChanged=known?(exists==(prior[3]=="1")||lf!=prior[2]):exists;
                         bool remoteChanged=known?version!=Int32.Parse(prior[1]):hasRemote;
                         if(exists==!remoteDeleted&&lf==rf){ledger.Execute("INSERT OR REPLACE INTO baseline VALUES(?,?,?,?,?)",category,id,version.ToString(),lf,exists?"0":"1");continue;}
-                        if(localChanged&&remoteChanged){conflicts++;continue;}
+                        if(localChanged&&remoteChanged){
+                            if(category==resolutionCategory&&id==resolutionId&&resolutionChoice=="local"){remoteChanged=false;}
+                            else if(category==resolutionCategory&&id==resolutionId&&resolutionChoice=="online"){localChanged=false;}
+                            else{conflicts++;conflictRows.Add(new{category,id,localDeleted=!exists,onlineDeleted=remoteDeleted,local=exists?PortableClean(value):null,online=remoteDeleted?null:online["value"],version});continue;}
+                        }
                         if(remoteChanged){
                             // Re-read local record after network awaits before applying a remote change.
                             var currentRows=audio?await engine.OnOwner(()=>engine.PortableAudioRows(category)):PortableRows(library,sermon,category);var current=currentRows.Select(PortableObject).FirstOrDefault(x=>Convert.ToString(x["id"])==id);
@@ -98,12 +102,12 @@ namespace Iowo {
                     }
                 }
             }
-            return "Portable workspace synchronized: "+updated+" changes; "+conflicts+" conflicting records left unchanged on both devices. Media files remain local.";
+            Post(new{type="workspaceConflicts",records=conflictRows});return "Portable workspace synchronized: "+updated+" changes; "+conflicts+" conflicting records left unchanged on both devices. Media files remain local.";
         }
         private async Task<bool> HandleSuiteMessage(Dictionary<string,object> m){string type=Json.Text(m,"type");
-            if(type=="workspaceSync"){
+            if(type=="workspaceSync"||type=="workspaceResolve"){
                 if(songSyncRunning||setlistSyncRunning){Post(new{type="suiteStatus",message="Another synchronization is running."});return true;}
-                songSyncRunning=true;try{Post(new{type="suiteStatus",message="Synchronizing portable workspace…"});string result=await SyncPortableWorkspace();if(!closing){PostSongs();PostSuite();PostSermon();await PostAudio();var engine=Audio();Post(new{type="audioOverlayPresets",presets=await engine.OnOwner(()=>engine.OverlayPresets())});Post(new{type="suiteStatus",message=result});}}catch(Exception error){if(!closing)Post(new{type="suiteStatus",message="Workspace sync stopped. Local records are retained. "+error.Message});}finally{songSyncRunning=false;}return true;
+                songSyncRunning=true;try{Post(new{type="suiteStatus",message="Synchronizing portable workspace…"});string category=type=="workspaceResolve"?Json.Text(m,"category"):null,id=type=="workspaceResolve"?Json.Text(m,"id"):null,choice=type=="workspaceResolve"?Json.Text(m,"choice"):null;if(type=="workspaceResolve"&&(!portableCategories.Contains(category)||String.IsNullOrEmpty(id)||!PortableId(category,id)||(choice!="local"&&choice!="online")))throw new ArgumentException("Invalid conflict resolution.");string result=await SyncPortableWorkspace(category,id,choice);if(!closing){PostSongs();PostSuite();PostSermon();await PostAudio();var engine=Audio();Post(new{type="audioOverlayPresets",presets=await engine.OnOwner(()=>engine.OverlayPresets())});Post(new{type="suiteStatus",message=result});}}catch(Exception error){if(!closing)Post(new{type="suiteStatus",message="Workspace sync stopped. Local records are retained. "+error.Message});}finally{songSyncRunning=false;}return true;
             }
             if(type=="hardwareAssessment"){Post(HardwareSnapshot());return true;}
             if(type=="hardwareReport"){using(var picker=new SaveFileDialog{Title="Export hardware diagnostics",Filter="JSON (*.json)|*.json",FileName="IOWO-hardware-report.json"}){if(picker.ShowDialog(this)==DialogResult.OK){File.WriteAllText(picker.FileName,Json.Encode(new{hardware=HardwareSnapshot(),assessment=m.ContainsKey("assessment")?m["assessment"]:null,createdUtc=DateTime.UtcNow.ToString("o")}));Post(new{type="hardwareReportSaved",message="Hardware report saved."});}}return true;}
