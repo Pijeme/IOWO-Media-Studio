@@ -39,3 +39,33 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .audio-active-preset{padding:7px 10px;border:1px solid #3a8e79;background:#123b33;border-radius:5px;color:#a8ffe4!important;font-weight:600}.audio-processing>label{display:flex;gap:10px;align-items:center;font-size:12px}.audio-processing>label>select{flex:1;min-width:0}
 
 .headphone-volume-heading{display:flex;align-items:center;justify-content:space-between;gap:3px}.headphone-volume-heading button{font-size:8px;padding:0 3px!important;min-height:14px}#laptopListenUnity{color:#a8f5dd}
+/* Compact mixer: fixed narrow strips plus one selected-channel processor. */
+.audio-channels{display:flex;flex:1 1 auto;align-items:stretch;gap:4px;overflow:auto;min-width:0}
+.audio-channels .audio-strip{flex:0 0 63px;width:63px;min-width:63px;padding:3px;gap:3px}
+.audio-strip.audio-selected{outline:1px solid #65e4ca;outline-offset:-2px;background:#1c3d42}
+.audio-strip .audio-strip-name{font-size:9px!important;white-space:normal;line-height:11px;height:30px;padding:2px!important;overflow:hidden}
+.audio-strip .audio-fader-area{gap:3px;min-height:35px}
+.audio-strip .audio-vu{width:10px;flex:none}.audio-strip .audio-fader{width:24px!important}
+.audio-strip .audio-switches{gap:2px}.audio-strip .audio-switches button{font-size:8px;min-height:20px;padding:2px 0}
+.audio-strip .audio-db{font-size:9px;line-height:16px;height:20px}
+.audio-db{display:block;text-align:center;background:#0b1623;border:1px solid #384b61;border-radius:4px;color:#dbeaf7;font-variant-numeric:tabular-nums}
+.audio-processor-side{flex:0 0 202px;min-width:202px;overflow:auto;padding:6px;border:1px solid #426c70;border-top:3px solid #68dbc3;border-radius:6px;background:linear-gradient(#1a303b,#101f2a);display:flex;flex-direction:column;gap:5px}
+.side-heading{font-size:10px;letter-spacing:.04em;color:#8fdfd2}.side-selected{font-size:11px;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e9fcff}
+.side-tabs{display:flex;flex-wrap:wrap;gap:3px}.side-tabs button{flex:1;font-size:9px;padding:4px 3px;min-width:28px}.side-tabs button[aria-pressed=true],.side-bypass[aria-pressed=true],.master-select[aria-pressed=true]{background:#18594f!important;border-color:#63ddc5!important;color:#d6fff1!important}
+.side-knobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.side-knobs label{font-size:9px;line-height:12px;margin:0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.side-bypass,.side-actions button,.side-preset{font-size:10px;padding:4px;min-width:0}.side-actions{display:flex;gap:4px}.side-actions button{flex:1}.side-preset{width:100%;background:#101c2a;color:#e1f2f4}
+.audio-form .audio-knob-label{align-items:center;text-align:center;gap:5px;padding:7px 3px;border:1px solid #2d4658;border-radius:7px;background:linear-gradient(#192b3a,#10202e);min-width:0}
+.audio-knob-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.audio-knob-dial{position:relative;width:70px;height:70px;border-radius:50%;background:conic-gradient(from 225deg,#57dbc2 0deg var(--knob-fill,0deg),#344b5a var(--knob-fill,0deg) 270deg,transparent 270deg 360deg);box-shadow:0 2px 5px #0006}
+.audio-knob-dial:before{content:"";position:absolute;inset:4px;border-radius:50%;background:#101c27}
+.audio-knob-face{position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle at 35% 24%,#536372 0%,#303d49 32%,#192530 68%,#111b24 100%);border:1px solid #6d818e;box-shadow:inset 0 1px 2px #b7c6cf55,0 3px 5px #000a;transform:rotate(var(--knob-angle,-135deg))}
+.audio-knob-indicator{position:absolute;top:5px;left:calc(50% - 1.5px);width:3px;height:15px;background:#c9fff1;border-radius:2px;box-shadow:0 0 4px #5ae4ca88}
+.audio-form .audio-knob-input,.side-knobs .audio-knob-input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:ns-resize;touch-action:none;margin:0;padding:0}
+.audio-knob-dial:focus-within{outline:2px solid #83e7d2;outline-offset:2px}
+.audio-knob-value{font:11px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;min-width:42px;border:1px solid #324b60;background:#07141e;border-radius:4px;padding:2px;color:#d1f9ed;text-align:center}
+.side-knobs .audio-knob-dial{width:40px;height:40px}.side-knobs .audio-knob-dial:before{inset:2px}.side-knobs .audio-knob-face{inset:4px}.side-knobs .audio-knob-indicator{top:3px;height:8px;width:2px;left:calc(50% - 1px)}.side-knobs .audio-knob-wrap{gap:2px}.side-knobs .audio-knob-value{font-size:9px;padding:1px}
+.audio-console .audio-media{flex:0 0 86px;min-width:86px;border-color:#44897d;background:#183438}
+.audio-media>strong{color:#8de9d4}.audio-media #mediaLevelText{font-size:9px;line-height:12px;color:#a4d7cf;text-align:center}.audio-media .audio-db{color:#a4efdb}.audio-media .audio-fader-area{min-height:30px;gap:4px}.audio-media .audio-fader{width:25px!important}
+.audio-console #audioMaster{flex:0 0 122px;min-width:122px}.master-select{font-weight:700;color:#f3d382!important}
+@media(max-width:1100px){.audio-processor-side{flex-basis:172px;min-width:172px}.audio-console #audioMaster{flex-basis:110px;min-width:110px}.audio-console .audio-media{flex-basis:76px;min-width:76px}}
+@media(max-height:650px){.audio-processor-side{padding:4px;gap:3px}.side-knobs .audio-knob-dial{width:33px;height:33px}.side-knobs .audio-knob-value{font-size:8px}.audio-strip .audio-strip-name{height:24px}.audio-media .audio-fader-area{min-height:22px}}

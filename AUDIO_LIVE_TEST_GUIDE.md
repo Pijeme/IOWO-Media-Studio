@@ -155,3 +155,21 @@ Custom driver work is stopped. Use standard VB-CABLE; see
 Automated checks cover actual local TLS transport with synthetic phones and audio,
 source/session rejection, microphone consent and cancellation using browser mocks,
 plus the native mixer. They do not substitute for real iPhone/Android testing.
+## Compact mixer and stronger effects
+
+Select a channel by clicking its name. The side panel provides Input (trim and
+pan), EQ, compressor, gate and FX controls. Click Broadcast Master to edit
+master processing. Full controls opens the detailed processor; drag the rotary
+knob up/down, use arrow keys or a focused mouse wheel, or double-click to enter
+an exact value. Shift while dragging gives finer adjustment.
+
+Existing profiles keep their saved settings. Re-select the updated worship
+vocal send and master worship ambience presets for a stronger effect, or use
+Deep hall. The new stereo reverb has adjustable decay and damping. Choose
+Voice — clarity / strong for more pronounced EQ and compression, and adjust
+threshold to actual input level. Keep the limiter enabled. Gain reduction
+meters show compression before makeup gain.
+
+Sermon Media has its own stereo meter, fader and mute next to Broadcast Master.
+It controls routed live video audio before the master processors; microphone
+levels are independent. The master fader/mute still controls the complete mix.
