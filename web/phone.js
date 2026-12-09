@@ -54,7 +54,7 @@ async function setCameraZoom(value){
 async function applyCapture(value){const next=normalize(value),previous=capture;capture=next;saved('capture',JSON.stringify(capture));if(!running||!stream)return;
   try{
     if(previous.facingMode!==next.facingMode){stream.getTracks().forEach(t=>t.stop());const replacement=await acquire();if(!running){replacement.getTracks().forEach(t=>t.stop());return;}stream=replacement;$('localVideo').srcObject=stream;const sender=pc?.getSenders().find(s=>s.track?.kind==='video');if(sender)await sender.replaceTrack(stream.getVideoTracks()[0]);await $('localVideo').play();}
-    else if(previous.resolution!==next.resolution)await stream.getVideoTracks()[0].applyConstraints(constraints());
+    else if(previous.resolution!==next.resolution||previous.frameRate!==next.frameRate)await stream.getVideoTracks()[0].applyConstraints(constraints());
     for(const sender of pc?.getSenders()||[])if(sender.track)await tune(sender);
   }catch(error){status('Camera setting could not be applied: '+error.message,true);}finally{reportCameraZoom();}
 }
