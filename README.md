@@ -255,3 +255,7 @@ reference width is measured for the actual book, verse range and translation.
 Existing presets without reference artwork continue to use the original display.
 The Area selector lists only visible scene panels; when no panel is selected,
 existing whole-output/automatic rendering remains in effect internally.
+
+## Church distribution installer
+
+See [release packaging and first-run setup](DISTRIBUTION_SETUP.md). The package includes the authorized offline Bible database, not private song or account data. The Windows 10 webcam backend remains unimplemented.

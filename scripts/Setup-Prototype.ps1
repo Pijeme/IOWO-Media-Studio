@@ -1,4 +1,4 @@
-param([string]$Address,[switch]$PresentationOnly)
+param([string]$Address,[switch]$PresentationOnly,[switch]$DeferVBCable,[switch]$SkipNetwork)
 $ErrorActionPreference='Stop'
 $os=Get-CimInstance Win32_OperatingSystem
 $build=[int]$os.BuildNumber
@@ -13,13 +13,15 @@ Write-Host ('Windows build: '+$build+' | '+$cpu.Name+' | '+$ram+' GB RAM | '+$co
 Write-Host ('Graphics: '+$gpu+' | Free storage: '+[Math]::Round($disk.AvailableFreeSpace/1GB,1)+' GB')
 Write-Host ('Recommended settings (optional): '+$profile)
 if($build -lt 22000){Write-Warning 'Windows 10: IOWO virtual webcam is not available yet. Presentation, audio and local camera workflows can still be used.'}
-$skipNetwork=$PresentationOnly.IsPresent
+Write-Host 'PHONE CAMERAS: Connect this laptop to the router using an Ethernet LAN cable. Connect phones to the SAME router Wi-Fi (not guest Wi-Fi or mobile data). Without LAN, you can still use local presentations.' -ForegroundColor Cyan
+$skipNetwork=$PresentationOnly.IsPresent -or $SkipNetwork.IsPresent
 if(!$skipNetwork){try{& "$PSScriptRoot\Setup-Network.ps1" -Address $Address}catch{Write-Warning ('Phone network setup was skipped: '+$_.Exception.Message);$skipNetwork=$true}}
 $script=Join-Path $PSScriptRoot 'Complete-Install.ps1'
 $operatorSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $installArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$script+'"'),'-OperatorSid',$operatorSid)
 if($skipNetwork){$installArgs+='-SkipNetwork'}
 if($PresentationOnly){$installArgs+='-SkipCamera'}
+if($DeferVBCable){$installArgs+='-DeferVBCable'}
 $install=Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList $installArgs
 if($install.ExitCode -ne 0){throw 'Windows installation did not complete. See .state\install.log.'}
 Write-Output 'Setup complete. Double-click Launch.cmd, then connect your phones.'
