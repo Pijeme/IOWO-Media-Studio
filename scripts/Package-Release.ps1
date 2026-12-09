@@ -1,5 +1,5 @@
 # Run on the maintainer's Windows computer after a successful full build.
-param([string]$BibleDatabase,[switch]$AuthorizedBibleDistribution,[string]$OutputDirectory)
+param([string]$BibleDatabase,[switch]$AuthorizedBibleDistribution,[string]$OutputDirectory,[switch]$AuthorizedVBCableRedistribution)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if(!$AuthorizedBibleDistribution){throw 'Confirm redistribution rights for every included Bible translation with -AuthorizedBibleDistribution.'}
@@ -28,13 +28,41 @@ try{
     }
     Include-File 'offline-bible\bible.db' $BibleDatabase
     foreach($name in @('LICENSE.txt','LICENSE','ThirdPartyNotices.txt','ThirdPartyNotices','NOTICE.txt')){foreach($dir in @('vendor\webview2','vendor\naudio\NAudio.Core','vendor\naudio\NAudio.Asio','vendor\naudio\NAudio.Wasapi','vendor\naudio\Microsoft.Win32.Registry')){$file=Join-Path $root (Join-Path $dir $name);if(Test-Path -LiteralPath $file -PathType Leaf){Include-File (Join-Path 'licenses' (Join-Path (Split-Path -Leaf $dir) $name)) $file}}}
-    $cable=& (Join-Path $PSScriptRoot 'Get-VBCable.ps1')
-    Include-File 'build\dependencies\VBCABLE_Driver_Pack46.zip' $cable
+    # Do not redistribute third-party driver packages without explicit permission.
+    if($AuthorizedVBCableRedistribution){
+        $cable=& (Join-Path $PSScriptRoot 'Get-VBCable.ps1')
+        Include-File 'build\dependencies\VBCABLE_Driver_Pack46.zip' $cable
+    }else{Write-Host 'Optional VB-CABLE will be downloaded from VB-Audio during setup.'}
     $files=@(Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object {@{path=$_.FullName.Substring($payload.Length+1);sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash}})
     @{schema=1;files=$files} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $payload 'release-manifest.json') -Encoding UTF8
     Copy-Item -LiteralPath (Join-Path $root 'installer\Install.cmd') -Destination $stage
     Copy-Item -LiteralPath (Join-Path $root 'installer\Install.ps1') -Destination $stage
-    $zip=Join-Path $OutputDirectory ('IOWO-Media-Studio-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'.zip')
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+    $zip=Join-Path $OutputDirectory ('IOWO-Media-Studio-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)+'.zip')
+    $partial=$zip+'.partial'
+    Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
+    # Build from the staged directory, using .NET's ZIP implementation instead of Compress-Archive.
+    # Retry sharing violations without publishing incomplete output.
+    for($attempt=1;$attempt -le 5;$attempt++){
+        try{
+            if(Test-Path -LiteralPath $partial){Remove-Item -LiteralPath $partial -Force}
+            [IO.Compression.ZipFile]::CreateFromDirectory($stage,$partial,[IO.Compression.CompressionLevel]::Optimal,$false)
+            break
+        }catch{
+            if($attempt -eq 5){throw}
+            Write-Warning ('Archive attempt '+$attempt+' failed; retrying in '+(2*$attempt)+' seconds.')
+            Start-Sleep -Seconds (2*$attempt)
+        }
+    }
+    $archive=[IO.Compression.ZipFile]::OpenRead($partial)
+    try{
+        foreach($required in @('Install.cmd','Install.ps1','payload/release-manifest.json','payload/build/IOWOLiveStudio.exe','payload/offline-bible/bible.db')){
+            $entry=@($archive.Entries | Where-Object {$_.FullName.Replace('\','/') -eq $required})
+            if($entry.Count -ne 1 -or $entry[0].Length -le 0){throw ('Incomplete archive: '+$required)}
+        }
+    }finally{$archive.Dispose()}
+    Move-Item -LiteralPath $partial -Destination $zip
     Write-Output ('Distribution package: '+$zip)
-}finally{if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force}}
+}finally{
+    if($partial -and (Test-Path -LiteralPath $partial)){Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue}
+    if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue}
+}
