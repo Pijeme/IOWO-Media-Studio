@@ -20,9 +20,20 @@ namespace Iowo {
             try { using(var singleInstance=new System.Threading.Mutex(true,"Local\\IOWOLiveStudio",out created)) {
                 if(!created){MessageBox.Show("IOWO Media Studio is already running.");return;}
                 bool splashSmoke=Array.IndexOf(args,"--splash-smoke")>=0,smoke=Array.IndexOf(args,"--smoke")>=0||splashSmoke,screenshot=Array.IndexOf(args,"--song-screenshot")>=0;
+                if(!smoke&&!screenshot&&!EnsureActivation(root))return;
                 if(splashSmoke||(!smoke&&!screenshot))Application.Run(new StudioApplicationContext(root,splashSmoke));
                 else Application.Run(new StudioForm(root,smoke,screenshot));
             }}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),error.ToString());MessageBox.Show(error.Message,"IOWO Media Studio could not start");}
+        }
+        private static bool EnsureActivation(string root){
+            var account=new ChurchAccount(Path.Combine(root,".state"));string reason;long expires;
+            if(!account.LocalAccess(out reason,out expires)){
+                using(var dialog=new StudioActivationDialog(account,reason)){if(dialog.ShowDialog()!=DialogResult.OK)return false;}
+                if(!account.LocalAccess(out reason,out expires)){MessageBox.Show(reason,"IOWO Media Studio");return false;}
+                string first=Path.Combine(root,".state","first-run.pending");if(!File.Exists(Path.Combine(root,".state","installation-complete.txt"))&&!File.Exists(Path.Combine(root,".state","workspace-owner.txt"))&&!File.Exists(first))File.WriteAllText(first,"1");
+            }
+            if(expires>0){long now=(long)(DateTime.UtcNow-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalSeconds;int days=(int)Math.Ceiling((expires-now)/86400.0);if(days<=30){string file=Path.Combine(root,".state","renewal-reminder.txt"),today=DateTime.Now.ToString("yyyy-MM-dd");if(!File.Exists(file)||File.ReadAllText(file)!=today){File.WriteAllText(file,today);MessageBox.Show("Your license expires in "+days+" day(s). Request a renewal code from Pijeme Franco Walawala on Facebook Messenger. You can enter it in Settings > Church account.","Media Studio renewal",MessageBoxButtons.OK,MessageBoxIcon.Information);}}}
+            return true;
         }
         private static bool created;
     }
@@ -100,7 +111,7 @@ namespace Iowo {
         private string OnboardingFile(string name){return Path.Combine(root,".state",name);}
         private string SupportDateFile(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IOWO Media Studio Support","last-shown.txt");}
         private bool SupportDue(){try{return !File.Exists(SupportDateFile())||File.ReadAllText(SupportDateFile()).Trim()!=DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);}catch{return false;}}
-        private void PostOnboarding(){if(smoke||songScreenshot||onboardingPosted)return;onboardingPosted=true;try{bool bible=File.Exists(Path.Combine(root,".state","bibles","bible.db"));string account=Account().AccountName();Post(new{type="onboardingState",firstRun=File.Exists(OnboardingFile("first-run.pending")),supportDue=SupportDue(),bibleInstalled=bible,connected=account!=null,account=account??"",networkReady=server!=null,windowsBuild=WindowsBuild()});}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),"Onboarding: "+error.Message);}}
+        private void PostOnboarding(){if(smoke||songScreenshot||onboardingPosted)return;onboardingPosted=true;try{bool bible=File.Exists(Path.Combine(root,".state","bibles","bible.db"));string account=Account().AccountName();Post(new{type="onboardingState",firstRun=File.Exists(OnboardingFile("first-run.pending")),supportDue=Account().SupportEligible()&&SupportDue(),bibleInstalled=bible,connected=account!=null,account=account??"",networkReady=server!=null,windowsBuild=WindowsBuild()});}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),"Onboarding: "+error.Message);}}
         private void FinishStartup(){startupTimeout.Stop();if(splash!=null){if(!splash.IsDisposed)splash.Close();if(!smoke&&!songScreenshot){Opacity=1;Activate();}}}
         private async Task InitializeBrowser() {
             try {
@@ -187,7 +198,8 @@ namespace Iowo {
                     try{string path=SupportDateFile();Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllText(path,DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),"Support reminder: "+error.Message);}
                 }else if(type=="supportCopy"){
                     try{Clipboard.SetText("09171655575");Post(new{type="supportCopyResult",ok=true});}catch{Post(new{type="supportCopyResult",ok=false});}
-                }else if(type=="accountInfo"){
+                }else if(type=="accountRenew"){if(songSyncRunning)throw new InvalidOperationException("Wait for synchronization to finish.");using(var dialog=new StudioActivationDialog(Account(),"Enter your renewal code. Your workspace is retained.",true)){if(dialog.ShowDialog(this)==DialogResult.OK){MessageBox.Show("License updated. Reopen Studio to use the renewed account.","IOWO Media Studio");Close();}}}
+                else if(type=="accountInfo"){
                     PostAccount();
                 }else if(type=="accountConnect"){
                     if(Account().AccountName()!=null){PostAccount("An account is already connected. Disconnect it before connecting another.");return;}
@@ -205,7 +217,7 @@ namespace Iowo {
                 }else if(type=="accountSync"){
                     songSyncRunning=true;Post(new{type="accountBusy",message="Checking online catalog…"});try{var library=Songs();string accountId=Account().AccountId();var known=library.CloudRevisions(accountId);var snapshot=await Task.Run(()=>Account().DownloadSongs(known,(done,total)=>{if(!closing)BeginInvoke((Action)(()=>Post(new{type="accountBusy",message="Downloading songs: "+done+" / "+total})));}));if(Account().AccountId()!=snapshot.AccountId)throw new InvalidOperationException("Account changed.");string summary=await Task.Run(()=>library.ApplyCloud(snapshot,true));PostSongs();PostAccount(summary);Post(new{type="accountDownloadResult",ok=true,message=summary});}catch(Exception){const string failure="Song download did not complete. Your current library was retained. Check the connection and retry.";PostAccount(failure);Post(new{type="accountDownloadResult",ok=false,message=failure});}finally{songSyncRunning=false;}
                 }else if(type=="accountDisconnect"){
-                    Post(new{type="accountBusy",message="Disconnecting account…"});try{await Task.Run(()=>Account().Disconnect());Songs().UseAccount("");PostSongs();PostAccount("Account disconnected. Its private setlists remain saved for the next login.");}catch(Exception){PostAccount("Could not disconnect online. The saved account remains on this computer.");}
+                    Post(new{type="accountBusy",message="Disconnecting account…"});try{await Task.Run(()=>Account().Disconnect());Songs().UseAccount("");PostSongs();PostAccount("Account disconnected. Its private workspace remains saved for the next login.");if(!smoke){MessageBox.Show("Studio must be activated again before use.","IOWO Media Studio");Close();}}catch(Exception){PostAccount("Could not disconnect online. The saved account remains on this computer.");}
                 }else if(type=="backgroundSave"){
                     Songs().SaveColorBackground(Json.Text(message,"id"),Json.Text(message,"name"),Json.Text(message,"color"));Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
                 }else if(type=="backgroundDelete"){
@@ -282,6 +294,27 @@ namespace Iowo {
         protected override void OnFormClosed(FormClosedEventArgs args) {
             closing=true;CloseFacebookBrowser();startupTimeout.Dispose();if(splash!=null&&!splash.IsDisposed)splash.Close();for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
             if(ledOutput!=null&&!ledWindows.Contains(ledOutput))ledWindows.Add(ledOutput);bool ledStopped=true;foreach(var output in ledWindows)ledStopped=output.CloseAndWait()&&ledStopped;if(server!=null)server.Dispose();browser.Dispose();foreach(var nativeBuffer in nativeBuffers)nativeBuffer.Dispose();if(shared!=null)shared.Dispose();if(ledShared!=null&&ledStopped)ledShared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
+        }
+    }
+    internal sealed class StudioActivationDialog : Form {
+        private readonly ChurchAccount account;private readonly ComboBox method=new ComboBox();private readonly TextBox username=new TextBox(),secret=new TextBox();private readonly Label userLabel=new Label(),secretLabel=new Label(),status=new Label();private readonly Button activate=new Button(),cancel=new Button();private bool busy;private readonly bool renewOnly;
+        public StudioActivationDialog(ChurchAccount account,string reason,bool renewOnly=false){
+            this.account=account;this.renewOnly=renewOnly;Text="IOWO Media Studio — Activation";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ClientSize=new Size(570,380);
+            var title=new Label{Text="Activate IOWO Media Studio",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=20,Top=18,Width=530,Height=40};
+            var note=new Label{Text=reason,Left=20,Top=65,Width=530,Height=53};
+            method.SetBounds(20,120,530,30);method.DropDownStyle=ComboBoxStyle.DropDownList;method.Items.AddRange(new object[]{"IOWO church account (two computers)","External church activation / renewal code"});method.SelectedIndex=renewOnly?1:0;method.Enabled=!renewOnly;
+            userLabel.SetBounds(20,163,135,25);username.SetBounds(160,160,390,26);username.MaxLength=200;secretLabel.SetBounds(20,200,135,25);secret.SetBounds(160,197,390,26);secret.MaxLength=500;
+            var contact=new Label{Text="Need an activation code? Contact Pijeme Franco Walawala on Facebook Messenger. Internet is required for activation only; valid external licenses work offline until expiry.",Left=20,Top=235,Width=530,Height=60};
+            status.SetBounds(20,295,530,42);status.ForeColor=Color.DarkRed;
+            activate.Text="Activate";activate.SetBounds(360,340,90,30);cancel.Text="Exit";cancel.SetBounds(460,340,90,30);cancel.DialogResult=DialogResult.Cancel;
+            method.SelectedIndexChanged+=(s,e)=>RefreshMethod();activate.Click+=async(s,e)=>await ActivateAccount();FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
+            Controls.AddRange(new Control[]{title,note,method,userLabel,username,secretLabel,secret,contact,status,activate,cancel});AcceptButton=activate;CancelButton=cancel;RefreshMethod();
+        }
+        private void RefreshMethod(){bool external=method.SelectedIndex==1;username.Enabled=!external;userLabel.Text=external?"Church (set by owner)":"Username";secretLabel.Text=external?"Activation code":"Password";secret.UseSystemPasswordChar=!external;secret.Clear();}
+        private async Task ActivateAccount(){if(busy)return;string user=username.Text,value=secret.Text;bool external=method.SelectedIndex==1;if(String.IsNullOrWhiteSpace(value)||(!external&&String.IsNullOrWhiteSpace(user))){status.Text="Enter the required credentials.";return;}busy=true;activate.Enabled=cancel.Enabled=method.Enabled=false;status.ForeColor=Color.DarkSlateGray;status.Text="Connecting securely to District 4 Tool…";
+            try{await Task.Run(()=>{if(external)account.ActivateCode(value,Environment.MachineName);else account.Activate(user,value,Environment.MachineName,true);});string reason;long expires;if(!account.LocalAccess(out reason,out expires))throw new InvalidOperationException(reason);secret.Clear();busy=false;DialogResult=DialogResult.OK;Close();}
+            catch(Exception error){status.ForeColor=Color.DarkRed;status.Text=error is System.Net.WebException?"Could not activate. Check internet, credentials, device limit or code validity. Contact the developer if needed.":error.Message;busy=false;activate.Enabled=cancel.Enabled=true;method.Enabled=!renewOnly;}
+            finally{value=null;}
         }
     }
     internal sealed class AccountCredentialsDialog : Form {

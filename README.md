@@ -263,3 +263,7 @@ See [release packaging and first-run setup](DISTRIBUTION_SETUP.md). The package 
 ## Startup tips
 
 The splash displays 155 categorized tips in a shuffled order. Tips rotate every five seconds and Next tip advances manually. The introduction lasts up to 30 seconds from opening the splash, unless actual startup takes longer. Continue now is enabled only when Studio is ready. Actual loading progress is not artificially slowed. Smoke and integration tests bypass the optional introduction. The first-run wizard and daily support dialog open after entering Studio.
+
+## Activation and renewal
+
+Normal startup requires an existing IOWO activation or a locally verified external license. External codes are redeemed once online, with a signed expiry and device binding; subsequent launches validate locally. The protected record pins the server key received during authenticated HTTPS activation. Renewal can be entered from Settings > Church account. Existing IOWO activations remain valid offline; a definitive authorization rejection during online status checks blocks the next normal launch. Support reminders are restricted to non-admin IOWO users. Offline revocation is not immediate; local clock and machine checks are deterrents, not tamper-proof protection. Contact Pijeme Franco Walawala on Facebook Messenger for codes.
