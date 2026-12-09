@@ -14,7 +14,7 @@ function requestPair(){if(pairSocket&&[WebSocket.OPEN,WebSocket.CONNECTING].incl
   ws.onclose=()=>{clearInterval(keepAlive);if(pairSocket===ws)pairSocket=null;};ws.onerror=()=>status('Could not reach Studio. Check the LAN and Wi-Fi connection.',true);
 }
 function saved(key,value){const storageKey='iowo.phone.'+(deviceId||token?.slice(0,16)||'unknown');try{if(value!==undefined)localStorage.setItem(storageKey+'.'+key,value);return localStorage.getItem(storageKey+'.'+key);}catch{return null;}}
-function normalize(value={}){return {resolution:[360,540,720].includes(Number(value.resolution))?Number(value.resolution):720,bitrate:Number(value.bitrate)>=500000&&Number(value.bitrate)<=6000000?Number(value.bitrate):2500000,facingMode:value.facingMode==='user'?'user':'environment'};}
+function normalize(value={}){return {resolution:[360,540,720].includes(Number(value.resolution))?Number(value.resolution):720,bitrate:Number(value.bitrate)>=500000&&Number(value.bitrate)<=6000000?Number(value.bitrate):2500000,frameRate:[15,20,24,30].includes(Number(value.frameRate))?Number(value.frameRate):30,facingMode:value.facingMode==='user'?'user':'environment'};}
 let capture=normalize();try{capture=normalize(JSON.parse(saved('capture')||'{}'));}catch{}
 function status(message,error=false){$('phoneStatus').textContent=message;$('phoneStatus').classList.toggle('error',error);$('phoneStatus').classList.remove('quiet');clearTimeout(statusTimer);if(!error)statusTimer=setTimeout(()=>$('phoneStatus').classList.add('quiet'),4000);}
 const send=message=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(message));};
@@ -24,9 +24,9 @@ async function wake(){try{if(running&&document.visibilityState==='visible'&&'wak
 async function enterFullscreen(){try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch{}}
 function dim(){if(!running)return;dimmed=true;$('dimOverlay').hidden=false;$('dimOverlay').classList.remove('quiet');clearTimeout(dimTimer);dimTimer=setTimeout(()=>$('dimOverlay').classList.add('quiet'),2500);wake();}
 function restore(){dimmed=false;$('dimOverlay').hidden=true;clearTimeout(dimTimer);wake();}
-function constraints(){return {facingMode:{ideal:capture.facingMode},width:{ideal:Math.round(capture.resolution*16/9)},height:{ideal:capture.resolution},aspectRatio:{ideal:16/9},frameRate:{ideal:30,max:30}};}
+function constraints(){return {facingMode:{ideal:capture.facingMode},width:{ideal:Math.round(capture.resolution*16/9)},height:{ideal:capture.resolution},aspectRatio:{ideal:16/9},frameRate:{ideal:capture.frameRate,max:capture.frameRate}};}
 async function acquire(){return navigator.mediaDevices.getUserMedia({audio:false,video:constraints()});}
-async function tune(sender){try{const settings=sender.getParameters();if(!settings.encodings?.length)settings.encodings=[{}];settings.encodings[0].maxBitrate=capture.bitrate;settings.encodings[0].maxFramerate=30;await sender.setParameters(settings);}catch{}}
+async function tune(sender){try{const settings=sender.getParameters();if(!settings.encodings?.length)settings.encodings=[{}];settings.encodings[0].maxBitrate=capture.bitrate;settings.encodings[0].maxFramerate=capture.frameRate;await sender.setParameters(settings);}catch{}}
 function reportCameraZoom(error=''){
   const track=stream?.getVideoTracks()[0];
   try{

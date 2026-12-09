@@ -108,11 +108,11 @@ function refreshQuickCapture(){
   for(const device of available)picker.appendChild(option(device.id,'Cam '+device.slot));
   picker.value=quickDeviceId||'';const device=devices.find(d=>d.id===quickDeviceId);
   picker.title=device?`Adjust ${device.slot} · ${device.name}`:'Pair a phone in Camera settings';
-  $('quickResolution').value=device?.resolution||720;$('quickBitrate').value=device?.bitrate||2500000;$('quickLens').value=device?.facingMode||'environment';
+  $('quickResolution').value=device?.resolution||720;$('quickBitrate').value=device?.bitrate||2500000;$('quickFps').value=device?.frameRate||30;$('quickLens').value=device?.facingMode||'environment';
   for(const control of $('quickCapture').querySelectorAll('select'))control.disabled=!device||quickSaving;
 }
 function saveQuickCapture(){if(!quickDeviceId||quickSaving)return;const device=devices.find(d=>d.id===quickDeviceId);if(!device)return;
-  const change={type:'saveCapture',deviceId:device.id,resolution:Number($('quickResolution').value),bitrate:Number($('quickBitrate').value),facingMode:$('quickLens').value};
+  const change={type:'saveCapture',deviceId:device.id,resolution:Number($('quickResolution').value),bitrate:Number($('quickBitrate').value),frameRate:Number($('quickFps').value),facingMode:$('quickLens').value};
   quickSaving=true;for(const control of $('quickCapture').querySelectorAll('select'))control.disabled=true;
   notice(`Applying camera settings to ${device.slot} · ${device.name}…`);host.postMessage(change);
 }
@@ -229,13 +229,13 @@ function renderSettings(){const body=$('deviceRows');body.replaceChildren();sett
     const number=document.createElement('select');number.className='slot-select';for(const slot of slots)number.appendChild(option(slot,slot));number.value=device.slot;number.dataset.previous=device.slot;
     number.onchange=()=>{const duplicate=[...body.querySelectorAll('.slot-select')].find(s=>s!==number&&s.value===number.value);if(duplicate){duplicate.value=number.dataset.previous;duplicate.dataset.previous=duplicate.value;}number.dataset.previous=number.value;settingsDirty=true;};cell(number);
     const input=document.createElement('input');input.className='name';input.value=device.name||'';input.maxLength=80;input.setAttribute('aria-label','Name for camera '+device.slot);input.oninput=()=>settingsDirty=true;cell(input);
-    for(const [key,label,values,current] of [['resolution','Resolution',[[720,'720p'],[540,'540p'],[360,'360p']],device.resolution||720],['bitrate','Bitrate',[[1500000,'1.5 Mbps'],[2500000,'2.5 Mbps'],[3000000,'3 Mbps']],device.bitrate||2500000],['facing-mode','Camera lens',[['environment','Rear camera'],['user','Front camera']],device.facingMode||'environment']]){const select=document.createElement('select');select.className=key;select.setAttribute('aria-label',label+' for camera '+device.slot);for(const [value,text] of values)select.appendChild(option(value,text));select.value=current;select.onchange=()=>settingsDirty=true;cell(select);}
+    for(const [key,label,values,current] of [['resolution','Resolution',[[720,'720p'],[540,'540p'],[360,'360p']],device.resolution||720],['bitrate','Bitrate',[[500000,'0.5 Mbps'],[1000000,'1 Mbps'],[1500000,'1.5 Mbps'],[2500000,'2.5 Mbps'],[3000000,'3 Mbps']],device.bitrate||2500000],['capture-fps','FPS',[[15,'15 FPS'],[20,'20 FPS'],[24,'24 FPS'],[30,'30 FPS']],device.frameRate||30],['facing-mode','Camera lens',[['environment','Rear camera'],['user','Front camera']],device.facingMode||'environment']]){const select=document.createElement('select');select.className=key;select.setAttribute('aria-label',label+' for camera '+device.slot);for(const [value,text] of values)select.appendChild(option(value,text));select.value=current;select.onchange=()=>settingsDirty=true;cell(select);}
     const pairButton=document.createElement('button');pairButton.className='pair-phone-setting';pairButton.textContent='Pair phone';pairButton.onclick=()=>{if(settingsDirty){$('settingsStatus').textContent='Save your assignments first, then pair this phone.';return;}pair(devices.find(d=>d.id===device.id).slot);};cell(pairButton);
     const pairing=document.createElement('div'),state=document.createElement('span');state.className='pairing-state';state.textContent=device.paired?'Remembered':'Not paired';pairing.appendChild(state);
     const reset=document.createElement('button');reset.className='reset-phone';reset.textContent='Reset link';reset.onclick=()=>{if(window.confirm(`Reset the saved link for ${device.name}? That phone will need a new pairing link.`))host.postMessage({type:'resetPairing',deviceId:device.id});};pairing.appendChild(reset);cell(pairing);body.appendChild(row);
   }
 }
-function saveSettings(){const changes=[...$('deviceRows').rows].map(row=>({Id:row.dataset.deviceId,Name:row.querySelector('.name').value,Slot:Number(row.querySelector('.slot-select').value),Rotation:0,Framing:'fit',Resolution:Number(row.querySelector('.resolution').value),Bitrate:Number(row.querySelector('.bitrate').value),FacingMode:row.querySelector('.facing-mode').value}));$('settingsStatus').textContent='Saving…';host.postMessage({type:'saveDevices',devices:changes,fadeDuration:Number($('fadeDuration').value),shortcutsEnabled:$('shortcutsEnabled').checked});}
+function saveSettings(){const changes=[...$('deviceRows').rows].map(row=>({Id:row.dataset.deviceId,Name:row.querySelector('.name').value,Slot:Number(row.querySelector('.slot-select').value),Rotation:0,Framing:'fit',Resolution:Number(row.querySelector('.resolution').value),Bitrate:Number(row.querySelector('.bitrate').value),FrameRate:Number(row.querySelector('.capture-fps').value),FacingMode:row.querySelector('.facing-mode').value}));$('settingsStatus').textContent='Saving…';host.postMessage({type:'saveDevices',devices:changes,fadeDuration:Number($('fadeDuration').value),shortcutsEnabled:$('shortcutsEnabled').checked});}
 async function readStats(){for(const source of sources.values()){
   const pc=source.pc;if(!pc||pc.connectionState!=='connected')continue;
   try{const reports=await pc.getStats();if(source.pc!==pc)continue;let video,pair;
@@ -285,7 +285,7 @@ function message(m){
   else if(m.type==='switch'){if(!window.iowoSuite?.shortcut(m.camera))selectTarget(m.camera);}
   else if(m.type==='shortcuts')$('shortcutStatus').textContent=m.status;
   else if(m.type==='settingsSaved'){$('settingsStatus').textContent=m.message;notice(m.message);settingsDirty=false;}
-  else if(m.type==='captureSaved'){quickSaving=false;applyDevices(devices.map(d=>d.id===m.deviceId?{...d,resolution:m.resolution,bitrate:m.bitrate,facingMode:m.facingMode}:d));notice(m.message);}
+  else if(m.type==='captureSaved'){quickSaving=false;applyDevices(devices.map(d=>d.id===m.deviceId?{...d,resolution:m.resolution,bitrate:m.bitrate,frameRate:m.frameRate||30,facingMode:m.facingMode}:d));notice(m.message);}
   else if(m.type==='error'){quickSaving=false;refreshQuickCapture();notice(m.message,true);$('settingsStatus').textContent=m.message;}
   else if(m.type==='cameraResult'){if(m.command===virtualCameraPending){virtualCameraPending=null;const desired=virtualCameraMode==='presentation'?'stop':'start';if(m.ok){virtualCameraActual=m.command;virtualCameraError='';}else{virtualCameraActual=null;virtualCameraError=m.message||'Virtual camera operation failed';if(m.command===desired)virtualCameraAttempt=m.command;notice(virtualCameraError,true);}syncVirtualCamera();}else if(!m.ok)notice(m.message,true);}
   else if(m.type==='accountState'){$('accountStatus').textContent=m.message;$('connectAccount').disabled=!!m.connected;for(const id of ['checkAccount','checkCatalog','syncSongs','disconnectAccount'])$(id).disabled=!m.connected;}
@@ -311,7 +311,7 @@ document.querySelectorAll('[data-settings-tab]').forEach(button=>button.onclick=
 $('syncSongs').onclick=()=>{if(window.confirm('Download the online song library? Matching songs will use the online lyrics. Previous local versions will be archived on this computer. Setlists and other songs will be kept.'))host.postMessage({type:'accountSync'});};
 $('connectAccount').onclick=()=>host.postMessage({type:'accountConnect'});$('checkAccount').onclick=()=>host.postMessage({type:'accountCheck'});$('checkCatalog').onclick=()=>host.postMessage({type:'accountCatalog'});$('disconnectAccount').onclick=()=>{if(window.confirm('Disconnect this laptop from the church account? This requires an internet connection. Local songs and setlists will remain.'))host.postMessage({type:'accountDisconnect'});};
 $('quickCamera').onchange=()=>{quickDeviceId=$('quickCamera').value;refreshQuickCapture();};
-for(const id of ['quickResolution','quickBitrate','quickLens'])$(id).onchange=saveQuickCapture;
+for(const id of ['quickResolution','quickBitrate','quickFps','quickLens'])$(id).onchange=saveQuickCapture;
 function finishQuickEditing(){queueMicrotask(()=>{if(!document.activeElement.matches('input,select,textarea,[contenteditable="true"]')&&!document.querySelector('dialog[open]'))editing(false);});}
 $('quickCapture').addEventListener('focusin',()=>editing(true));$('quickCapture').addEventListener('focusout',finishQuickEditing);
 for(const id of ['zoomSlider']){

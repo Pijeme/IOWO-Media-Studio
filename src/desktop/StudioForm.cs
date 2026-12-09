@@ -232,9 +232,9 @@ namespace Iowo {
                     devices.Update(changes,fade,enabled);ConfigureShortcuts(enabled&&!editingSettings);PostDevices();if(server!=null)server.RefreshDevices();
                     Post(new{type="settingsSaved",message="Camera settings saved."});
                 }else if(type=="saveCapture"){
-                    string id=Json.Text(message,"deviceId");devices.UpdateCapture(id,Convert.ToInt32(message["resolution"]),Convert.ToInt32(message["bitrate"]),Json.Text(message,"facingMode"));
+                    string id=Json.Text(message,"deviceId");devices.UpdateCapture(id,Convert.ToInt32(message["resolution"]),Convert.ToInt32(message["bitrate"]),Json.Text(message,"facingMode"),message.ContainsKey("frameRate")?Convert.ToInt32(message["frameRate"]):30);
                     PostDevices();if(server!=null)server.RefreshDevices();var device=devices.FindId(id);
-                    Post(new{type="captureSaved",deviceId=id,resolution=device.Resolution,bitrate=device.Bitrate,facingMode=device.FacingMode,message="Camera settings saved for "+device.Name+"."});
+                    Post(new{type="captureSaved",deviceId=id,resolution=device.Resolution,bitrate=device.Bitrate,frameRate=device.FrameRate,facingMode=device.FacingMode,message="Camera settings saved for "+device.Name+"."});
                 }else if(type=="importPhone"){
                     if(network==null)throw new Exception("Configure the phone network first.");
                     devices.ImportLegacy(Convert.ToInt32(message["slot"]),Json.Text(message,"link"),network.Address);PostDevices();if(server!=null)server.RefreshDevices();

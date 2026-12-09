@@ -19,7 +19,7 @@ namespace Iowo {
         }
     }
     internal sealed class CameraDevice {
-        public CameraDevice(){Rotation=0;Framing="fit";Resolution=720;Bitrate=2500000;FacingMode="environment";}
+        public CameraDevice(){Rotation=0;Framing="fit";Resolution=720;Bitrate=2500000;FrameRate=30;FacingMode="environment";}
         public string Id {get;set;}
         public string Token {get;set;}
         public string Name {get;set;}
@@ -30,6 +30,7 @@ namespace Iowo {
         public bool Paired {get;set;}
         public int Resolution {get;set;}
         public int Bitrate {get;set;}
+        public int FrameRate {get;set;}
         public string FacingMode {get;set;}
     }
     internal sealed class DeviceSettings {
@@ -68,6 +69,7 @@ namespace Iowo {
                 d.Framing="fit";
                 if(d.Resolution!=360 && d.Resolution!=540 && d.Resolution!=720)throw new ArgumentException("Choose 360p, 540p or 720p.");
                 if(d.Bitrate<500000 || d.Bitrate>6000000)throw new ArgumentException("Video bitrate is outside the supported range.");
+                if(d.FrameRate!=15&&d.FrameRate!=20&&d.FrameRate!=24&&d.FrameRate!=30)throw new ArgumentException("Choose 15, 20, 24 or 30 FPS.");
                 if(d.FacingMode!="environment" && d.FacingMode!="user")throw new ArgumentException("Choose the rear or front camera.");
                 d.Name=Clean(d.Name,80);d.Placement=Clean(d.Placement,100);
             }
@@ -80,7 +82,7 @@ namespace Iowo {
         }
         private static DeviceSettings Clone(DeviceSettings value){return new JavaScriptSerializer().Deserialize<DeviceSettings>(new JavaScriptSerializer().Serialize(value));}
         public DeviceSettings Snapshot(){lock(gate)return Clone(settings);}
-        public object[] PublicDevices(){return Snapshot().Devices.OrderBy(d=>d.Slot).Select(d=>(object)new{id=d.Id,name=d.Name,placement=d.Placement,slot=d.Slot,rotation=d.Rotation,framing="fit",paired=d.Paired,resolution=d.Resolution,bitrate=d.Bitrate,facingMode=d.FacingMode}).ToArray();}
+        public object[] PublicDevices(){return Snapshot().Devices.OrderBy(d=>d.Slot).Select(d=>(object)new{id=d.Id,name=d.Name,placement=d.Placement,slot=d.Slot,rotation=d.Rotation,framing="fit",paired=d.Paired,resolution=d.Resolution,bitrate=d.Bitrate,frameRate=d.FrameRate,facingMode=d.FacingMode}).ToArray();}
         public string[] PhoneTokens {get{return Snapshot().Devices.OrderBy(d=>d.Slot).Select(d=>d.Token).ToArray();}}
         public CameraDevice FindToken(string token){return Snapshot().Devices.FirstOrDefault(d=>d.Token==token);}
         public CameraDevice FindId(string id){return Snapshot().Devices.FirstOrDefault(d=>d.Id==id);}
@@ -89,13 +91,13 @@ namespace Iowo {
         public void Update(CameraDevice[] changes,int fade,bool shortcuts){lock(gate){
             if(changes==null || changes.Length!=Capacity || changes.Select(d=>d.Id).Distinct().Count()!=Capacity)throw new ArgumentException("Save all nine device assignments together.");
             var next=Clone(settings);foreach(var change in changes){var device=next.Devices.FirstOrDefault(d=>d.Id==change.Id);if(device==null)throw new ArgumentException("Unknown phone identity.");
-                device.Name=change.Name;device.Slot=change.Slot;device.Rotation=0;device.Framing="fit";device.Resolution=change.Resolution;device.Bitrate=change.Bitrate;device.FacingMode=change.FacingMode;}
+                device.Name=change.Name;device.Slot=change.Slot;device.Rotation=0;device.Framing="fit";device.Resolution=change.Resolution;device.Bitrate=change.Bitrate;device.FrameRate=change.FrameRate;device.FacingMode=change.FacingMode;}
             next.FadeDuration=fade;next.ShortcutsEnabled=shortcuts;Persist(next);settings=next;
         }}
-        public void UpdateCapture(string id,int resolution,int bitrate,string facingMode){lock(gate){
+        public void UpdateCapture(string id,int resolution,int bitrate,string facingMode,int frameRate=30){lock(gate){
             var next=Clone(settings);var device=next.Devices.FirstOrDefault(d=>d.Id==id);
             if(device==null)throw new ArgumentException("Unknown phone identity.");
-            device.Resolution=resolution;device.Bitrate=bitrate;device.FacingMode=facingMode;
+            device.Resolution=resolution;device.Bitrate=bitrate;device.FrameRate=frameRate;device.FacingMode=facingMode;
             Persist(next);settings=next;
         }}
         public void ImportLegacy(int slot,string link,string localHost){
