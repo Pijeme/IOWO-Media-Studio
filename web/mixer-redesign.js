@@ -5,7 +5,7 @@
  function group(title,ids){const section=node('section');section.appendChild(node('h3',title));for(const id of ids){const e=$(id);if(e)section.appendChild(e.closest('label')||e);}groups.appendChild(section);}
  group('Input and recovery',['audioInputMode','audioRefresh','audioProbe','audioStop']);
  group('Saved mixes',['audioSaveProfile','audioUpdateProfile','audioLoadProfile','audioRenameProfile','audioDefaultProfile','audioDeleteProfile','audioResetMix']);
- group('Channels and meters',['audioFilter','audioMeterMode']);
+ group('Channels and meters',['audioFilter','audioMeterMode']);const diagnosticsButton=node('button','Audio diagnostics');diagnosticsButton.onclick=()=>{settings.close();window.iowoAudioDiagnostics?.openDiagnostics();};groups.lastElementChild.appendChild(diagnosticsButton);
  const toolbar=node('div','',{class:'mixer-main-toolbar'}),banks=node('div','',{id:'audioBanks',class:'audio-banks','aria-label':'Channel groups'}),gear=node('button','⚙ Mixer settings',{id:'openMixerSettings'}),arrange=node('button','Arrange',{id:'arrangeAudioChannels','aria-pressed':'false'});
  gear.onclick=()=>L.open(settings);arrange.onclick=()=>{const enabled=arrange.getAttribute('aria-pressed')!=='true';arrange.setAttribute('aria-pressed',String(enabled));iowoAudioMixer.setArrange(enabled);};
  $('audioStart').textContent='Connect audio';$('audioStart').title='Connect the selected source and prepare broadcast routing';

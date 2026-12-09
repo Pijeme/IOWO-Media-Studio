@@ -142,7 +142,7 @@ namespace Iowo {
                     browser.CoreWebView2.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
                     browser.CoreWebView2.PostSharedBufferToScript(ledShared,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\",\"maxWidth\":3840,\"maxHeight\":2160}");
                     Post(new{type="config",error=networkError,network=network==null?null:new {Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort},operatorToken=server==null?"":server.OperatorToken,
-                        phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,installed=mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
+                        phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,windowsBuild=WindowsBuild(),installed=WindowsBuild()>=22000&&mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
                     PostDisplays();
                     StartupStep(6,"Studio ready");FinishStartup();if(!String.IsNullOrEmpty(libraryStartupError))Post(new{type="error",message="Song library could not be opened: "+libraryStartupError});
@@ -255,6 +255,7 @@ namespace Iowo {
             finally{Close();}
         }
         private Task<Tuple<int,string>> RunCamera(string command){return Task.Run(()=>{
+            if(WindowsBuild()>0&&WindowsBuild()<22000)return Tuple.Create(1,"IOWO virtual webcam requires Windows 11. Other Studio features remain available on Windows 10.");
             string installed=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"IOWO Live Studio","IOWOCamera.exe");
             string helper=File.Exists(installed)?installed:Path.Combine(root,"build","IOWOCamera.exe");
             var info=new ProcessStartInfo(helper,command){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};

@@ -264,7 +264,7 @@ function syncVirtualCamera(retry=false){
  const presentation=virtualCameraMode==='presentation',command=presentation?'stop':'start';
  start.hidden=true;stop.hidden=true;start.disabled=true;stop.disabled=true;
  if(!config||virtualCameraMode===null){label.textContent='Preparing automatic virtual camera…';return;}
- if(!config.installed){label.textContent=presentation?'Presentation Only · virtual camera disabled':'Virtual camera component not installed';return;}
+ if(!config.installed){label.textContent=presentation?'Presentation Only · virtual camera disabled':config.windowsBuild>0&&config.windowsBuild<22000?'Windows 10 · IOWO virtual camera unavailable; other features remain enabled':'Virtual camera component not installed';return;}
  if(virtualCameraPending){label.textContent=virtualCameraPending==='start'?'Starting virtual camera automatically…':'Stopping virtual camera…';return;}
  if(virtualCameraActual===command){label.textContent=presentation?'Presentation Only · virtual camera disabled':'Running automatically · 16:9 landscape output';return;}
  if(virtualCameraAttempt===command&&!retry){

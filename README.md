@@ -40,7 +40,7 @@ names persist on the laptop and Streaming / Live remote, with manual edits marke
 Headphone **0 dB** and phone **100% reference** remove local listening attenuation
 without changing Facebook volume.
 
-The Broadcast Dashboard can read authorized Facebook statistics and recent
+Facebook Live & Monitoring offers an optional embedded Chromium browser, Chrome or the default browser. Advanced settings can read authorized Facebook statistics and recent
 comments through a protected Meta API connection. Connecting your own permitted
 Live Video ID and token is still required; unavailable metrics remain labelled.
 See [Facebook setup and limitations](FACEBOOK_LIVE_SETUP.md).
@@ -176,7 +176,7 @@ See [SONG_MODE_VALIDATION.md](SONG_MODE_VALIDATION.md) and
 
 ## Build and setup
 
-Windows 11, Microsoft Edge WebView2 Runtime and PowerShell are required. From
+Windows 10 22H2 x64 or Windows 11 x64, Microsoft Edge WebView2 Runtime and PowerShell are targeted. The native IOWO virtual webcam still requires Windows 11. Windows 10 setup is a beta compatibility path without the IOWO virtual webcam. From
 the project directory:
 
 ```powershell
