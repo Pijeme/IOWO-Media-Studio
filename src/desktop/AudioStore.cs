@@ -1,9 +1,22 @@
 using System;
 using System.Collections.Generic;
+using System.Collections;
+using System.Linq;
 using System.IO;
 using System.Web.Script.Serialization;
 
 namespace Iowo {
+    // Shared by the desktop and standalone audio verification executables.
+    internal static class PortableWorkspaceValue {
+        internal static object PortableClean(object value){
+            var map=value as Dictionary<string,object>;
+            if(map!=null){var clean=new SortedDictionary<string,object>(StringComparer.Ordinal);foreach(var pair in map){string key=pair.Key.ToLowerInvariant();if(new[]{"token","password","secret","credential","credentials","sourcepath","filepath","url","mediasnapshot","cameraid","broadcastoutput","monitoroutput","mediaoutput","device","deviceid","drivername","input"}.Contains(key))continue;clean[pair.Key]=PortableClean(pair.Value);}return clean;}
+            var list=value as IList;if(list!=null)return list.Cast<object>().Select(PortableClean).ToArray();
+            var str=value as string;if(str!=null&&(str.StartsWith("data:",StringComparison.OrdinalIgnoreCase)||str.StartsWith("file:",StringComparison.OrdinalIgnoreCase)||str.StartsWith("blob:",StringComparison.OrdinalIgnoreCase)))return "";
+            return value;
+        }
+        internal static string PortableFingerprint(object value){return new JavaScriptSerializer{MaxJsonLength=8*1024*1024,RecursionLimit=64}.Serialize(PortableClean(value));}
+    }
     internal sealed class AudioProfile {
         public int routingPolicyVersion;
         public string id,name,device="",mode="multitrack",broadcastOutput="",monitorOutput="",mediaRoute="broadcast",mediaOutput="";

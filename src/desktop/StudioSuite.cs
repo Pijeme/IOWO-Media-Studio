@@ -35,14 +35,8 @@ namespace Iowo {
         private static bool PortableId(string category,string id){return id.Length>0&&id.Length<=180&&(category!="settings"||portableSettings.Contains(id))&&(category!="scripture_settings"||id=="defaultPreset-facebook"||id=="defaultPreset-led");}
         private static System.Web.Script.Serialization.JavaScriptSerializer PortableJson(){return new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024,RecursionLimit=64};}
         private static Dictionary<string,object> PortableObject(object value){return (Dictionary<string,object>)PortableJson().DeserializeObject(PortableJson().Serialize(value));}
-        private static object PortableClean(object value){
-            var map=value as Dictionary<string,object>;
-            if(map!=null){var clean=new SortedDictionary<string,object>(StringComparer.Ordinal);foreach(var pair in map){string key=pair.Key.ToLowerInvariant();if(new[]{"token","password","secret","credential","credentials","sourcepath","filepath","url","mediasnapshot","cameraid","broadcastoutput","monitoroutput","mediaoutput","device","deviceid","drivername","input"}.Contains(key))continue;clean[pair.Key]=PortableClean(pair.Value);}return clean;}
-            var list=value as IList;if(list!=null)return list.Cast<object>().Select(PortableClean).ToArray();
-            var str=value as string;if(str!=null&&(str.StartsWith("data:",StringComparison.OrdinalIgnoreCase)||str.StartsWith("file:",StringComparison.OrdinalIgnoreCase)||str.StartsWith("blob:",StringComparison.OrdinalIgnoreCase)))return "";
-            return value;
-        }
-        internal static string PortableFingerprint(object value){return PortableJson().Serialize(PortableClean(value));}
+        private static object PortableClean(object value){return PortableWorkspaceValue.PortableClean(value);}
+        internal static string PortableFingerprint(object value){return PortableWorkspaceValue.PortableFingerprint(value);}
         private object[] PortableRows(SongLibrary library,SermonLibrary sermon,string category){
             if(category=="personal_songs")return library.PersonalSongRecords();
             if(category=="verse_lists")return sermon.Records("verse_lists");if(category=="scripture_presets")return sermon.Records("presets");if(category=="scripture_settings")return sermon.Records("settings");return library.Records(category);

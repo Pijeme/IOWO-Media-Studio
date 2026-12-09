@@ -9,6 +9,10 @@ internal static class AudioEngineTests {
     private static void Check(bool ok,string text){if(!ok)throw new Exception(text);Console.WriteLine(text+": PASS");}
     private static T On<T>(AudioEngine engine,Func<T> work){return engine.OnOwner(work).GetAwaiter().GetResult();}
     private static int Main(){string root=Path.Combine(Path.GetTempPath(),"iowo-audio-tests-"+Guid.NewGuid().ToString("N"));try{
+        var first=Json.DeserializeObject("{\"name\":\"Test\",\"device\":\"local hardware\",\"mix\":{\"input\":1,\"faderDb\":-6}}");
+        var second=Json.DeserializeObject("{\"mix\":{\"faderDb\":-6,\"input\":3},\"name\":\"Test\",\"device\":\"other hardware\"}");
+        Check(PortableWorkspaceValue.PortableFingerprint(first)==PortableWorkspaceValue.PortableFingerprint(second),"Portable fingerprint excludes hardware and canonicalizes property order");
+        Check(!PortableWorkspaceValue.PortableFingerprint(first).Contains("local hardware"),"Portable fingerprint excludes device routing");
         using(var engine=new AudioEngine(root)){
             Check(Json.Serialize(On(engine,engine.State)).Contains("\"status\":\"stopped\""),"Startup opens no capture or playback");
             On(engine,()=>{engine.CacheCapabilities("asio:Offline metadata fixture",new{channels=new[]{new{direction="input",driverName="In 1"},new{direction="input",driverName="In 2"},new{direction="input",driverName="Master L"},new{direction="input",driverName="Master R"},new{direction="output",driverName="Out 1"}}});engine.Select("asio:Offline metadata fixture","multitrack");return true;});Check(On(engine,()=>engine.Workspace.working.mix.channels.Count(c=>c.enabled))==2,"Cached driver metadata generates input strips and excludes the master pair");

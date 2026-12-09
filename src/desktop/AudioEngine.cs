@@ -140,7 +140,7 @@ namespace Iowo {
         public void ApplyPortableAudio(string category,string id,object value,bool deleted,string expected){
             // Called on the audio owner thread; never overwrite an edit made during a network request.
             var row=PortableAudioRows(category).Select(o=>(Dictionary<string,object>)json.DeserializeObject(json.Serialize(o))).FirstOrDefault(o=>Convert.ToString(o["id"])==id);
-            if((row==null?"":StudioForm.PortableFingerprint(row["value"]))!=expected)throw new InvalidOperationException("Audio record changed during sync.");
+            if((row==null?"":PortableWorkspaceValue.PortableFingerprint(row["value"]))!=expected)throw new InvalidOperationException("Audio record changed during sync.");
             if(category=="announcements"){if(deleted)SaveOverlay(new Dictionary<string,object>{{"id",id}},true);else{var map=(Dictionary<string,object>)json.DeserializeObject(json.Serialize(value));if(Convert.ToString(map["id"])!=id)throw new ArgumentException("Announcement ID mismatch.");SaveOverlay(map,false);}return;}
             var previous=workspace.Saved(id);
             if(deleted){workspace.profiles.RemoveAll(p=>p.id==id);if(workspace.defaultProfile==id)workspace.defaultProfile="";store.Save(workspace);return;}
