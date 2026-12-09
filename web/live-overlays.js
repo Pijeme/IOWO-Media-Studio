@@ -4,7 +4,7 @@
  let presets=[],draft=null,editing=false,drag=null;const active=new Map();
  const defaults=()=>({id:crypto.randomUUID(),name:'New announcement',kind:'ticker',text:'',subtitle:'',target:'both',font:'Segoe UI',fontSize:36,color:'#ffffff',background:'#10263b',backgroundOpacity:.85,opacity:1,speed:90,direction:'left',x:0,y:.88,w:1,h:.1,seconds:300,duration:0,animation:'fade',source:'',logo:''});draft=defaults();
  const dialog=L.dialog('liveOverlayDialog','Announcements'),form=node('div','',{class:'audio-form'}),preview=node('canvas','',{id:'overlayLayoutCanvas',width:1280,height:720,'aria-label':'Overlay placement preview',class:'overlay-layout-canvas'});
- const quick=node('button','Announcements',{id:'globalAnnouncements',title:'Write and control announcements in any mode'});$('switchControls').after(quick);quick.onclick=()=>open();
+ const quick=node('button','Announcements',{id:'globalAnnouncements',title:'Write and control announcements in any mode'});$('standby').after(quick);quick.onclick=()=>open();
  // Single global dialog; the existing overlay renderer, presets and output routing are retained.
  $('live-overlays').remove();
  const tabs=node('nav','',{class:'announcement-tabs','aria-label':'Announcement tabs'}),write=node('section','',{class:'announcement-page'}),settingsPage=node('section','',{class:'announcement-page'}),savedPage=node('section','',{class:'announcement-page'}),controls=node('div','',{class:'audio-toolbar announcement-controls'}),writeFields=node('div','',{class:'audio-form'}),status=node('p','',{id:'announcementStatus',role:'status'});
@@ -23,7 +23,7 @@
  function elapsed(v,now){return v.elapsed+(v.paused?0:(now-v.started)/1000);}
  // A live text edit changes the active overlay itself, not the scene or its playback state.
  function updateLiveText(){const v=active.get(draft.id);if(!v||v.hiddenAt||!['ticker','text','lower-third'].includes(v.config.kind))return;v.config.text=String(draft.text||'');if(v.original)v.original.text=v.config.text;}
- function play(){const v=active.get(draft.id);if(v&&!v.hiddenAt&&v.paused&&JSON.stringify(v.original)===JSON.stringify(draft)){pause(draft.id);return;}publish();}
+ function play(){const v=active.get(draft.id);if(v&&!v.hiddenAt&&JSON.stringify(v.original)===JSON.stringify(draft)){if(v.paused)pause(draft.id);return;}publish();}
  function publish(){if(['ticker','text','lower-third'].includes(draft.kind)&&!String(draft.text||'').trim())return L.notice('Write an announcement first.');if(['image','video'].includes(draft.kind)&&!draft.source)return L.notice('Choose a library image or video.');const config=clone(draft);config.target=$('outputMode').value==='same'?'both':config.target;active.set(config.id,{config,original:clone(draft),elapsed:0,started:performance.now(),paused:false,hiddenAt:0});editing=false;list();}
  function pause(id){const v=active.get(id);if(!v)return;const now=performance.now();v.elapsed=elapsed(v,now);v.started=now;v.paused=!v.paused;list();}
  function hide(id){if(active.delete(id))list();}

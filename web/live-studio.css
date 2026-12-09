@@ -110,3 +110,5 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 #liveOverlayDialog{width:min(900px,94vw);max-height:90vh;overflow:auto} .announcement-tabs{display:flex;gap:5px;margin:8px 0}.announcement-tabs button{flex:1}.announcement-tabs button[aria-selected=true]{background:#20594c;border-color:#67d6ba}.announcement-page[hidden]{display:none!important}.announcement-page textarea{width:100%;min-height:116px;resize:vertical}.announcement-page .audio-form:has(textarea){grid-template-columns:1fr}.announcement-controls{margin-top:12px;flex-wrap:wrap}.announcement-controls button{min-width:75px}#announcementStatus{color:#a8d8ca;min-height:20px}#globalAnnouncements.announcement-active{background:#22594b;border-color:#71d9bd;color:#eafff6}#liveOverlayDialog #liveOverlayPresets,#liveOverlayDialog #activeLiveOverlays{margin:8px 0;gap:5px}#liveOverlayDialog .announcement-page>button{margin:4px}
 
 body.studio-heavy-load #studioStatusSummary{color:#f1c77c}body.studio-heavy-load #studioStatusSummary::before{content:'High load · '}
+
+#switchControls #globalAnnouncements{display:inline-block;white-space:nowrap;width:auto;min-width:0}
