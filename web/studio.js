@@ -323,7 +323,7 @@ for(const id of ['zoomSlider']){
 $('viewLock').onclick=()=>{const view=activeView();if(view){view.locked=!view.locked;refreshViewControls();}};
 canvas.addEventListener('wheel',event=>{const view=activeView(),source=currentViewSource();if(!view)return;event.preventDefault();const range=usesPhoneZoom(source)?source.phoneZoom:{min:.25,max:4};view.zoom=Math.max(range.min,Math.min(range.max,view.zoom*Math.exp(-event.deltaY*.001)));refreshViewControls();},{passive:false});
 window.addEventListener('pointerup',endViewInteraction);window.addEventListener('pointercancel',endViewInteraction);window.addEventListener('blur',endViewInteraction);canvas.addEventListener('lostpointercapture',endViewInteraction);
-for(const id of ['settingsDialog','pairDialog','lanDialog','backgroundsDialog'])$(id).addEventListener('close',()=>editing(['settingsDialog','pairDialog','lanDialog','backgroundsDialog'].some(key=>$(key).open)));document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$(button.dataset.close).close());
+for(const id of ['settingsDialog','pairDialog','lanDialog','backgroundsDialog'])$(id).addEventListener('close',()=>editing(!!document.querySelector('dialog[open]')));document.addEventListener('click',event=>{const button=event.target.closest?.('[data-close]');if(button){const dialog=$(button.dataset.close);if(dialog?.open){event.preventDefault();dialog.close();}}});
 $('checkLan').onclick=()=>{if(pendingPairSlot)pair(pendingPairSlot);};
 $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($('legacySlot').value),link:$('legacyLink').value.trim()});
 for(const command of ['start','stop'])$(command+'Camera').onclick=()=>syncVirtualCamera(true);
