@@ -55,3 +55,7 @@ Meta references checked on 7 December 2026:
 - [Live Video comments](https://developers.facebook.com/docs/graph-api/reference/live-video/comments/)
 - [User Live Videos restrictions](https://developers.facebook.com/docs/graph-api/reference/user/live_videos/)
 - [Graph API Explorer](https://developers.facebook.com/tools/explorer/)
+
+## Monitor troubleshooting (December 9, 2026)
+
+Opening Live Producer does not authorize Graph API access. Use Live Producer itself to see live statistics immediately without configuring a developer token. For the integrated monitor, supply a token authorized for the target Page/live video and the actual Live Video ID, not a stream key or share URL. If a combined metadata request is rejected, the monitor checks the video ID and attempts individual fields; missing optional fields do not erase permitted information. Reaction and comment edges explicitly request total_count. The Live Video comment summary is labelled commenters in accordance with Meta's Live Video edge documentation; recent comments are separate. Failed first requests leave manual refresh available for retryable errors. New connections clear the prior video's display and expired credentials require reconnection. Windows compilation and a real authorized broadcast remain necessary to verify end-to-end functionality.
