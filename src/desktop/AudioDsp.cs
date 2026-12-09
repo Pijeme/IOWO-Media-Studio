@@ -24,8 +24,8 @@ namespace Iowo {
     }
     internal sealed class AudioMaster {
         public string effectsPresetName="",effectsPresetSignature="";
-        public double faderDb=-6,delayMs,ceilingDb=-1,monitorDb=-30,reverbReturnDb=-90,delayReturnDb=-90,echoMs=350,echoFeedback=.25;
-        public bool mute=true,limiter=true,monitorMute=true,preFaderSolo=true;
+        public double faderDb=-6,delayMs,ceilingDb=-1,monitorDb=-30,reverbReturnDb=-90,delayReturnDb=-90,echoMs=350,echoFeedback=.25,reverbDecay=2.2,reverbDamping=.35,mediaDb=0;
+        public bool mute=true,limiter=true,monitorMute=true,preFaderSolo=true,mediaMute;
         public AudioEq eq=new AudioEq();public AudioDynamics compressor=new AudioDynamics();
     }
     internal sealed class AudioMix {
@@ -61,7 +61,7 @@ namespace Iowo {
             public bool enabled,solo;public int input;public double trim,left,right,polarity,eqWet,gateWet,compWet,compThreshold,ratio,attack,release,makeup,gateThreshold,gateAttack,gateRelease,gateRange,reverb,delay;public int gateHold;
             public AudioCoefficients[] filters;
         }
-        public Channel[] channels;public Channel master,masterEq;public bool mute,limiter,monitorMute,preFaderSolo;public int delayFrames,echoFrames;public double ceiling,masterGain,monitorGain,reverbReturn,delayReturn,echoFeedback;
+        public Channel[] channels;public Channel master,masterEq;public bool mute,limiter,monitorMute,preFaderSolo,mediaMute;public int delayFrames,echoFrames;public double ceiling,masterGain,monitorGain,reverbReturn,delayReturn,echoFeedback,reverbDecay,reverbDamping,mediaGain;
         public static Channel Build(AudioChannel c,int rate){var eq=c.eq??new AudioEq();var comp=c.compressor??new AudioDynamics();var gate=c.gate??new AudioGate();double fader=c.mute||!c.enabled?0:AudioMath.Gain(AudioMath.Clamp(c.faderDb,-90,10,-12)),pan=AudioMath.Clamp(c.pan,-1,1);
             return new Channel{enabled=c.enabled,input=c.input,solo=c.solo,trim=AudioMath.Gain(AudioMath.Clamp(c.trimDb,-24,24)),left=fader*Math.Cos((pan+1)*Math.PI/4),right=fader*Math.Sin((pan+1)*Math.PI/4),polarity=c.polarity?-1:1,eqWet=eq.bypass?0:1,compWet=comp.bypass?0:1,gateWet=gate.bypass?0:1,
                 compThreshold=AudioMath.Gain(AudioMath.Clamp(comp.thresholdDb,-60,0,-18)),ratio=AudioMath.Clamp(comp.ratio,1,20,3),attack=AudioMath.Coefficient(AudioMath.Clamp(comp.attackMs,.1,200,10),rate),release=AudioMath.Coefficient(AudioMath.Clamp(comp.releaseMs,10,3000,150),rate),makeup=AudioMath.Gain(AudioMath.Clamp(comp.makeupDb,0,18)),
@@ -69,37 +69,56 @@ namespace Iowo {
                 filters=new[]{eq.highPass?AudioCoefficients.Make("highpass",eq.highPassHz,0,.707,rate):new AudioCoefficients{b0=1},AudioCoefficients.Make("low",eq.lowHz,eq.lowDb,.707,rate),AudioCoefficients.Make("peak",eq.midHz,eq.midDb,eq.midQ,rate),AudioCoefficients.Make("peak",eq.mid2Hz,eq.mid2Db,eq.mid2Q,rate),AudioCoefficients.Make("high",eq.highHz,eq.highDb,.707,rate)}};
         }
         public static AudioParameters Build(AudioMix mix,int rate){var m=mix.master??new AudioMaster();var channels=new Channel[mix.channels.Length];for(int i=0;i<channels.Length;i++)channels[i]=Build(mix.channels[i],rate);
-            return new AudioParameters{channels=channels,masterEq=Build(new AudioChannel{faderDb=0,eq=m.eq},rate),master=Build(new AudioChannel{faderDb=0,eq=m.eq,compressor=m.compressor},rate),mute=m.mute,limiter=m.limiter,monitorMute=m.monitorMute,preFaderSolo=m.preFaderSolo,delayFrames=(int)(rate*AudioMath.Clamp(m.delayMs,0,3000)/1000),echoFrames=(int)(rate*AudioMath.Clamp(m.echoMs,40,1500,350)/1000),ceiling=AudioMath.Gain(AudioMath.Clamp(m.ceilingDb,-12,-.1,-1)),masterGain=AudioMath.Gain(AudioMath.Clamp(m.faderDb,-90,10,-6)),monitorGain=AudioMath.Gain(AudioMath.Clamp(m.monitorDb,-90,0,-30)),reverbReturn=AudioMath.Gain(AudioMath.Clamp(m.reverbReturnDb,-90,0,-90)),delayReturn=AudioMath.Gain(AudioMath.Clamp(m.delayReturnDb,-90,0,-90)),echoFeedback=AudioMath.Clamp(m.echoFeedback,0,.75,.25)};
+            return new AudioParameters{channels=channels,masterEq=Build(new AudioChannel{faderDb=0,eq=m.eq},rate),master=Build(new AudioChannel{faderDb=0,eq=m.eq,compressor=m.compressor},rate),mute=m.mute,limiter=m.limiter,monitorMute=m.monitorMute,preFaderSolo=m.preFaderSolo,delayFrames=(int)(rate*AudioMath.Clamp(m.delayMs,0,3000)/1000),echoFrames=(int)(rate*AudioMath.Clamp(m.echoMs,40,1500,350)/1000),ceiling=AudioMath.Gain(AudioMath.Clamp(m.ceilingDb,-12,-.1,-1)),masterGain=AudioMath.Gain(AudioMath.Clamp(m.faderDb,-90,10,-6)),monitorGain=AudioMath.Gain(AudioMath.Clamp(m.monitorDb,-90,0,-30)),reverbReturn=AudioMath.Gain(AudioMath.Clamp(m.reverbReturnDb,-90,0,-90)),delayReturn=AudioMath.Gain(AudioMath.Clamp(m.delayReturnDb,-90,0,-90)),echoFeedback=AudioMath.Clamp(m.echoFeedback,0,.75,.25),reverbDecay=AudioMath.Clamp(m.reverbDecay,.3,5,2.2),reverbDamping=AudioMath.Clamp(m.reverbDamping,0,.85,.35),mediaGain=AudioMath.Gain(AudioMath.Clamp(m.mediaDb,-90,10,0)),mediaMute=m.mediaMute};
         }
     }
     internal sealed class AudioChannelDsp {
         private readonly AudioFilter[] filters={new AudioFilter(),new AudioFilter(),new AudioFilter(),new AudioFilter(),new AudioFilter()};
-        private double trim=1,left,right,polarity=1,eqWet,gateWet,compWet,envelope,gateGain=1,lastGain=1;private int gateHold;
+        private double trim=1,left,right,polarity=1,eqWet,gateWet,compWet,envelope,gateGain=1,lastGain=1,compressionGain=1;private int gateHold;
         public double RawPeak,PrePeak,PostPeak,Rms,Reduction,PeakHold;public long Clips;private long holdUntil;
         public void Configure(AudioParameters.Channel p){for(int i=0;i<filters.Length;i++)filters[i].Set(p.filters[i]);}
         public double Process(double value,AudioParameters.Channel p,double smooth,out double l,out double r){
             trim+=(p.trim-trim)*smooth;left+=(p.left-left)*smooth;right+=(p.right-right)*smooth;polarity+=(p.polarity-polarity)*smooth;eqWet+=(p.eqWet-eqWet)*smooth;gateWet+=(p.gateWet-gateWet)*smooth;compWet+=(p.compWet-compWet)*smooth;
             double dry=value*trim*polarity,wet=dry;for(int i=0;i<filters.Length;i++)wet=filters[i].Process(wet);value=dry+(wet-dry)*eqWet;
             double magnitude=Math.Abs(value),coefficient=magnitude>envelope?p.attack:p.release;envelope=coefficient*envelope+(1-coefficient)*magnitude;
-            double gain=compWet<.000001?1:(envelope>p.compThreshold?Math.Pow(envelope/p.compThreshold,1/p.ratio-1):1)*p.makeup;lastGain=1+(gain-1)*compWet;value*=lastGain;
+            double gain=envelope>p.compThreshold?Math.Pow(envelope/p.compThreshold,1/p.ratio-1):1;compressionGain=1+(gain-1)*compWet;lastGain=1+(gain*p.makeup-1)*compWet;value*=lastGain;
             if(magnitude>=p.gateThreshold)gateHold=p.gateHold;else if(gateHold>0)gateHold--;double desired=gateHold>0||magnitude>=p.gateThreshold?1:p.gateRange,gateCoefficient=desired>gateGain?p.gateAttack:p.gateRelease;gateGain=gateCoefficient*gateGain+(1-gateCoefficient)*desired;value*=1+(gateGain-1)*gateWet;
             l=value*left;r=value*right;return value;
         }
-        public double GainReduction {get{return Math.Max(0,-AudioMath.Db(Math.Max(.000001,lastGain)));}}
+        public double GainReduction {get{return Math.Max(0,-AudioMath.Db(Math.Max(.000001,compressionGain)));}}
         public void Meter(double peak,double pre,double post,double square,int frames,long clock,int rate){Reduction=GainReduction;RawPeak=peak;PrePeak=pre;PostPeak=post;Rms=Math.Sqrt(square/Math.Max(1,frames));if(peak>=.999999)Interlocked.Increment(ref Clips);if(peak>=PeakHold){PeakHold=peak;holdUntil=clock+rate*2;}else if(clock>holdUntil)PeakHold=Math.Max(peak,PeakHold*.95);}
+    }
+    // Dense stereo reverb: four damped combs and two allpass diffusers per side.
+    // Allocate once outside the capture callback. Stable, bounded feedback.
+    internal sealed class AudioRoomReverb {
+        private sealed class Comb {
+            public readonly float[] buffer;private int at;private double low;public double feedback;
+            public Comb(int n){buffer=new float[Math.Max(1,n)];}
+            public double Process(double input,double damping){double sample=buffer[at];low=sample*(1-damping)+low*damping;if(Math.Abs(low)<1e-20)low=0;buffer[at]=(float)(input+low*feedback);if(++at==buffer.Length)at=0;return sample;}
+        }
+        private sealed class Diffuser {
+            private readonly float[] buffer;private int at;
+            public Diffuser(int n){buffer=new float[Math.Max(1,n)];}
+            public double Process(double input){double delayed=buffer[at],output=delayed-input*.55;buffer[at]=(float)(input+delayed*.55);if(++at==buffer.Length)at=0;return output;}
+        }
+        private readonly Comb[] left,right;private readonly Diffuser[] diffL,diffR;private readonly int rate;private double damping=.35;
+        public AudioRoomReverb(int sampleRate){rate=sampleRate;left=Create(new[]{29.7,37.1,41.1,43.7});right=Create(new[]{31.1,35.9,39.7,45.1});diffL=new[]{new Diffuser((int)(rate*.0051)),new Diffuser((int)(rate*.0127))};diffR=new[]{new Diffuser((int)(rate*.0063)),new Diffuser((int)(rate*.0113))};Configure(2.2,.35);}
+        private Comb[] Create(double[] ms){var lines=new Comb[ms.Length];for(int i=0;i<lines.Length;i++)lines[i]=new Comb((int)(rate*ms[i]/1000));return lines;}
+        public void Configure(double decay,double damp){damping=AudioMath.Clamp(damp,0,.85,.35);decay=AudioMath.Clamp(decay,.3,5,2.2);foreach(var line in left)line.feedback=Math.Min(.97,Math.Pow(.001,line.buffer.Length/(rate*decay)));foreach(var line in right)line.feedback=Math.Min(.97,Math.Pow(.001,line.buffer.Length/(rate*decay)));}
+        public void Process(double l,double r,out double wetL,out double wetR){double inputL=(l*.82+r*.18)*.5,inputR=(r*.82+l*.18)*.5,sumL=0,sumR=0;for(int i=0;i<left.Length;i++){sumL+=left[i].Process(inputL,damping);sumR+=right[i].Process(inputR,damping);}foreach(var stage in diffL)sumL=stage.Process(sumL);foreach(var stage in diffR)sumR=stage.Process(sumR);wetL=sumL*.5;wetR=sumR*.5;}
     }
     internal sealed class AudioDsp {
         private readonly int rate,inputs;private readonly AudioChannelDsp[] channels;private readonly AudioChannelDsp masterL=new AudioChannelDsp(),masterR=new AudioChannelDsp();
-        private readonly double[] peaks,prePeaks,postPeaks,squares;private readonly float[] delayed,echo,reverb;private int delayAt,echoAt,reverbAt;private double masterGain,monitorGain,muting,monitoring,limiterGain=1,delayFade=1,reverbGain,echoGain,masterEnvelope,masterCompWet,masterCompGain=1;private int oldDelay,newDelay;private readonly double smooth,limiterRelease;
-        private AudioParameters parameters,applied;public readonly float[] Broadcast,Monitor;public long Frames,InvalidSamples,Clips;public double MasterLeft,MasterRight,MasterRmsLeft,MasterRmsRight,LimiterReduction,MasterReduction,ProcessingMs;
-        public AudioDsp(int sampleRate,int inputChannels,int maximumFrames){rate=sampleRate;inputs=inputChannels;smooth=1-AudioMath.Coefficient(5,rate);limiterRelease=AudioMath.Coefficient(80,rate);channels=new AudioChannelDsp[inputs];for(int i=0;i<inputs;i++)channels[i]=new AudioChannelDsp();peaks=new double[inputs];prePeaks=new double[inputs];postPeaks=new double[inputs];squares=new double[inputs];Broadcast=new float[maximumFrames*2];Monitor=new float[maximumFrames*2];delayed=new float[(rate*3+2)*2];echo=new float[(rate*2+2)*2];reverb=new float[(int)(rate*.193)*2+2];}
+        private readonly double[] peaks,prePeaks,postPeaks,squares;private readonly float[] delayed,echo;private readonly AudioRoomReverb room;private int delayAt,echoAt;private double masterGain,monitorGain,muting,monitoring,limiterGain=1,delayFade=1,reverbGain,echoGain,masterEnvelope,masterCompWet,masterCompGain=1,masterReductionGain=1,mediaGain=1;private int oldDelay,newDelay;private readonly double smooth,limiterRelease;
+        private AudioParameters parameters,applied;public readonly float[] Broadcast,Monitor;public long Frames,InvalidSamples,Clips;public double MasterLeft,MasterRight,MasterRmsLeft,MasterRmsRight,LimiterReduction,MasterReduction,ProcessingMs,MediaLeft,MediaRight;
+        public AudioDsp(int sampleRate,int inputChannels,int maximumFrames){rate=sampleRate;inputs=inputChannels;smooth=1-AudioMath.Coefficient(5,rate);limiterRelease=AudioMath.Coefficient(80,rate);channels=new AudioChannelDsp[inputs];for(int i=0;i<inputs;i++)channels[i]=new AudioChannelDsp();peaks=new double[inputs];prePeaks=new double[inputs];postPeaks=new double[inputs];squares=new double[inputs];Broadcast=new float[maximumFrames*2];Monitor=new float[maximumFrames*2];delayed=new float[(rate*3+2)*2];echo=new float[(rate*2+2)*2];room=new AudioRoomReverb(rate);}
         public void Configure(AudioMix value){if(value.channels.Length!=inputs)throw new ArgumentException("The mixer profile does not match the selected input channel count.");Volatile.Write(ref parameters,AudioParameters.Build(value,rate));}
         public AudioChannelDsp[] Meters {get{return channels;}}
         public void Process(float[] input,int frames){Process(input,frames,null);}
         public void Process(float[] input,int frames,float[] media){var started=System.Diagnostics.Stopwatch.GetTimestamp();var p=Volatile.Read(ref parameters);if(p==null)return;if(frames*2>Broadcast.Length||input.Length<frames*inputs)throw new ArgumentException("Audio block exceeds the prepared buffers.");
-            if(!Object.ReferenceEquals(p,applied)){for(int c=0;c<inputs;c++)channels[c].Configure(p.channels[c]);masterL.Configure(p.masterEq);masterR.Configure(p.masterEq);if(applied==null){oldDelay=newDelay=p.delayFrames;delayFade=1;}else if(p.delayFrames!=newDelay){oldDelay=newDelay;newDelay=p.delayFrames;delayFade=0;}applied=p;}
+            if(!Object.ReferenceEquals(p,applied)){for(int c=0;c<inputs;c++)channels[c].Configure(p.channels[c]);masterL.Configure(p.masterEq);masterR.Configure(p.masterEq);room.Configure(p.reverbDecay,p.reverbDamping);if(applied==null){oldDelay=newDelay=p.delayFrames;delayFade=1;}else if(p.delayFrames!=newDelay){oldDelay=newDelay;newDelay=p.delayFrames;delayFade=0;}applied=p;}
             Array.Clear(peaks,0,inputs);Array.Clear(prePeaks,0,inputs);Array.Clear(postPeaks,0,inputs);Array.Clear(squares,0,inputs);bool solo=false;for(int c=0;c<inputs;c++)solo|=p.channels[c].solo&&p.channels[c].enabled;
-            double masterPeakL=0,masterPeakR=0,masterSquareL=0,masterSquareR=0;
+            double masterPeakL=0,masterPeakR=0,masterSquareL=0,masterSquareR=0,mediaPeakL=0,mediaPeakR=0;
             for(int f=0;f<frames;f++){
                 double left=0,right=0,listenL=0,listenR=0,revL=0,revR=0,echoL=0,echoR=0;
                 for(int c=0;c<inputs;c++){var config=p.channels[c];int source=config.input;double raw=source>=0&&source<inputs?input[f*inputs+source]:0;if(Double.IsNaN(raw)||Double.IsInfinity(raw)){raw=0;Interlocked.Increment(ref InvalidSamples);}double l,r,pre=channels[c].Process(raw,config,smooth,out l,out r);peaks[c]=Math.Max(peaks[c],Math.Abs(raw));prePeaks[c]=Math.Max(prePeaks[c],Math.Abs(pre));postPeaks[c]=Math.Max(postPeaks[c],Math.Max(Math.Abs(l),Math.Abs(r)));squares[c]+=raw*raw;
@@ -107,15 +126,15 @@ namespace Iowo {
                     if(config.solo&&config.enabled){if(p.preFaderSolo){listenL+=pre*.70710678;listenR+=pre*.70710678;}else{listenL+=l;listenR+=r;}}
                 }
                 int echoLength=echo.Length/2,echoRead=(echoAt-p.echoFrames+echoLength)%echoLength;double oldEchoL=echo[echoRead*2],oldEchoR=echo[echoRead*2+1];echo[echoAt*2]=(float)(echoL+oldEchoL*p.echoFeedback);echo[echoAt*2+1]=(float)(echoR+oldEchoR*p.echoFeedback);echoAt=(echoAt+1)%echoLength;
-                double oldRevL=reverb[reverbAt],oldRevR=reverb[reverbAt+1];reverb[reverbAt]=(float)(revL+oldRevR*.63);reverb[reverbAt+1]=(float)(revR+oldRevL*.61);reverbAt=(reverbAt+2)%reverb.Length;echoGain+=(p.delayReturn-echoGain)*smooth;reverbGain+=(p.reverbReturn-reverbGain)*smooth;left+=oldEchoL*echoGain+oldRevL*reverbGain;right+=oldEchoR*echoGain+oldRevR*reverbGain;
-                if(media!=null&&media.Length>=frames*2){double ml=media[f*2],mr=media[f*2+1];if(!Double.IsNaN(ml)&&!Double.IsInfinity(ml))left+=ml;if(!Double.IsNaN(mr)&&!Double.IsInfinity(mr))right+=mr;}double unused1,unused2;left=masterL.Process(left,p.masterEq,smooth,out unused1,out unused2);right=masterR.Process(right,p.masterEq,smooth,out unused1,out unused2);
-                double masterMagnitude=Math.Max(Math.Abs(left),Math.Abs(right)),masterCoefficient=masterMagnitude>masterEnvelope?p.master.attack:p.master.release;masterEnvelope=masterCoefficient*masterEnvelope+(1-masterCoefficient)*masterMagnitude;masterCompWet+=(p.master.compWet-masterCompWet)*smooth;double compressed=masterCompWet<.000001?1:(masterEnvelope>p.master.compThreshold?Math.Pow(masterEnvelope/p.master.compThreshold,1/p.master.ratio-1):1)*p.master.makeup;masterCompGain=1+(compressed-1)*masterCompWet;left*=masterCompGain;right*=masterCompGain;
+                double oldRevL,oldRevR;room.Process(revL,revR,out oldRevL,out oldRevR);echoGain+=(p.delayReturn-echoGain)*smooth;reverbGain+=(p.reverbReturn-reverbGain)*smooth;left+=oldEchoL*echoGain+oldRevL*reverbGain;right+=oldEchoR*echoGain+oldRevR*reverbGain;
+                mediaGain+=((p.mediaMute?0:p.mediaGain)-mediaGain)*smooth;if(media!=null&&media.Length>=frames*2){double ml=media[f*2]*mediaGain,mr=media[f*2+1]*mediaGain;if(!Double.IsNaN(ml)&&!Double.IsInfinity(ml)){left+=ml;mediaPeakL=Math.Max(mediaPeakL,Math.Abs(ml));}if(!Double.IsNaN(mr)&&!Double.IsInfinity(mr)){right+=mr;mediaPeakR=Math.Max(mediaPeakR,Math.Abs(mr));}}double unused1,unused2;left=masterL.Process(left,p.masterEq,smooth,out unused1,out unused2);right=masterR.Process(right,p.masterEq,smooth,out unused1,out unused2);
+                double masterMagnitude=Math.Max(Math.Abs(left),Math.Abs(right)),masterCoefficient=masterMagnitude>masterEnvelope?p.master.attack:p.master.release;masterEnvelope=masterCoefficient*masterEnvelope+(1-masterCoefficient)*masterMagnitude;masterCompWet+=(p.master.compWet-masterCompWet)*smooth;double compressed=masterEnvelope>p.master.compThreshold?Math.Pow(masterEnvelope/p.master.compThreshold,1/p.master.ratio-1):1;masterReductionGain=1+(compressed-1)*masterCompWet;masterCompGain=1+(compressed*p.master.makeup-1)*masterCompWet;left*=masterCompGain;right*=masterCompGain;
                 masterGain+=(p.masterGain-masterGain)*smooth;muting+=((p.mute?0:1)-muting)*smooth;monitorGain+=(p.monitorGain-monitorGain)*smooth;monitoring+=((p.monitorMute?0:1)-monitoring)*smooth;left*=masterGain;right*=masterGain;
                 double peak=Math.Max(Math.Abs(left),Math.Abs(right));if(peak>=1)Interlocked.Increment(ref Clips);double desired=p.limiter&&peak>p.ceiling?p.ceiling/peak:1;limiterGain=desired<limiterGain?desired:limiterRelease*limiterGain+(1-limiterRelease)*desired;if(p.limiter){left*=limiterGain;right*=limiterGain;}
                 left=Math.Max(-1,Math.Min(1,left));right=Math.Max(-1,Math.Min(1,right));int delayLength=delayed.Length/2;delayed[delayAt*2]=(float)left;delayed[delayAt*2+1]=(float)right;delayFade=Math.Min(1,delayFade+1.0/(rate*.05));int a=(delayAt-oldDelay+delayLength)%delayLength,b=(delayAt-newDelay+delayLength)%delayLength;left=(delayed[a*2]*(1-delayFade)+delayed[b*2]*delayFade)*muting;right=(delayed[a*2+1]*(1-delayFade)+delayed[b*2+1]*delayFade)*muting;delayAt=(delayAt+1)%delayLength;
                 Broadcast[f*2]=(float)left;Broadcast[f*2+1]=(float)right;Monitor[f*2]=(float)Math.Max(-1,Math.Min(1,(solo?listenL:left)*monitorGain*monitoring));Monitor[f*2+1]=(float)Math.Max(-1,Math.Min(1,(solo?listenR:right)*monitorGain*monitoring));masterPeakL=Math.Max(masterPeakL,Math.Abs(left));masterPeakR=Math.Max(masterPeakR,Math.Abs(right));masterSquareL+=left*left;masterSquareR+=right*right;
             }
-            MasterReduction=Math.Max(0,-AudioMath.Db(Math.Max(.000001,masterCompGain)));LimiterReduction=p.limiter?Math.Max(0,-AudioMath.Db(Math.Max(.000001,limiterGain))):0;Interlocked.Add(ref Frames,frames);for(int c=0;c<inputs;c++)channels[c].Meter(peaks[c],prePeaks[c],postPeaks[c],squares[c],frames,Frames,rate);MasterLeft=masterPeakL;MasterRight=masterPeakR;MasterRmsLeft=Math.Sqrt(masterSquareL/Math.Max(1,frames));MasterRmsRight=Math.Sqrt(masterSquareR/Math.Max(1,frames));ProcessingMs=(System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            MediaLeft=mediaPeakL;MediaRight=mediaPeakR;MasterReduction=Math.Max(0,-AudioMath.Db(Math.Max(.000001,masterReductionGain)));LimiterReduction=p.limiter?Math.Max(0,-AudioMath.Db(Math.Max(.000001,limiterGain))):0;Interlocked.Add(ref Frames,frames);for(int c=0;c<inputs;c++)channels[c].Meter(peaks[c],prePeaks[c],postPeaks[c],squares[c],frames,Frames,rate);MasterLeft=masterPeakL;MasterRight=masterPeakR;MasterRmsLeft=Math.Sqrt(masterSquareL/Math.Max(1,frames));MasterRmsRight=Math.Sqrt(masterSquareR/Math.Max(1,frames));ProcessingMs=(System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         }
     }
 }
