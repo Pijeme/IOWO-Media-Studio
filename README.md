@@ -240,3 +240,18 @@ Local runtime data in `.state` includes pairing credentials and private HTTPS
 keys. It is excluded from version control. Do not publish those files.
 
 See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for dependency licenses.
+
+### Scripture reference artwork
+
+The Scripture Settings dialog includes Original, Elegant Ribbon, Glass Capsule,
+Artistic Brush Stroke, Corner Brackets and Premium Gold Plaque. The five
+transparent PNGs are separate image assets in `web/assets/scripture/`, named
+`ribbon.png`, `glass.png`, `brush.png`, `corners.png` and `plaque.png`.
+Install the original artwork pack into the repository root before packaging.
+No shapes are substituted for the artwork. If an image is missing, the
+reference stays visible as plain text and the settings report the missing file.
+The artwork uses fixed-proportion end slices and an expandable center;
+reference width is measured for the actual book, verse range and translation.
+Existing presets without reference artwork continue to use the original display.
+The Area selector lists only visible scene panels; when no panel is selected,
+existing whole-output/automatic rendering remains in effect internally.
