@@ -20,14 +20,15 @@ namespace Iowo {
     internal sealed class AudioOutput : IDisposable {
         private MMDevice device;private WasapiOut output;public AudioBus Bus {get;private set;}public volatile string Failure;public string Name {get;private set;}
         public static bool IsHeadphoneOutput(string name){string upper=(name??"").ToUpperInvariant();foreach(string blocked in new[]{"ZOOM","BEHRINGER","SOUNDCRAFT","PRESONUS","YAMAHA","ALLEN","FOCUSRITE","SCARLETT","STEINBERG","TASCAM","MOTU","CABLE","VOICEMEETER","VIRTUAL"})if(upper.Contains(blocked))return false;return true;}
-        public void Open(string id,int rate,bool broadcast,string inputName){
+        public void Open(string id,int rate,bool broadcast,string inputName,bool mediaOnly=false){
             using(var enumeration=new MMDeviceEnumerator())device=enumeration.GetDevice(id);
             if(device.State!=DeviceState.Active||device.DataFlow!=DataFlow.Render){Dispose();throw new InvalidOperationException("The selected output is unavailable.");}
             Name=device.FriendlyName;
             bool virtualCable=Name.IndexOf("CABLE",StringComparison.OrdinalIgnoreCase)>=0||Name.IndexOf("Virtual",StringComparison.OrdinalIgnoreCase)>=0||Name.IndexOf("VoiceMeeter",StringComparison.OrdinalIgnoreCase)>=0;
             if(broadcast&&!virtualCable){Dispose();throw new InvalidOperationException("Select an installed virtual audio cable for the broadcast bus. Hardware speaker/mixer outputs are not used for broadcast routing.");}
-            if(!broadcast&&!IsHeadphoneOutput(Name)){Dispose();throw new InvalidOperationException("Select laptop headphones or a separate headphone device. Mixer and virtual-cable returns are blocked.");}
-            if(!String.IsNullOrEmpty(inputName)&&Name.IndexOf(inputName,StringComparison.OrdinalIgnoreCase)>=0){Dispose();throw new InvalidOperationException("Routing back to the selected input mixer is blocked. Use a separate headphone device or virtual audio cable.");}
+            if(mediaOnly&&virtualCable){Dispose();throw new InvalidOperationException("Choose a physical Windows playback endpoint for media. Use Broadcast for virtual cables.");}
+            if(!mediaOnly&&!broadcast&&!IsHeadphoneOutput(Name)){Dispose();throw new InvalidOperationException("Select laptop headphones or a separate headphone device. Mixer and virtual-cable returns are blocked.");}
+            if(!mediaOnly&&!String.IsNullOrEmpty(inputName)&&Name.IndexOf(inputName,StringComparison.OrdinalIgnoreCase)>=0){Dispose();throw new InvalidOperationException("Routing back to the selected input mixer is blocked. Use a separate headphone device or virtual audio cable.");}
             Bus=new AudioBus(rate);output=new WasapiOut(device,AudioClientShareMode.Shared,true,60);output.PlaybackStopped+=(s,e)=>{if(e.Exception!=null)Failure=e.Exception.Message;};output.Init(Bus);output.Play();
         }
         public void Dispose(){if(Bus!=null)Bus.Mute(true);try{if(output!=null){try{output.Stop();}finally{try{output.Dispose();}finally{output=null;}}}}finally{if(device!=null){try{device.Dispose();}finally{device=null;}}}}

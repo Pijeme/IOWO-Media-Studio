@@ -21,6 +21,7 @@ namespace Iowo {
             var engine=Audio();bool failed=false;string controlError=null;try{
                 if(type=="audioInit"){StartAudioMeters();await PostAudio();Post(new{type="audioOverlayPresets",presets=await engine.OnOwner(()=>engine.OverlayPresets())});Post(new{type="audioDevices",catalogue=await Task.Run(()=>AudioDevices.Scan())});if(audioDeviceTimer==null){audioDeviceTimer=new Timer{Interval=30000};audioDeviceTimer.Tick+=async(s,e)=>{if(closing||audioScanBusy)return;audioScanBusy=true;try{Post(new{type="audioDevices",catalogue=await Task.Run(()=>AudioDevices.Scan())});}catch(Exception error){Debug.WriteLine(error.Message);}finally{audioScanBusy=false;}};audioDeviceTimer.Start();}}
                 else if(type=="audioStateRequest")await PostAudio();
+                else if(type=="audioMediaRouting"){await engine.OnOwner(()=>{engine.SetMediaRouting(Json.Text(m,"route"),Json.Text(m,"endpoint"));return true;});await PostAudio();}
                 else if(type=="audioDevices")Post(new{type="audioDevices",catalogue=await Task.Run(()=>AudioDevices.Scan())});
                 else if(type=="audioProbe"){
                     string driver=Json.Text(m,"driver");if(MessageBox.Show(this,"Read the channel capabilities of "+driver+"? This temporarily initializes its ASIO driver and can affect another application using it. No capture, playback, or hardware settings are changed.","Audio device inspection",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return true;

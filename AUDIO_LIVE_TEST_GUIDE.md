@@ -173,3 +173,9 @@ meters show compression before makeup gain.
 Sermon Media has its own stereo meter, fader and mute next to Broadcast Master.
 It controls routed live video audio before the master processors; microphone
 levels are independent. The master fader/mute still controls the complete mix.
+
+## All channels and sermon media routing
+
+All channels are shown by default; individual banks and Custom remain available. Click any part of a channel to select it for processing. Use ORG for channel names, assignment, color, grouping, polarity, stereo linking and reset. The previous organization dialog is now inline. Hardware-style faders use rectangular caps and scale marks.
+
+Sermon Media includes Stop (pause and rewind) and Delete media (remove library entry only, retaining original files and cached scene copies). Refresh excludes deleted content; explicitly Add files again to restore it. Audio output is accessible from Sermon Media and the Live mixer. Broadcast sends to the virtual microphone; Local sends only video audio to a selected Windows physical playback device; Both sends the selected live program to both destinations; Off silences the media bus. Local playback is independent of microphone capture and broadcast master gain; media volume and media mute affect both routes. Apply Local/Both explicitly after restarting or disconnecting the output. In Separate mode, Local prioritizes the Second Screen, Both prioritizes Broadcast. Avoid capturing the same local playback back into your broadcast mix. Preview stays silent.
