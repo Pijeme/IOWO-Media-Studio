@@ -53,7 +53,7 @@ function applyDevices(next){
 }
 function tally(){
   const active=bySlot(switcher.active)?.device;$('onAir').textContent=facebookImage instanceof HTMLVideoElement?'VIDEO':facebookImage?'IMAGE':facebookColor?'COLOR':active?`${active.slot} · ${active.name}`:'STANDBY';$('onAir').classList.toggle('live',!!active||!!facebookColor||!!facebookImage||!!window.iowoSuite?.programLabel());
-  for(const slot of slots){const s=bySlot(slot);$('source'+slot).classList.toggle('active',switcher.active===slot||!!window.iowoSuite?.isOnAir(slot));$('switch'+slot).classList.toggle('active',switcher.active===slot||!!window.iowoSuite?.isOnAir(slot));$('tally'+slot).textContent=(switcher.active===slot||window.iowoSuite?.isOnAir(slot))?'ON AIR':'STANDBY';if(s)send({type:'tally',deviceId:s.id,camera:slot,onAir:switcher.active===slot||!!window.iowoSuite?.isOnAir(slot)});}
+  for(const slot of slots){const s=bySlot(slot);$('source'+slot).classList.toggle('active',switcher.active===slot||!!window.iowoSuite?.isOnAir(slot));if(!window.iowoLiveControls)$('switch'+slot).classList.toggle('active',switcher.active===slot||!!window.iowoSuite?.isOnAir(slot));$('tally'+slot).textContent=(switcher.active===slot||window.iowoSuite?.isOnAir(slot))?'ON AIR':'STANDBY';if(s)send({type:'tally',deviceId:s.id,camera:slot,onAir:switcher.active===slot||!!window.iowoSuite?.isOnAir(slot)});}
   refreshQuickCapture();
   if(window.iowoSuite?.programLabel())$('onAir').textContent=window.iowoSuite.programLabel();
   refreshViewControls();refreshPhoneZoom();updateOutputControls();
