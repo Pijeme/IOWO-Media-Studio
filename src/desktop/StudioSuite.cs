@@ -29,7 +29,78 @@ namespace Iowo {
         private static double TotalMemory(){var status=new MemoryStatus();return GlobalMemoryStatusEx(status)?Math.Round(status.total/1048576.0):0;}
         private static string WindowsVersion(){try{using(var key=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")){int build=Int32.Parse(Convert.ToString(key.GetValue("CurrentBuildNumber","0")));return (build>=22000?"11":"10")+" "+Convert.ToString(key.GetValue("DisplayVersion",""))+" (build "+build+")";}}catch{return Environment.OSVersion.Version.ToString();}}
         private void PostSuite(){Post(new{type="suiteData",settings=Songs().Records("settings"),presets=Songs().Records("lyrics_presets"),scenes=Songs().Records("scenes"),account=Songs().WorkAccount,conflicts=Songs().WorkAccount.Length==0?new object[0]:Songs().SetlistConflicts(Songs().WorkAccount)});}
+        // Explicit portable sync, separate from the live render path and media folders.
+        private static readonly string[] portableCategories={"scenes","lyrics_presets","settings","verse_lists","scripture_presets","scripture_settings"};
+        private static readonly HashSet<string> portableSettings=new HashSet<string>{"style-facebook","style-led","quickTransition","standby-screen","mediaFavorites","defaultCameraFrameStyle","instantCameraSwitch","shortcut-bank","startupWorkspace"};
+        private static bool PortableId(string category,string id){return id.Length>0&&id.Length<=180&&(category!="settings"||portableSettings.Contains(id))&&(category!="scripture_settings"||id=="defaultPreset-facebook"||id=="defaultPreset-led");}
+        private static System.Web.Script.Serialization.JavaScriptSerializer PortableJson(){return new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024,RecursionLimit=64};}
+        private static Dictionary<string,object> PortableObject(object value){return (Dictionary<string,object>)PortableJson().DeserializeObject(PortableJson().Serialize(value));}
+        private static object PortableClean(object value){
+            var map=value as Dictionary<string,object>;
+            if(map!=null){var clean=new SortedDictionary<string,object>(StringComparer.Ordinal);foreach(var pair in map){string key=pair.Key.ToLowerInvariant();if(new[]{"token","password","secret","credential","credentials","sourcepath","filepath","url","mediasnapshot","cameraid","broadcastoutput","monitoroutput","mediaoutput","device","deviceid"}.Contains(key))continue;clean[pair.Key]=PortableClean(pair.Value);}return clean;}
+            var list=value as IList;if(list!=null)return list.Cast<object>().Select(PortableClean).ToArray();
+            var str=value as string;if(str!=null&&(str.StartsWith("data:",StringComparison.OrdinalIgnoreCase)||str.StartsWith("file:",StringComparison.OrdinalIgnoreCase)||str.StartsWith("blob:",StringComparison.OrdinalIgnoreCase)))return "";
+            return value;
+        }
+        private static string PortableFingerprint(object value){return PortableJson().Serialize(PortableClean(value));}
+        private object[] PortableRows(SongLibrary library,SermonLibrary sermon,string category){
+            if(category=="verse_lists")return sermon.Records("verse_lists");if(category=="scripture_presets")return sermon.Records("presets");if(category=="scripture_settings")return sermon.Records("settings");return library.Records(category);
+        }
+        private void PortableApply(SongLibrary library,SermonLibrary sermon,string category,string id,object value,bool deleted){
+            string table=category=="scripture_presets"?"presets":category=="scripture_settings"?"settings":category;
+            if(category=="verse_lists"||category=="scripture_presets"||category=="scripture_settings"){if(deleted)sermon.Remove(table,id);else sermon.Put(table,id,value);}
+            else{if(deleted)library.RemoveRecord(table,id);else library.PutRecord(table,id,value);}
+        }
+        private async Task<string> SyncPortableWorkspace(){
+            var library=Songs();var sermon=Sermons();string account=library.WorkAccount;
+            if(account.Length==0)throw new InvalidOperationException("Activate a church account first.");
+            string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(account))).Replace("-","");
+            string folder=Path.Combine(root,".state","accounts",key);Directory.CreateDirectory(folder);
+            string ledgerPath=Path.Combine(folder,"portable-sync.db");
+            int updated=0,conflicts=0;
+            using(var ledger=new SqliteDatabase(ledgerPath)){
+                ledger.Execute("CREATE TABLE IF NOT EXISTS baseline(category TEXT,id TEXT,version INTEGER NOT NULL,fingerprint TEXT NOT NULL,deleted INTEGER NOT NULL,PRIMARY KEY(category,id))");
+                foreach(string category in portableCategories){
+                    var remote=new Dictionary<string,Dictionary<string,object>>(StringComparer.Ordinal);string cursor="";
+                    do{
+                        string after=cursor;var response=await Task.Run(()=>Account().Request("workspace/list",new{category,after}));
+                        if(!Convert.ToBoolean(response["ok"]))throw new IOException("Workspace download failed.");
+                        foreach(var item in (IList)response["records"]){var row=(Dictionary<string,object>)item;string id=Convert.ToString(row["id"]);if(!PortableId(category,id)||Convert.ToString(row["category"])!=category||remote.ContainsKey(id))throw new IOException("Invalid workspace record.");remote.Add(id,row);}
+                        object next;cursor=response.TryGetValue("next_cursor",out next)&&next!=null?Convert.ToString(next):"";if(cursor.Length>0&&String.CompareOrdinal(cursor,after)<=0)throw new IOException("Invalid workspace cursor.");
+                        if(remote.Count>5000)throw new IOException("Workspace record limit exceeded.");
+                    }while(cursor.Length>0);
+                    if(closing||Account().AccountId()!=account)throw new IOException("Account changed.");
+                    var local=PortableRows(library,sermon,category).Select(PortableObject).Where(x=>PortableId(category,Convert.ToString(x["id"]))).ToDictionary(x=>Convert.ToString(x["id"]),x=>x["value"],StringComparer.Ordinal);
+                    var baseline=ledger.Query("SELECT id,version,fingerprint,deleted FROM baseline WHERE category=?",category).ToDictionary(x=>x[0],StringComparer.Ordinal);
+                    foreach(string id in local.Keys.Union(remote.Keys).Union(baseline.Keys).ToArray()){
+                        object value;bool exists=local.TryGetValue(id,out value);Dictionary<string,object> online;bool hasRemote=remote.TryGetValue(id,out online);string[] prior;bool known=baseline.TryGetValue(id,out prior);
+                        int version=hasRemote?Convert.ToInt32(online["version"]):0;bool remoteDeleted=!hasRemote||Convert.ToBoolean(online["deleted"]);string lf=exists?PortableFingerprint(value):"",rf=remoteDeleted?"":PortableFingerprint(online["value"]);
+                        bool localChanged=known?(exists==(prior[3]=="1")||lf!=prior[2]):exists;
+                        bool remoteChanged=known?version!=Int32.Parse(prior[1]):hasRemote;
+                        if(exists==!remoteDeleted&&lf==rf){ledger.Execute("INSERT OR REPLACE INTO baseline VALUES(?,?,?,?,?)",category,id,version.ToString(),lf,exists?"0":"1");continue;}
+                        if(localChanged&&remoteChanged){conflicts++;continue;}
+                        if(remoteChanged){
+                            // Re-read local record after network awaits before applying a remote change.
+                            var current=PortableRows(library,sermon,category).Select(PortableObject).FirstOrDefault(x=>Convert.ToString(x["id"])==id);
+                            if((current!=null)!=exists||(current!=null&&PortableFingerprint(current["value"])!=lf)){conflicts++;continue;}
+                            PortableApply(library,sermon,category,id,remoteDeleted?null:online["value"],remoteDeleted);ledger.Execute("INSERT OR REPLACE INTO baseline VALUES(?,?,?,?,?)",category,id,version.ToString(),rf,remoteDeleted?"1":"0");updated++;continue;
+                        }
+                        if(!localChanged)continue;
+                        if(closing||Account().AccountId()!=account)throw new IOException("Account changed.");
+                        object clean=exists?PortableClean(value):null;string mutation=Guid.NewGuid().ToString("N");
+                        var saved=await Task.Run(()=>Account().Request("workspace/save",new{category,id,base_version=version,mutation_id=mutation,deleted=!exists,value=clean}));
+                        if(!Convert.ToBoolean(saved["ok"])){conflicts++;continue;}
+                        var record=(Dictionary<string,object>)saved["record"];ledger.Execute("INSERT OR REPLACE INTO baseline VALUES(?,?,?,?,?)",category,id,Convert.ToString(record["version"]),lf,exists?"0":"1");updated++;
+                    }
+                }
+            }
+            return "Portable workspace synchronized: "+updated+" changes; "+conflicts+" conflicting records left unchanged on both devices. Media files remain local.";
+        }
         private async Task<bool> HandleSuiteMessage(Dictionary<string,object> m){string type=Json.Text(m,"type");
+            if(type=="workspaceSync"){
+                if(songSyncRunning||setlistSyncRunning){Post(new{type="suiteStatus",message="Another synchronization is running."});return true;}
+                songSyncRunning=true;try{Post(new{type="suiteStatus",message="Synchronizing portable workspace…"});string result=await SyncPortableWorkspace();if(!closing){PostSuite();PostSermon();Post(new{type="suiteStatus",message=result});}}catch(Exception error){if(!closing)Post(new{type="suiteStatus",message="Workspace sync stopped. Local records are retained. "+error.Message});}finally{songSyncRunning=false;}return true;
+            }
             if(type=="hardwareAssessment"){Post(HardwareSnapshot());return true;}
             if(type=="hardwareReport"){using(var picker=new SaveFileDialog{Title="Export hardware diagnostics",Filter="JSON (*.json)|*.json",FileName="IOWO-hardware-report.json"}){if(picker.ShowDialog(this)==DialogResult.OK){File.WriteAllText(picker.FileName,Json.Encode(new{hardware=HardwareSnapshot(),assessment=m.ContainsKey("assessment")?m["assessment"]:null,createdUtc=DateTime.UtcNow.ToString("o")}));Post(new{type="hardwareReportSaved",message="Hardware report saved."});}}return true;}
             if(type=="suiteInit"){

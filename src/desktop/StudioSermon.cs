@@ -28,7 +28,15 @@ namespace Iowo {
         private long nativeCommandSequence;
         private bool nativeBusy;
         internal Func<string> SelectSermonFile;
-        private SermonLibrary Sermons(){return new SermonLibrary(Path.Combine(root,".state","sermons","sermons.db"));}
+        private SermonLibrary Sermons(){
+            string state=Path.Combine(root,".state"),legacy=Path.Combine(state,"sermons","sermons.db"),account=Songs().WorkAccount;
+            if(account.Length==0)return new SermonLibrary(legacy);
+            string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(account))).Replace("-","");
+            string folder=Path.Combine(state,"accounts",key),destination=Path.Combine(folder,"sermons.db"),owner=Path.Combine(state,"workspace-owner.txt");
+            Directory.CreateDirectory(folder);
+            if(!File.Exists(destination)&&File.Exists(legacy)&&File.Exists(owner)&&File.ReadAllText(owner).Trim()==key)new SermonLibrary(legacy).Backup(destination);
+            return new SermonLibrary(destination);
+        }
         private void PostSermon(){var db=Sermons();Post(new{type="sermonData",lists=db.Records("verse_lists"),presets=db.Records("presets"),presentations=db.Records("presentations"),settings=db.Records("settings")});}
         private async Task<bool> HandleSermonMessage(Dictionary<string,object> m){
             string type=Json.Text(m,"type");if(type=="nativeSlideAck"){if(Json.Text(m,"session")==nativeSessionId)nativeBusy=false;return true;}
