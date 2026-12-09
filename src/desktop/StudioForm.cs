@@ -96,6 +96,11 @@ namespace Iowo {
             Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();await InitializeBrowser();};
         }
         private void StartupStep(int stage,string message){if(splash!=null&&!splash.IsDisposed)splash.Report(stage,message);}
+        private bool onboardingPosted;
+        private string OnboardingFile(string name){return Path.Combine(root,".state",name);}
+        private string SupportDateFile(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IOWO Media Studio Support","last-shown.txt");}
+        private bool SupportDue(){try{return !File.Exists(SupportDateFile())||File.ReadAllText(SupportDateFile()).Trim()!=DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);}catch{return false;}}
+        private void PostOnboarding(){if(smoke||songScreenshot||onboardingPosted)return;onboardingPosted=true;try{bool bible=File.Exists(Path.Combine(root,".state","bibles","bible.db"));string account=Account().AccountName();Post(new{type="onboardingState",firstRun=File.Exists(OnboardingFile("first-run.pending")),supportDue=SupportDue(),bibleInstalled=bible,connected=account!=null,account=account??"",networkReady=server!=null,windowsBuild=WindowsBuild()});}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),"Onboarding: "+error.Message);}}
         private void FinishStartup(){startupTimeout.Stop();if(splash!=null){if(!splash.IsDisposed)splash.Close();if(!smoke&&!songScreenshot){Opacity=1;Activate();}}}
         private async Task InitializeBrowser() {
             try {
@@ -146,7 +151,7 @@ namespace Iowo {
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
                     PostDisplays();
                     StartupStep(6,"Studio ready");FinishStartup();if(!String.IsNullOrEmpty(libraryStartupError))Post(new{type="error",message="Song library could not be opened: "+libraryStartupError});
-                    if(songScreenshot)CaptureSongScreenshot();
+                    if(songScreenshot)CaptureSongScreenshot();else PostOnboarding();
                 }else if(type=="frame") {
                     mailbox.Publish(shared.Buffer);
                     Post(new{type="frameAck"});
@@ -174,6 +179,13 @@ namespace Iowo {
                     PostSongs();
                 }else if(type=="backgroundList"){
                     Post(new{type="backgrounds",items=Songs().ColorBackgrounds()});
+                }else if(type=="onboardingFinish"){
+                    if(File.Exists(OnboardingFile("first-run.pending")))File.Delete(OnboardingFile("first-run.pending"));
+                    Post(new{type="onboardingFinished"});
+                }else if(type=="supportShown"){
+                    try{string path=SupportDateFile();Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllText(path,DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),"Support reminder: "+error.Message);}
+                }else if(type=="supportCopy"){
+                    try{Clipboard.SetText("09171655575");Post(new{type="supportCopyResult",ok=true});}catch{Post(new{type="supportCopyResult",ok=false});}
                 }else if(type=="accountInfo"){
                     PostAccount();
                 }else if(type=="accountConnect"){
