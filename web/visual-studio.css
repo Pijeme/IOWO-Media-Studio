@@ -19,3 +19,15 @@
 .content-assignment{border:1px solid #37536a;border-radius:8px;padding:8px 10px;margin:10px 0 4px;min-width:0}.content-assignment legend{padding:0 6px;color:#bcd9ea;font-weight:600;font-size:12px}.content-assignment small{display:block;color:#a8bfd2;margin-top:6px}.content-assignment button[aria-pressed=true]{background:#1b6156;border-color:#6bdab9}.content-assignment[hidden]{display:none!important}
 
 #scripturePanelBackground{margin-top:8px;padding-top:8px;border-top:1px solid #37536a}#scripturePanelBackground[hidden],#scripturePanelBackground [hidden]{display:none!important}#scripturePanelBackground .visual-tools{display:flex;flex-wrap:wrap;align-items:end;gap:8px}#scripturePanelAsset{max-width:340px}#scripturePanelBackground label{display:flex;flex-direction:column;gap:3px}
+/* Clearly distinguish camera styling from source, crop and transform properties. */
+.camera-frame-group{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:9px;margin:7px 0 3px;border:1px solid #438f89;border-radius:7px;background:#102b33}
+.camera-frame-group legend{padding:0 5px;color:#93f0dc;font-size:10px;font-weight:700;letter-spacing:.055em}
+.camera-frame-group .frame-wide{grid-column:1/-1}
+.camera-frame-group button{min-width:0;font-size:10px;padding:5px 4px;align-self:end}
+.camera-frame-group button[aria-pressed=true]{background:#236258;color:#efffff;border-color:#67e4c2}
+.camera-frame-group small{font-size:10px;color:#b4d3d6;line-height:1.35}
+.frame-side-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px;border:1px solid #34585e;border-radius:5px}
+.frame-side-group strong,.frame-side-actions{grid-column:1/-1;font-size:10px;color:#b5d4e6}
+.frame-side-group label{flex-direction:row;align-items:center;gap:5px}
+.frame-side-group input[type=checkbox]{order:-1;align-self:center}
+.frame-side-actions{display:flex;gap:6px}.frame-side-actions button{flex:1}

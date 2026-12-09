@@ -202,7 +202,12 @@ In Settings → Scenes & backgrounds choose the default frame style for new
 camera layers (Soft Glow unless explicitly changed). Existing saved scenes keep
 their original style. In Scene Editor → Layer Properties each camera has a
 separate style, effect intensity, border color, feather or glow control, and
-Reset camera frame. The frame remains rectangular apart from optional rounding.
+Reset camera frame. Border opacity can be set to zero using Transparent without
+changing camera opacity. Brush Stroke and Paint Splash use independent stable
+random patterns on each side. Torn Paper cuts away selected edges, with four
+individual side checkboxes, All sides / None, and adjustable tear depth.
+The scene background shows through the cutout; zero border opacity removes
+the colored rim but not the torn shape.
 
 Sermon → Media has its own folder/file index, independent of Backgrounds.
 Import media before a service. MP4 and WebM can play directly when WebView2
