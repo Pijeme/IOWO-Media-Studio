@@ -100,3 +100,6 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 
 /* Keep the channel settings entry in the processor heading, independent of tabs. */
 .audio-processor-side .side-heading-row{display:flex;align-items:center;justify-content:space-between;gap:4px;flex:none;min-width:0}.side-heading-row .side-heading{font-size:9px;letter-spacing:0;min-width:0;line-height:12px}.side-heading-row .side-settings{flex:none;font-size:9px;line-height:12px;min-height:19px;padding:2px 5px;margin:0;border:1px solid #73648e;border-radius:4px;background:#35334f;color:#eee3ff;white-space:nowrap}.side-heading-row .side-settings[aria-pressed=true]{background:#645080;border-color:#b4a3ea}.side-heading-row .side-settings:hover{background:#51456c}
+
+/* Save the active software mix without opening mixer settings. */
+.mixer-main-toolbar #audioQuickSave{flex:none;background:#1c5047;border:1px solid #60bca9;color:#e0fff5;font-weight:600}.mixer-main-toolbar #audioQuickSave:disabled{opacity:.45}

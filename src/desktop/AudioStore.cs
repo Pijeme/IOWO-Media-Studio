@@ -14,6 +14,14 @@ namespace Iowo {
         public List<AudioProfile> profiles=new List<AudioProfile>();public List<Dictionary<string,object>> overlays=new List<Dictionary<string,object>>();
         public Dictionary<string,AudioProfile> deviceProfiles=new Dictionary<string,AudioProfile>();
         public Dictionary<string,object> capabilities=new Dictionary<string,object>();
+        public AudioProfile Saved(string id){return String.IsNullOrEmpty(id)?null:profiles.Find(p=>p.id==id);}
+        public AudioProfile StartupProfile(){return Saved(working.id)??Saved(defaultProfile);}
+        public AudioProfile PreferredProfile(string device,string mode){
+            AudioProfile active=Saved(working.id),fallback=Saved(defaultProfile),remembered;
+            if(active!=null&&active.device==device&&active.mode==mode)return active;
+            if(deviceProfiles.TryGetValue(device+"|"+mode,out remembered)){var saved=Saved(remembered.id);if(saved!=null&&saved.device==device&&saved.mode==mode)return saved;}
+            return fallback!=null&&fallback.device==device&&fallback.mode==mode?fallback:null;
+        }
     }
     internal sealed class AudioStore {
         private readonly string path;private bool blocked;private readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=8*1024*1024};
