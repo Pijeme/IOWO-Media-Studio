@@ -77,7 +77,7 @@ namespace Iowo {
             devices=new DeviceStore(Path.Combine(root,".state","devices.json"));
             StartupStep(1,"User settings loaded");
             for(int slot=0;slot<=DeviceStore.Capacity;slot++)shortcuts[slot]=slot;
-            BackColor=Color.FromArgb(13,17,24);browser.Dock=DockStyle.Fill;Controls.Add(browser);
+            BackColor=Color.FromArgb(13,17,24);browser.Dock=DockStyle.Fill;Controls.Add(browser);browser.Resize+=(s,e)=>LayoutFacebookBrowser();
             string installed=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"IOWO Live Studio");
             string frame=!isolatedMailbox&&Directory.Exists(installed)?Path.Combine(installed,"program.frame"):Path.Combine(root,".state","program.frame");
             mailbox=new FrameMailbox(frame);
@@ -242,7 +242,7 @@ namespace Iowo {
                 }else if(type=="resetPairing"){
                     string id=devices.ResetPairing(Json.Text(message,"deviceId"));if(server!=null)server.DisconnectDevice(id);PostDevices();if(server!=null)server.RefreshDevices();
                 }else if(type=="editingSettings"){
-                    editingSettings=Convert.ToBoolean(message["open"]);ConfigureShortcuts(!editingSettings&&devices.Snapshot().ShortcutsEnabled);
+                    editingSettings=Convert.ToBoolean(message["open"]);LayoutFacebookBrowser();ConfigureShortcuts(!editingSettings&&!facebookBrowserFocused&&devices.Snapshot().ShortcutsEnabled);
                 }
             }catch(Exception error){string failedType="";try{failedType=Json.Text(Json.Decode(args.WebMessageAsJson),"type");}catch{}if(failedType.StartsWith("song",StringComparison.Ordinal))Post(new{type="songImportResult",message="Song library: "+error.Message});else Post(new{type="error",message=error.Message});}
         }
@@ -266,7 +266,7 @@ namespace Iowo {
             base.WndProc(ref message);
         }
         protected override void OnFormClosed(FormClosedEventArgs args) {
-            closing=true;startupTimeout.Dispose();if(splash!=null&&!splash.IsDisposed)splash.Close();for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
+            closing=true;CloseFacebookBrowser();startupTimeout.Dispose();if(splash!=null&&!splash.IsDisposed)splash.Close();for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
             if(ledOutput!=null&&!ledWindows.Contains(ledOutput))ledWindows.Add(ledOutput);bool ledStopped=true;foreach(var output in ledWindows)ledStopped=output.CloseAndWait()&&ledStopped;if(server!=null)server.Dispose();browser.Dispose();foreach(var nativeBuffer in nativeBuffers)nativeBuffer.Dispose();if(shared!=null)shared.Dispose();if(ledShared!=null&&ledStopped)ledShared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
         }
     }
