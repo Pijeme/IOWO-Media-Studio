@@ -20,11 +20,6 @@
  $('sermonAnimated').textContent='Prepare timed video';
  const notes=document.createElement('h3');notes.textContent='Import / compatibility notes';advanced.append(notes,$('sermonPlaybackMode'));
  const playbackNote=document.createElement('p');playbackNote.className='sermon-note';library.appendChild(playbackNote);
- const verseToggle=document.createElement('label');verseToggle.innerHTML='<input id="presentationShowVerseList" type="checkbox"> Show prepared Verse List beside slides';advanced.appendChild(verseToggle);
- const verseColumn=$('sermonVerseListTitle').closest('.sermon-column');
- function layout(){const visible=panel.dataset.content!=='powerpoint'||$('presentationShowVerseList').checked;verseColumn.hidden=!visible;panel.classList.toggle('presentation-with-list',!visible?false:$('presentationShowVerseList').checked);}
- new MutationObserver(layout).observe(panel,{attributes:true,attributeFilter:['data-content']});
- $('presentationShowVerseList').onchange=layout;
  $('presentationOptions').onclick=()=>{options.showModal();chrome.webview.postMessage({type:'editingSettings',open:true});};
  $('closePresentationOptions').onclick=()=>options.close();options.addEventListener('close',()=>chrome.webview.postMessage({type:'editingSettings',open:!!document.querySelector('dialog[open]')}));
  let selectedId=null;
@@ -51,5 +46,5 @@
  const originalRefresh=S.refreshPresentationControls;S.refreshPresentationControls=()=>{originalRefresh();if(state().native)$('presentationPlayback').value='native';refresh();};
  new MutationObserver(refresh).observe($('sermonSlideNumber'),{childList:true,subtree:true,characterData:true});
  // A slide's detected Scripture can still be sent to the saved Verse List.
- window.iowoPresentationControls={refresh,layout};layout();refresh();
+ window.iowoPresentationControls={refresh};refresh();
 })();
