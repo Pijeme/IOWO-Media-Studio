@@ -69,3 +69,23 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .audio-console #audioMaster{flex:0 0 122px;min-width:122px}.master-select{font-weight:700;color:#f3d382!important}
 @media(max-width:1100px){.audio-processor-side{flex-basis:172px;min-width:172px}.audio-console #audioMaster{flex-basis:110px;min-width:110px}.audio-console .audio-media{flex-basis:76px;min-width:76px}}
 @media(max-height:650px){.audio-processor-side{padding:4px;gap:3px}.side-knobs .audio-knob-dial{width:33px;height:33px}.side-knobs .audio-knob-value{font-size:8px}.audio-strip .audio-strip-name{height:24px}.audio-media .audio-fader-area{min-height:22px}}
+/* Match the console mockup: hardware-style caps, long scales and compact all-channel view. */
+.audio-channels{display:flex;flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;gap:4px;align-items:stretch;scrollbar-width:thin}
+.audio-channels .audio-strip{box-sizing:border-box;flex:1 0 48px;min-width:48px;max-width:78px;width:auto;padding:3px;gap:3px}
+.audio-strip .audio-strip-name{font-size:10px!important;line-height:12px;min-height:27px;white-space:normal;word-break:break-word}
+.audio-strip .audio-fader-area,.audio-master .audio-fader-area{position:relative;align-items:stretch;justify-content:center;gap:3px;max-height:none;min-height:27px}
+.audio-strip .audio-fader-area{flex:1 1 auto}.audio-strip .audio-vu{width:9px}
+.audio-strip .audio-switches{grid-template-columns:1fr;gap:2px}.audio-strip .audio-switches button{font-size:9px;min-height:18px}
+.audio-fader-area .audio-console-fader{appearance:none!important;-webkit-appearance:none!important;writing-mode:vertical-lr;direction:rtl;width:26px!important;min-width:24px;min-height:26px;height:auto;max-height:none;align-self:stretch;background:transparent;border:0;border-radius:0;box-shadow:none;cursor:ns-resize;outline-offset:0;touch-action:none}
+.audio-fader-area .audio-console-fader::-webkit-slider-runnable-track{width:5px;height:100%;background:#070e16;border-radius:3px;border:1px solid #344453;box-shadow:inset 0 1px 4px #000c}
+.audio-fader-area .audio-console-fader::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:24px;height:30px;border:1px solid #8595a4;border-radius:4px;margin-left:-10px;background:linear-gradient(to bottom,#637582 0%,#394b59 44%,#d4e1ea 46%,#c0cbd2 50%,#243544 53%,#192633 100%);box-shadow:0 2px 4px #0009,inset 0 0 2px #b2c3d455}
+.audio-fader-area .audio-console-fader::-moz-range-track{width:5px;height:100%;background:#070e16;border:1px solid #344453;border-radius:3px}
+.audio-fader-area .audio-console-fader::-moz-range-thumb{width:24px;height:30px;border:1px solid #8595a4;border-radius:4px;background:linear-gradient(#637582,#394b59 44%,#d4e1ea 46%,#c0cbd2 50%,#243544 53%,#192633)}
+.audio-fader-area .audio-fader-scale{position:relative;width:5px;flex:none;margin:15px 0;pointer-events:none}.audio-fader-scale i{position:absolute;left:0;width:4px;height:1px;background:#75889b}.audio-fader-scale i.unity{width:6px;background:#d6e5d8}
+.audio-master .audio-fader-area .audio-console-fader::-webkit-slider-thumb{width:27px;height:32px;margin-left:-12px}
+.audio-console .audio-processor-side{background:linear-gradient(145deg,#322b46 0%,#202b43 60%,#172337 100%);border-color:#8275ad;border-top-color:#b4a3ea;box-shadow:inset 0 0 18px #151b31}
+.audio-processor-side .side-heading{color:#d5c6ff}.audio-processor-side .side-selected{color:#f2eaff}.audio-processor-side .side-tabs button{background:#29354b;border-color:#495776}.audio-processor-side .side-tabs button[aria-pressed=true],.audio-processor-side .side-bypass[aria-pressed=true]{background:#534677!important;border-color:#b4a3ea!important;color:#f8f0ff!important}
+.audio-processor-side .audio-knob-dial{background:conic-gradient(from 225deg,#b4a3ea 0deg var(--knob-fill,0deg),#4d4f68 var(--knob-fill,0deg) 270deg,transparent 270deg 360deg)}
+.audio-processor-side .audio-knob-value{color:#e5d8ff}.audio-processor-side .side-preset{background:#1b2437}
+.audio-console .audio-media{min-width:86px;flex-basis:86px}
+@media(max-height:650px){.audio-strip .audio-switches button{min-height:15px;font-size:8px}.audio-strip .audio-strip-name{min-height:23px}.audio-fader-area .audio-console-fader::-webkit-slider-thumb{height:25px}.audio-fader-area .audio-fader-scale{margin:12px 0}}
