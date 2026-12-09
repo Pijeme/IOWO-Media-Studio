@@ -12,3 +12,5 @@ The Bible source defaults to .state/bibles/bible.db. Supply -BibleDatabase if th
 On a fresh packaged installation the first-run wizard guides hardware recommendations, optional account login and authorized lyric download, operating mode and equipment. It can be reopened from Settings > General. Voluntary mission-support message appears on first launch each local calendar day per Windows user, and is always dismissible. No payment check or gate.
 
 Known limitations: no signed MSI/EXE distribution, WebView2 installer is not bundled, Windows 10 virtual camera remains unavailable, physical installation and restart tests are pending. A new build and package must be generated on the maintainer's laptop; the Bible database is intentionally not in GitHub.
+
+The packager checks the SQLite signature and file hashes; the installed Bible still needs a real launch test to confirm its schema, editions and contents. The package is not digitally signed; distribute it only through a trusted channel.

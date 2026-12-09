@@ -5,6 +5,8 @@ $root=Split-Path -Parent $PSScriptRoot
 if(!$AuthorizedBibleDistribution){throw 'Confirm redistribution rights for every included Bible translation with -AuthorizedBibleDistribution.'}
 if(!$BibleDatabase){$BibleDatabase=Join-Path $root '.state\bibles\bible.db'}
 if(!(Test-Path -LiteralPath $BibleDatabase -PathType Leaf)){throw 'The authorized offline Bible database was not found. Provide -BibleDatabase.'}
+$stream=[IO.File]::OpenRead($BibleDatabase)
+try{$header=New-Object byte[] 16;if($stream.Read($header,0,16) -ne 16 -or [Text.Encoding]::ASCII.GetString($header,0,15) -ne 'SQLite format 3' -or $header[15] -ne 0){throw 'The supplied Bible file is not a SQLite database.'}}finally{$stream.Dispose()}
 if(!$OutputDirectory){$OutputDirectory=Join-Path $root 'build\distribution'}
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $stage=Join-Path $OutputDirectory ('IOWO-Media-Studio-'+[Guid]::NewGuid().ToString('N'))
@@ -25,6 +27,7 @@ try{
         if($file.Extension -in @('.js','.html','.css','.png','.jpg','.jpeg','.webp','.ico','.svg','.woff','.woff2')){Include-File ($file.FullName.Substring($root.Length+1))}
     }
     Include-File 'offline-bible\bible.db' $BibleDatabase
+    foreach($name in @('LICENSE.txt','LICENSE','ThirdPartyNotices.txt','ThirdPartyNotices','NOTICE.txt')){foreach($dir in @('vendor\webview2','vendor\naudio\NAudio.Core','vendor\naudio\NAudio.Asio','vendor\naudio\NAudio.Wasapi','vendor\naudio\Microsoft.Win32.Registry')){$file=Join-Path $root (Join-Path $dir $name);if(Test-Path -LiteralPath $file -PathType Leaf){Include-File (Join-Path 'licenses' (Join-Path (Split-Path -Leaf $dir) $name)) $file}}}
     $cable=& (Join-Path $PSScriptRoot 'Get-VBCable.ps1')
     Include-File 'build\dependencies\VBCABLE_Driver_Pack46.zip' $cable
     $files=@(Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object {@{path=$_.FullName.Substring($payload.Length+1);sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash}})

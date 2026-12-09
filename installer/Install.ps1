@@ -25,6 +25,7 @@ $location=New-Object Windows.Forms.Label
 $location.SetBounds(22,286,610,30);$location.Text='Install location: '+$destination
 $status=New-Object Windows.Forms.Label
 $status.SetBounds(22,319,610,55);$status.Text='Click Install. Keep Studio closed while installing or updating.'
+try{$cpu=Get-CimInstance Win32_Processor | Select-Object -First 1;$ram=[Math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB,1);$cores=[Environment]::ProcessorCount;$profile=if($ram -le 4.5 -or $cores -le 2){'Ultra Lite'}elseif($ram -le 8 -or $cores -le 4){'Economy'}else{'Balanced'};$status.Text=$cpu.Name+' / '+$ram+' GB RAM. Suggested: '+$profile+' (optional). Keep Studio closed.'}catch{}
 $go=New-Object Windows.Forms.Button
 $go.SetBounds(410,390,105,32);$go.Text='Install'
 $close=New-Object Windows.Forms.Button
