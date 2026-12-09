@@ -89,3 +89,6 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .audio-processor-side .audio-knob-value{color:#e5d8ff}.audio-processor-side .side-preset{background:#1b2437}
 .audio-console .audio-media{min-width:86px;flex-basis:86px}
 @media(max-height:650px){.audio-strip .audio-switches button{min-height:15px;font-size:8px}.audio-strip .audio-strip-name{min-height:23px}.audio-fader-area .audio-console-fader::-webkit-slider-thumb{height:25px}.audio-fader-area .audio-fader-scale{margin:12px 0}}
+
+/* Channel organization is an inline processor tab; no modal window. */
+.audio-processor-side .side-organization{display:flex;flex-direction:column;gap:6px;margin:0;padding:2px;min-width:0}.side-organization>p{font-size:9px;line-height:1.35;margin:0;color:#bdc1d9;overflow-wrap:anywhere}.side-organization label{font-size:10px;line-height:13px;gap:3px;color:#e0d8ef}.side-organization input,.side-organization select{font-size:10px;padding:4px;min-height:23px}.side-organization label:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:5px}.side-organization input[type=checkbox]{min-height:0;margin:0}.side-organization button{font-size:10px;padding:5px;background:#54374d;border-color:#97637d}.audio-processor-side .side-tabs button{flex:1 0 28px}.audio-processor-side .side-tabs button:last-child{min-width:32px}
