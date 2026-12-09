@@ -28,7 +28,7 @@ namespace Iowo {
     }
     internal sealed class StudioApplicationContext : ApplicationContext {
         private readonly string root;private readonly bool test;
-        public StudioApplicationContext(string folder,bool smokeTest=false){root=folder;test=smokeTest;var splash=new SplashForm(root);if(test){splash.Opacity=0;splash.ShowInTaskbar=false;}MainForm=splash;splash.Shown+=(s,e)=>Start(splash);splash.Show();}
+        public StudioApplicationContext(string folder,bool smokeTest=false){root=folder;test=smokeTest;var splash=new SplashForm(root,test?0:30);if(test){splash.Opacity=0;splash.ShowInTaskbar=false;}MainForm=splash;splash.Shown+=(s,e)=>Start(splash);splash.Show();}
         private void Start(SplashForm splash){try{var studio=new StudioForm(root,test,false,splash,test);MainForm=studio;studio.Show();}catch(Exception error){if(test)File.WriteAllText(Path.Combine(root,".state","splash-smoke-error.txt"),error.ToString());else MessageBox.Show(error.Message,"IOWO Media Studio could not start");splash.Close();ExitThread();}}
     }
     internal sealed partial class StudioForm : Form {
@@ -150,8 +150,9 @@ namespace Iowo {
                         phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,windowsBuild=WindowsBuild(),installed=WindowsBuild()>=22000&&mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
                     PostDisplays();
-                    StartupStep(6,"Studio ready");FinishStartup();if(!String.IsNullOrEmpty(libraryStartupError))Post(new{type="error",message="Song library could not be opened: "+libraryStartupError});
-                    if(songScreenshot)CaptureSongScreenshot();else PostOnboarding();
+                    StartupStep(6,"Studio ready");startupTimeout.Stop();
+                    Action enterStudio=()=>{if(closing)return;FinishStartup();if(!String.IsNullOrEmpty(libraryStartupError))Post(new{type="error",message="Song library could not be opened: "+libraryStartupError});if(songScreenshot)CaptureSongScreenshot();else PostOnboarding();};
+                    if(splash!=null&&!splash.IsDisposed&&!smoke&&!songScreenshot)splash.ContinueWhenReady(enterStudio);else enterStudio();
                 }else if(type=="frame") {
                     mailbox.Publish(shared.Buffer);
                     Post(new{type="frameAck"});

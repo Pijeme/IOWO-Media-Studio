@@ -259,3 +259,7 @@ existing whole-output/automatic rendering remains in effect internally.
 ## Church distribution installer
 
 See [release packaging and first-run setup](DISTRIBUTION_SETUP.md). The package includes the authorized offline Bible database, not private song or account data. The Windows 10 webcam backend remains unimplemented.
+
+## Startup tips
+
+The splash displays 155 categorized tips in a shuffled order. Tips rotate every five seconds and Next tip advances manually. The introduction lasts up to 30 seconds from opening the splash, unless actual startup takes longer. Continue now is enabled only when Studio is ready. Actual loading progress is not artificially slowed. Smoke and integration tests bypass the optional introduction. The first-run wizard and daily support dialog open after entering Studio.
