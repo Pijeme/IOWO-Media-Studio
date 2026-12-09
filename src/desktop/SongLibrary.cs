@@ -133,6 +133,20 @@ namespace Iowo {
                 }catch{db.Execute("ROLLBACK");throw;}}
             }finally{if(File.Exists(stage))File.Delete(stage);}
         }
+        // Only personal additions and edits, not the downloaded shared catalogue.
+        public object[] PersonalSongRecords(){using(var db=Open()){
+            return db.Query("SELECT s.id,s.source_json,c.payload FROM songs s LEFT JOIN cloud_master c ON c.account_id=? AND c.song_id=s.id",WorkAccount)
+                .Where(row=>String.IsNullOrEmpty(row[2])||!SameJson(row[1],row[2]))
+                .Select(row=>(object)new{id=row[0],value=Serializer().DeserializeObject(row[1])}).ToArray();
+        }}
+        public void ApplyPersonalSong(string id,object value,bool deleted){
+            if(!deleted){var data=Object(value,"Personal song");if(Required(data,"songId")!=id)throw new ArgumentException("Song ID mismatch.");SaveSong(data);return;}
+            // Removing a private edit restores the downloaded master, when available.
+            using(var db=Open()){var rows=db.Query("SELECT payload FROM cloud_master WHERE account_id=? AND song_id=?",WorkAccount,id);if(rows.Count>0){SaveSong(Serializer().DeserializeObject(rows[0][0]));return;}
+                // Do not cascade an online deletion into this laptop's setlists.
+                db.Execute("DELETE FROM songs WHERE id=?",id);
+            }
+        }
         public void SaveSong(object value){var song=Object(value,"Song");string language=Required(song,"language");if(!Languages.Contains(language))throw new ArgumentException("Choose a supported language.");
             var groups=Languages.ToDictionary(x=>x,x=>(object)(x==language?new[]{song}:new Dictionary<string,object>[0]));
             ImportJson(Serializer().Serialize(new{schemaVersion=1,songsByLanguage=groups}),language,true);
