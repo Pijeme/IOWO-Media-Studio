@@ -1,0 +1,39 @@
+/* The source browser owns the full right side in presentation workspaces. */
+body.studio:is([data-workspace=song],[data-workspace=sermon])>main{grid-template-columns:minmax(0,1fr) clamp(300px,26vw,500px);grid-template-rows:minmax(0,1fr) minmax(210px,44%) 46px}
+body.studio:is([data-workspace=song],[data-workspace=sermon]) .program-section{grid-column:1;grid-row:1}
+body.studio:is([data-workspace=song],[data-workspace=sermon]) .sources-section{grid-column:2;grid-row:1/3;min-height:0}
+body.studio:is([data-workspace=song],[data-workspace=sermon]) :is(#songWorkspace,#sermonWorkspace){grid-column:1;grid-row:2}
+body.studio:is([data-workspace=song],[data-workspace=sermon]) footer{grid-row:3}
+.visual-background-panel{grid-template-rows:auto auto auto minmax(0,1fr) auto}
+.background-main-tools{flex-wrap:nowrap;gap:4px}.background-main-tools button{padding:5px 6px;white-space:nowrap;font-size:10px}
+.background-categories{align-items:center;gap:3px}
+.resource-size-control{display:flex;align-items:center;gap:3px;margin:0 0 0 auto;font-size:9px;white-space:nowrap;color:#b9d4df}
+.resource-size-control select,.background-filter-row select{min-width:0;max-width:100%;background:#0c1724;color:#e8f4fc;border:1px solid #35495f;border-radius:4px;margin:0;font-size:10px;padding:4px}
+.resource-size-control select{width:67px;padding:2px}
+.background-filter-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,.8fr);gap:4px}
+.background-filter-row select{width:100%;height:28px}
+.background-search{display:none!important}
+body.studio[data-resource-size=medium] :is(.source-grid,.scene-source-grid,.background-source-grid){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px}
+body.studio[data-resource-size=small] :is(.source-grid,.scene-source-grid,.background-source-grid){grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px}
+body.studio[data-resource-size=list] :is(.source-grid,.scene-source-grid,.background-source-grid){grid-template-columns:minmax(0,1fr)!important;gap:4px}
+body.studio[data-resource-size=list] .background-pick{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;min-height:50px}
+body.studio[data-resource-size=list] .background-pick canvas{width:90px}
+body.studio[data-resource-size=list] .background-pick span{padding:5px 30px 5px 7px;white-space:normal;max-height:48px;line-height:14px}
+body.studio[data-resource-size=list] .source{display:grid;grid-template-columns:90px minmax(0,1fr);grid-template-rows:33px 17px!important}
+body.studio[data-resource-size=list] .source-preview{grid-column:1;grid-row:1/3;width:90px;height:50px}
+body.studio[data-resource-size=list] .source-meta{grid-column:2;grid-row:1}.studio[data-resource-size=list] .source-stats{grid-column:2;grid-row:2}
+body.studio[data-resource-size=list] .scene-source-card{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;min-height:50px}
+body.studio[data-resource-size=list] .scene-source-card canvas{width:90px}.studio[data-resource-size=list] .scene-source-card>span{padding-right:24px;white-space:normal}
+body.studio:is([data-resource-size=small],[data-resource-size=medium]) :is(.source-name,.source-meta small,.source-stats,.background-pick span,.scene-source-card>span){font-size:9px}
+.background-processing{border:1px solid #35516a;border-radius:6px;padding:10px;margin:14px 0;min-width:0}.background-processing legend{padding:0 5px;color:#bfe8dc;font-size:12px}
+.background-processing p{font-size:11px;color:#b4cadd;line-height:1.5}.background-processing .visual-tools{margin:7px 0}
+#backgroundDownloadDialog{width:min(960px,calc(100vw - 28px));height:min(720px,calc(100dvh - 28px));padding:14px;overflow:hidden}
+.background-download-layout{display:grid;grid-template-rows:34px auto minmax(0,1fr) auto auto;gap:8px;height:100%;min-height:0}
+.background-download-toolbar,.background-download-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}.background-download-toolbar input{flex:1;min-width:150px;padding:6px;background:#0c1724;border:1px solid #35495f;color:white;border-radius:4px}
+.background-download-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;min-height:0;overflow:auto;align-content:start}
+.online-background{border:1px solid #35495f;border-radius:5px;padding:6px;background:#101c2a;min-width:0;cursor:pointer}
+.online-background img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#080e17;pointer-events:none}.online-background input{margin:5px 5px 0 0}.online-background span{font-size:11px;overflow-wrap:anywhere}.online-background small{display:block;color:#9ab9c9;font-size:10px;margin-top:4px}.online-background.downloaded{border-color:#327e67}
+#backgroundDownloadProgress{width:100%;height:17px}#backgroundDownloadStatus{font-size:11px;line-height:1.5;color:#b9d4dd;min-height:18px;margin:0}
+.background-download-actions small{margin-left:auto;color:#99b6c7;font-size:10px}
+@media(max-width:1280px){body.studio:is([data-workspace=song],[data-workspace=sermon])>main{grid-template-columns:minmax(0,1fr) 300px}.background-main-tools button{font-size:9px;padding:5px 4px}.background-categories button{font-size:8px;padding:3px}.resource-size-control{font-size:8px}.resource-size-control select{width:58px;font-size:9px}#sermonWorkspace[data-content=powerpoint] .sermon-columns,#sermonWorkspace[data-content=powerpoint].presentation-with-list .sermon-columns{grid-template-columns:minmax(0,.85fr) minmax(0,1.25fr) minmax(0,1fr)}#sermonWorkspace .sermon-columns{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr)}body[data-workspace=song] #songWorkspace{grid-template-columns:1.1fr .8fr 1fr .9fr}}
+body.studio.presentation-only:is([data-workspace=song],[data-workspace=sermon]) :is(.program-section,#songWorkspace,#sermonWorkspace){grid-column:1/-1}

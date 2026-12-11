@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -19,7 +21,7 @@ internal sealed class SongStudioIntegration : Form {
         try{System.Runtime.InteropServices.Marshal.Copy(pixels,0,ptr,pixels.Length);using(var led=new LedOutputForm(new System.Drawing.Rectangle(0,0,640,360))){led.UpdateFrame(ptr);var frame=(System.Drawing.Bitmap)typeof(LedOutputForm).GetField("frame",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(led);var red=frame.GetPixel(0,0);var blue=frame.GetPixel(1,0);if(red.R!=255||red.B!=0||blue.R!=0||blue.B!=255)throw new Exception("LED frame color conversion failed.");}}
         finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(ptr);}Console.WriteLine("LED program frame conversion: PASS");
         sandbox=Path.Combine(Path.GetTempPath(),"iowo-song-app-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.Combine(sandbox,"web"));Directory.CreateDirectory(Path.Combine(sandbox,".state"));
-        foreach(var file in Directory.GetFiles(Path.Combine(root,"web")))File.Copy(file,Path.Combine(sandbox,"web",Path.GetFileName(file)));
+        string webRoot=Path.Combine(root,"web");foreach(var file in Directory.GetFiles(webRoot,"*",SearchOption.AllDirectories)){string destination=Path.Combine(sandbox,"web",file.Substring(webRoot.Length+1));Directory.CreateDirectory(Path.GetDirectoryName(destination));File.Copy(file,destination);}
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--installed-bible")>=0){Directory.CreateDirectory(Path.Combine(sandbox,".state","bibles"));File.Copy(Path.Combine(root,".state","bibles","bible.db"),Path.Combine(sandbox,".state","bibles","bible.db"));}
         app=new StudioForm(sandbox,false,false,null,true);app.Opacity=0;app.ShowInTaskbar=false;app.Show();
         web=(WebView2)typeof(StudioForm).GetField("browser",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(app);
@@ -33,6 +35,8 @@ internal sealed class SongStudioIntegration : Form {
         await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('settingsButton').click();document.getElementById('tab-account').click()");
         if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('accountStatus').textContent.includes('No church account connected')&&!document.getElementById('connectAccount').disabled&&document.getElementById('checkAccount').disabled")=="true"))throw new Exception("Church account settings did not initialize.");
         await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('settingsDialog').close()");Console.WriteLine("District 4 header and church account settings: PASS");
+        int legacy=Array.IndexOf(Environment.GetCommandLineArgs(),"--legacy-backgrounds");if(legacy>=0){await CheckLegacyBackgrounds(Environment.GetCommandLineArgs()[legacy+1]);app.Close();Close();Environment.ExitCode=0;return;}
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"--pending-update")>=0){await CheckPendingUpdate();app.Close();Close();Environment.ExitCode=0;return;}
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--connection-only")>=0){
             typeof(StudioForm).GetField("wifiNetworks",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(app,new Func<WifiShare.Catalogue>(()=>new WifiShare.Catalogue{ethernet=true,message="Synthetic Ethernet and Wi-Fi",networks=new[]{new WifiShare.SavedNetwork{id="connected-fixture",name="Synthetic Church Wi-Fi",connected=true},new WifiShare.SavedNetwork{id="saved-fixture",name="Saved Church Wi-Fi"}}}));
             typeof(StudioForm).GetField("wifiProfile",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(app,new Func<string,WifiShare.Details>(fixtureId=>fixtureId=="connected-fixture"?new WifiShare.Details{ssid="Synthetic Church Wi-Fi",password="synthetic-password",passwordAvailable=true}:new WifiShare.Details{ssid="Saved Church Wi-Fi",message="Enter the Wi-Fi password"}));
@@ -386,5 +390,81 @@ internal sealed class SongStudioIntegration : Form {
         account.Disconnect();username="second-account";account.Activate(username,"fixture-password","fixture-desktop");var second=(SongLibrary)songsMethod.Invoke(app,null);if(second.List("","","").Length!=0||second.Setlists().Length!=0)throw new Exception("Another account could read the first account database.");account.Disconnect();username="first-account";account.Activate(username,"fixture-password","fixture-desktop");var restored=(SongLibrary)songsMethod.Invoke(app,null);if(restored.List("","","").Length!=2||restored.Setlists().Length!=2)throw new Exception("Returning to the original account lost its offline workspace.");
         Console.WriteLine("Account database migration, cloud setlists, conflicts, lost acknowledgements and account switching: PASS");
     }
-    protected override void OnFormClosed(FormClosedEventArgs e){if(app!=null)app.Close();base.OnFormClosed(e);try{if(!String.IsNullOrEmpty(sandbox)&&Path.GetFileName(sandbox).StartsWith("iowo-song-app-test-",StringComparison.Ordinal)&&Path.GetFullPath(sandbox).StartsWith(Path.GetFullPath(Path.GetTempPath()),StringComparison.OrdinalIgnoreCase))Directory.Delete(sandbox,true);}catch(IOException){}}
+    private async Task CheckPendingUpdate(){
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("typeof iowoResourceBrowser==='object'&&typeof iowoScripture==='object'")=="true"))throw new Exception("Resource browser failed to initialize.");
+        var library=(SongLibrary)typeof(StudioForm).GetMethod("Songs",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(app,null);
+        string svg="data:image/svg+xml;base64,"+Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg' width='320' height='180'><rect width='320' height='180' fill='#164d43'/></svg>"));
+        library.PutRecord("settings","media",Enumerable.Range(1,16).Select(n=>new{id=MediaCatalog.Hash("resource-test-"+n),name="Example background "+n,kind="image",url=svg,loop=false}).ToArray());
+        await web.CoreWebView2.ExecuteScriptAsync("chrome.webview.postMessage({type:'suiteInit'})");await Task.Delay(300);
+        app.WindowState=FormWindowState.Normal;
+        foreach(var resolution in new[]{new System.Drawing.Size(1024,640),new System.Drawing.Size(1366,768),new System.Drawing.Size(1880,970)}){
+            app.ClientSize=resolution;
+            foreach(string mode in new[]{"song","sermon"}){
+                await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('"+mode+"Mode').click();document.getElementById('backgroundSourcesTab').click()");await Task.Delay(150);
+                string check=@"(()=>{const $=id=>document.getElementById(id),source=document.querySelector('.sources-section').getBoundingClientRect(),work=$('"+mode+@"Workspace').getBoundingClientRect(),p=document.querySelector('.program-section').getBoundingClientRect(),row=document.querySelector('.background-filter-row'),children=[...row.children].map(v=>v.getBoundingClientRect());return source.bottom>=work.bottom-2&&source.top<=p.top+3&&source.left>=work.right-2&&children.every(r=>Math.abs(r.top-children[0].top)<2)&&!$('backgroundSearch').getBoundingClientRect().width&&$('panel-scenes').contains($('refreshBackgroundFolders'))&&$('panel-scenes').contains($('backgroundVideoDecoder'))&&$('favoriteShortcutOrder').previousElementSibling.id==='addColorBackground'&&document.documentElement.scrollWidth<=innerWidth+1&&document.body.scrollHeight<=innerHeight+1})()";
+                if(await web.CoreWebView2.ExecuteScriptAsync(check)!="true")throw new Exception("Expanded source layout failed at "+resolution+" / "+mode);
+            }
+        }
+        foreach(string value in new[]{"large","medium","small","list"}){
+            await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('backgroundThumbnailSize').value='"+value+"';document.getElementById('backgroundThumbnailSize').dispatchEvent(new Event('change'))");await Task.Delay(120);
+            int expected=value=="large"?2:value=="medium"?3:value=="small"?4:1;
+            if(await web.CoreWebView2.ExecuteScriptAsync("getComputedStyle(document.getElementById('backgroundSourceGrid')).gridTemplateColumns.split(' ').length==="+expected)!="true")throw new Exception("Thumbnail view failed: "+value);
+        }
+        await web.CoreWebView2.ExecuteScriptAsync("iowoResourceBrowser.applySize('large')");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("['ribbon','glass','brush','corners','plaque'].every(v=>iowoScripture.referenceArtStatus(v).startsWith('Artwork ready'))")=="true"))throw new Exception("The original Scripture artwork did not load.");
+        foreach(string mode in new[]{"song","sermon"}){await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('"+mode+"Mode').click();document.getElementById('backgroundSourcesTab').click()");await Task.Delay(100);using(var output=File.Create(Path.Combine(root,"build","resource-browser-"+mode+".png")))await web.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,output);}
+        Console.WriteLine("Song/Sermon expanded layout at 1024, 1366 and 1880 pixels; one-row filters; relocated settings; four view sizes; five original artwork assets: PASS");
+        await web.CoreWebView2.ExecuteScriptAsync("window.previousWebSocket=window.WebSocket;window.recoveredSignalUrl='';window.WebSocket=class {static OPEN=1;constructor(url){window.recoveredSignalUrl=url;this.readyState=0}close(){}};");
+        web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"networkReady\",\"network\":{\"Address\":\"192.0.2.1\",\"Port\":8443,\"CertificatePort\":8080},\"operatorToken\":\"synthetic\"}");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("window.recoveredSignalUrl==='wss://192.0.2.1:8443/signal'&&config.error===''&&config.operatorToken==='synthetic'")=="true"))throw new Exception("Recovered phone network did not reconnect desktop signaling.");
+        await web.CoreWebView2.ExecuteScriptAsync("socket=null;window.WebSocket=window.previousWebSocket;config.error='Isolated network fixture';");
+        Console.WriteLine("Phone setup recovery reconnects desktop signaling without restarting Studio: PASS");
+        string program=await web.CoreWebView2.ExecuteScriptAsync("JSON.stringify(iowoSuite.visualApi.snapshot().active)");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('downloadBackgrounds').click()");
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('#onlineBackgroundGrid .online-background').length===111")=="true"))throw new Exception("The complete online catalog did not load: "+await web.CoreWebView2.ExecuteScriptAsync("({count:document.querySelectorAll('#onlineBackgroundGrid .online-background').length,status:document.getElementById('backgroundDownloadStatus').textContent,open:document.getElementById('backgroundDownloadDialog').open})"));
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('onlineBackgroundSearch').value='Cross Sky loop.mp4';document.getElementById('onlineBackgroundSearch').dispatchEvent(new Event('input'));document.querySelector('#onlineBackgroundGrid input').click();document.getElementById('startBackgroundDownloads').click()");
+        bool ready=false;for(int i=0;i<400;i++){if(await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('backgroundDownloadStatus').textContent.startsWith('1 backgrounds downloaded and ready.')")=="true"){ready=true;break;}await Task.Delay(150);}
+        if(!ready)throw new Exception("Online download: "+await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('backgroundDownloadStatus').textContent"));
+        if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#onlineBackgroundGrid .downloaded input')?.disabled===true")=="true"))throw new Exception("Downloaded status did not persist.");
+        if(await web.CoreWebView2.ExecuteScriptAsync("JSON.stringify(iowoSuite.visualApi.snapshot().active)")!=program)throw new Exception("A download changed live output.");
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('closeBackgroundDownloads').click();document.getElementById('onlineBackgroundSearch').value=''");
+        var catalog=BackgroundDownloads.Load(root);var entry=catalog.items.First(v=>v.name=="Cross Sky loop.mp4");var cancel=new System.Threading.CancellationTokenSource();bool cancelled=false;string cancelledFolder=Path.Combine(sandbox,"cancelled-download");
+        try{await BackgroundDownloads.Download(entry,cancelledFolder,(a,b)=>cancel.Cancel(),cancel.Token);}catch(OperationCanceledException){cancelled=true;}
+        if(!cancelled||Directory.GetFiles(cancelledFolder,"*",SearchOption.AllDirectories).Length!=0)throw new Exception("Cancelled download left partial media.");
+        Console.WriteLine("All 111 complete catalog videos (one unfinished .crdownload excluded); actual anonymous Drive download, import and saved downloaded state; Program protected; cancellation cleanup: PASS");
+    }
+    private static string FileDigest(string path){using(var sha=System.Security.Cryptography.SHA256.Create())using(var stream=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(stream));}
+    private async Task CheckLegacyBackgrounds(string folder){
+        string decoder=MediaCatalog.FindConverter(root);if(decoder==null)throw new Exception("A separate FFmpeg installation is required for this test.");
+        var extensions=new[]{".wmv",".avi",".mpg",".mpeg",".mov"};
+        var samples=Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Where(f=>extensions.Contains(Path.GetExtension(f).ToLowerInvariant())).GroupBy(f=>Path.GetExtension(f).ToLowerInvariant()).Select(g=>g.OrderBy(f=>new FileInfo(f).Length).First()).ToArray();
+        if(samples.Length!=5)throw new Exception("Provide the legacy media folder containing all five example formats.");
+        var original=samples.ToDictionary(f=>f,FileDigest);string fixture=Path.Combine(sandbox,"legacy-fixture");Directory.CreateDirectory(fixture);
+        foreach(string file in samples)File.Copy(file,Path.Combine(fixture,Path.GetFileName(file)));
+        var library=(SongLibrary)typeof(StudioForm).GetMethod("Songs",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(app,null);
+        library.PutRecord("settings","media-ffmpeg",new[]{new{path=decoder}});
+        typeof(StudioForm).GetField("SelectMediaFolder",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(app,(Func<string>)(()=>fixture));
+        string program=await web.CoreWebView2.ExecuteScriptAsync("JSON.stringify(iowoSuite.visualApi.snapshot().active)");
+        await web.CoreWebView2.ExecuteScriptAsync("window.importHeartbeats=0;window.importTimer=setInterval(()=>window.importHeartbeats++,50);document.getElementById('backgroundSourcesTab').click();document.getElementById('addBackgroundFolder').click()");
+        bool ready=false;for(int i=0;i<1200;i++){if(await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('visualStatus').textContent.startsWith('5 backgrounds ready.')&&!document.getElementById('addBackgroundFolder').disabled")=="true"){ready=true;break;}await Task.Delay(150);}
+        if(!ready)throw new Exception("Legacy import: "+await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('visualStatus').textContent"));
+        if(await web.CoreWebView2.ExecuteScriptAsync("clearInterval(window.importTimer);window.importHeartbeats>1")!="true")throw new Exception("Import blocked the browser UI.");
+        if(await web.CoreWebView2.ExecuteScriptAsync("JSON.stringify(iowoSuite.visualApi.snapshot().active)")!=program)throw new Exception("Import modified a live output.");
+        Console.WriteLine("WMV, AVI, MPG, MPEG and MOV import through the desktop bridge; responsive UI; Program preserved: PASS");
+        string javascript=@"window.legacyVideoChecks={done:false};(async()=>{try{const items=iowoSuite.visualApi.snapshot().media;if(items.length!==5||items.some(a=>a.kind!=='video'||!a.loop||!a.url.endsWith('-browser.mp4')))throw Error('Unexpected background metadata');for(const asset of items){const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;try{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Load timeout: '+asset.name)),15000);v.onloadeddata=()=>{clearTimeout(timer);resolve()};v.onerror=()=>{clearTimeout(timer);reject(Error('Cannot decode '+asset.name))};v.src=asset.url});await v.play();await new Promise(resolve=>setTimeout(resolve,250));if(v.videoWidth<1||v.videoHeight<1||v.currentTime<=0)throw Error('Playback did not advance: '+asset.name);const c=document.createElement('canvas');c.width=32;c.height=18;c.getContext('2d').drawImage(v,0,0,32,18);c.getContext('2d').getImageData(0,0,32,18);}finally{v.pause();v.removeAttribute('src');v.load()}}window.legacyVideoChecks={done:true,ok:true,count:items.length}}catch(error){window.legacyVideoChecks={done:true,ok:false,error:error.message}}})()";
+        await web.CoreWebView2.ExecuteScriptAsync(javascript);
+        for(int i=0;i<600;i++){if(await web.CoreWebView2.ExecuteScriptAsync("legacyVideoChecks.done")=="true")break;await Task.Delay(150);}
+        string browser=await web.CoreWebView2.ExecuteScriptAsync("legacyVideoChecks");if(await web.CoreWebView2.ExecuteScriptAsync("legacyVideoChecks.ok")!="true")throw new Exception(browser);
+        Console.WriteLine("All five converted video formats decode, play and draw to canvas in WebView2: PASS");
+        string cache=Path.Combine(sandbox,".state","render","media");var times=Directory.GetFiles(cache,"*-browser.mp4").ToDictionary(f=>f,f=>File.GetLastWriteTimeUtc(f));
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('refreshBackgroundFolders').click()");
+        await Task.Delay(200);for(int i=0;i<120;i++){if(await web.CoreWebView2.ExecuteScriptAsync("!document.getElementById('refreshBackgroundFolders').disabled")=="true")break;await Task.Delay(100);}
+        if(times.Any(pair=>File.GetLastWriteTimeUtc(pair.Key)!=pair.Value))throw new Exception("Refresh reconverted a cached video.");
+        if(original.Any(pair=>FileDigest(pair.Key)!=pair.Value))throw new Exception("An original source video changed.");
+        var cancellation=new System.Threading.CancellationTokenSource();bool cancelled=false;
+        try{MediaCatalog.Scan(fixture,Path.Combine(sandbox,"cancelled-conversion"),null,cancellation.Token,false,decoder,new[]{Path.Combine(fixture,Path.GetFileName(samples[0]))},text=>cancellation.Cancel());}catch(OperationCanceledException){cancelled=true;}
+        if(!cancelled||Directory.GetFiles(Path.Combine(sandbox,"cancelled-conversion")).Length!=0)throw new Exception("Cancellation left a partial playback file.");
+        Console.WriteLine("Refresh reuses prepared copies; originals unchanged; mid-conversion cancellation removes partial output: PASS");
+    }
+    protected override void OnFormClosed(FormClosedEventArgs e){if(app!=null)app.Close();base.OnFormClosed(e);try{if(!String.IsNullOrEmpty(sandbox)&&Path.GetFileName(sandbox).StartsWith("iowo-song-app-test-",StringComparison.Ordinal)&&Path.GetFullPath(sandbox).StartsWith(Path.GetTempPath(),StringComparison.OrdinalIgnoreCase))Directory.Delete(sandbox,true);}catch(IOException){}}
 }

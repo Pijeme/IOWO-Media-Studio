@@ -61,7 +61,9 @@ Saved scenes, remote pairing and output settings retain their existing IDs.
 ## Song Mode
 
 The upper workspace has **Preview** on the left and **Live** on the right.
-**Cameras / Scenes / Backgrounds** share a two-column thumbnail browser. Previewing
+**Cameras / Scenes / Backgrounds** fill the right side in Song and Sermon modes.
+The Size control offers Large (the original two columns), Medium, Small and List;
+the choice is remembered across the three tabs. Previewing
 a source leaves the live output unchanged. **Instant camera switching** preserves
 direct switching; turn it off to prepare cameras before **Take Live**. The main
 window opens maximized every time.
@@ -115,10 +117,36 @@ Reset layer restores its editor-session baseline and can be undone.
 
 **Backgrounds → Add folder** indexes supported files recursively, including
 subfolders, and copies them into private offline storage. Add multiple folders,
-search/filter, mark favorites, refresh, or locate missing files. Removing a folder
+filter by folder/type, mark favorites or locate missing files. Removing a folder
 never deletes originals. Choose **Replace fullscreen visual** or **Replace scene
 background only** before selecting a resource. Videos start muted. See
 [scene controls and validation](SCENES_AND_BACKGROUNDS.md).
+
+Backgrounds also recognizes WMV, AVI, MPG/MPEG, MOV, MKV and the other video
+formats supported by the shared video decoder. A separately installed FFmpeg
+prepares H.264/AAC MP4 playback copies in private storage. Originals, names and
+folder associations are preserved; prepared copies are reused on Refresh.
+The scan reports the current filename and elapsed conversion time and can be
+cancelled without publishing anything or leaving partial playback files.
+Use **Settings → Scenes & backgrounds → Video decoder…** to select an existing trusted ffmpeg.exe;
+this setting is shared with Sermon Media. To obtain the optional separate
+decoder, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Get-VideoDecoder.ps1`
+from the Studio folder, then use **Refresh background library** in the same settings panel. The script verifies the download
+checksum and preserves the decoder's own license/build notices. FFmpeg binaries
+are excluded from public release packages. Without the decoder, the scan tells
+you how many older videos need it instead of silently ignoring them.
+
+**Backgrounds → Download** offers the public IOWO Drive library. Select videos,
+review their combined size and download with progress and cancellation. Completed
+files appear in the Downloaded backgrounds folder and play offline; downloads
+never publish to Live. The bundled catalog contains the 111 complete videos
+listed on December 11, 2026; an unfinished `.crdownload` upload is excluded.
+New Drive uploads require an updated catalog. Check downloads refreshes local
+download status. Internet access is required only while downloading.
+
+If phone setup is missing or the Ethernet address changes, use **Set up phone
+network** in the pairing warning, finish the certificate/firewall setup and click
+**Check again**. This repairs phone networking without running the full installer.
 
 Use **Standby…** in the footer, or Settings → General → Customize standby screen,
 to change its title, subtitle, colors and text size. **Use Preview design** captures
@@ -212,7 +240,8 @@ the colored rim but not the torn shape.
 Sermon → Media has its own folder/file index, independent of Backgrounds.
 Import media before a service. MP4 and WebM can play directly when WebView2
 supports their codecs. For AVI, MPEG, MKV, MOV, WMV, FLV and other containers,
-select a trusted separately installed ffmpeg.exe using Video decoder, then
+select a trusted separately installed ffmpeg.exe using Video decoder (shared
+with Backgrounds), then
 Refresh. Converted playback copies use H.264/AAC MP4; originals are retained.
 An unsupported or failed import reports its status instead of taking a broken
 file live.
@@ -247,7 +276,8 @@ The Scripture Settings dialog includes Original, Elegant Ribbon, Glass Capsule,
 Artistic Brush Stroke, Corner Brackets and Premium Gold Plaque. The five
 transparent PNGs are separate image assets in `web/assets/scripture/`, named
 `ribbon.png`, `glass.png`, `brush.png`, `corners.png` and `plaque.png`.
-Install the original artwork pack into the repository root before packaging.
+The original artwork is included in the web assets and is copied recursively to
+the desktop rendering folder on startup.
 No shapes are substituted for the artwork. If an image is missing, the
 reference stays visible as plain text and the settings report the missing file.
 The artwork uses fixed-proportion end slices and an expandable center;

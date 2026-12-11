@@ -112,7 +112,11 @@ namespace Iowo {
                 return true;
             }
             if(type=="suiteSave"||type=="suiteDelete"){string table=Json.Text(m,"table"),id=Json.Text(m,"id");if(table!="settings"&&table!="lyrics_presets"&&table!="scenes")throw new ArgumentException("Invalid settings category.");if(type=="suiteSave")Songs().PutRecord(table,id,m["value"]);else Songs().RemoveRecord(table,id);PostSuite();return true;}
+            if(type=="backgroundCatalogue"){try{PostBackgroundCatalogue();}catch(Exception error){Post(new{type="backgroundDownloadProgress",running=false,message=error.Message,percent=0});}return true;}
+            if(type=="backgroundDownloadCancel"){if(backgroundDownloadBusy&&mediaImport!=null)mediaImport.Cancel();return true;}
+            if(type=="backgroundDownload"){try{await DownloadBackgrounds(m);}catch(Exception error){Post(new{type="backgroundDownloadProgress",running=false,message=error.Message,percent=0});}return true;}
             if(type!=null&&type.StartsWith("sermonMedia",StringComparison.Ordinal))return await HandleSermonMedia(type,m);
+            if(type=="mediaConverter"){if(mediaImport!=null)throw new InvalidOperationException("Finish or cancel the current scan first.");SelectVideoConverter(false);return true;}
             if(type=="suiteMediaFolder"||type=="mediaRefresh"){
                 if(mediaImport!=null){Post(new{type="mediaImport",running=!sermonMediaBusy,message="A media scan is already running."});return true;}
                 string folder=null;
@@ -125,7 +129,22 @@ namespace Iowo {
             if(type=="mediaCancel"){if(mediaImport!=null)mediaImport.Cancel();return true;}
             if(type=="mediaRemoveFolder"){if(mediaImport!=null)throw new InvalidOperationException("Wait for the folder scan to finish, or cancel it first.");var library=Songs();string id=Json.Text(m,"id");var folders=SettingArray(library,"media-folders").Where(x=>Convert.ToString(x["id"])!=id).ToArray();library.PutRecord("settings","media-folders",folders);var kept=new List<Dictionary<string,object>>();foreach(var item in SettingArray(library,"media")){object list;var roots=item.TryGetValue("folders",out list)&&list is IList?((IList)list).Cast<object>().Select(Convert.ToString).ToList():new List<string>{item.ContainsKey("folder")?Convert.ToString(item["folder"]):""};roots.RemoveAll(x=>x==id);if(roots.Count==0)continue;item["folders"]=roots.ToArray();item["folder"]=roots[0];kept.Add(item);}library.PutRecord("settings","media",kept.ToArray());PostSuite();Post(new{type="mediaImport",running=false,message="Folder removed from the library. Original files were not deleted."});return true;}
             if(type=="mediaLocate"){
-                using(var picker=new OpenFileDialog{Title="Locate a background file",Filter="Supported media|*.png;*.jpg;*.jpeg;*.webp;*.mp4;*.webm",CheckFileExists=true}){if(picker.ShowDialog(this)!=DialogResult.OK)return true;var library=Songs();string temporary=Path.Combine(root,".state","locate-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temporary);try{File.Copy(picker.FileName,Path.Combine(temporary,Path.GetFileName(picker.FileName)));var scan=await Task.Run(()=>MediaCatalog.Scan(temporary,Path.Combine(root,".state","render","media")));if(scan.Items.Length==0)throw new IOException("That file could not be imported.");var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};var replacement=json.Deserialize<Dictionary<string,object>>(json.Serialize(scan.Items[0]));string id=Json.Text(m,"id");replacement["id"]=id;replacement["sourcePath"]=picker.FileName;var items=SettingArray(library,"media");foreach(var item in items)if(Convert.ToString(item["id"])==id){foreach(string key in new[]{"folder","folders","added"}){object original;if(item.TryGetValue(key,out original))replacement[key]=original;}}library.PutRecord("settings","media",items.Select(x=>Convert.ToString(x["id"])==id?replacement:x).ToArray());PostSuite();}finally{foreach(string file in Directory.GetFiles(temporary))File.Delete(file);Directory.Delete(temporary);}}return true;
+                if(mediaImport!=null)throw new InvalidOperationException("Finish or cancel the current scan first.");
+                using(var picker=new OpenFileDialog{Title="Locate a background file",Filter="Supported media|*.png;*.jpg;*.jpeg;*.webp;*.mp4;*.webm;*.avi;*.mpeg;*.mpg;*.mpe;*.m4v;*.mov;*.mkv;*.wmv;*.flv;*.ts;*.m2ts;*.mts;*.3gp;*.vob;*.asf",CheckFileExists=true}){
+                    if(picker.ShowDialog(this)!=DialogResult.OK)return true;
+                    var library=Songs();string converter=VideoConverter(library),path=picker.FileName;
+                    mediaImport=new System.Threading.CancellationTokenSource();var current=mediaImport;
+                    try{
+                        Post(new{type="mediaImport",running=true,message="Preparing replacement background..."});
+                        var scan=await Task.Run(()=>MediaCatalog.Scan(Path.GetDirectoryName(path),Path.Combine(root,".state","render","media"),null,current.Token,false,converter,new[]{path},text=>PostMediaConversion(current,text)));
+                        if(scan.Items.Length==0)throw new IOException(scan.NeedsConverter>0?"This video needs the video decoder. Select Video decoder, then try again.":"That file could not be prepared for playback.");
+                        var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};var replacement=json.Deserialize<Dictionary<string,object>>(json.Serialize(scan.Items[0]));string id=Json.Text(m,"id");replacement["id"]=id;var items=SettingArray(library,"media");
+                        foreach(var item in items)if(Convert.ToString(item["id"])==id)foreach(string key in new[]{"folder","folders","added"}){object original;if(item.TryGetValue(key,out original))replacement[key]=original;}
+                        library.PutRecord("settings","media",items.Select(x=>Convert.ToString(x["id"])==id?replacement:x).ToArray());if(ReferenceEquals(library,Songs()))PostSuite();Post(new{type="mediaImport",running=false,message="Background relinked. Original file preserved."});
+                    }catch(OperationCanceledException){Post(new{type="mediaImport",running=false,message="Relink cancelled. Existing background kept."});}
+                    catch(Exception error){Post(new{type="mediaImport",running=false,message=error.Message,error=true});}
+                    finally{current.Dispose();mediaImport=null;}
+                }return true;
             }
             if(type=="mediaThumbnail"||type=="sceneThumbnail"){string id=Json.Text(m,"id"),data=Json.Text(m,"data");if(!System.Text.RegularExpressions.Regex.IsMatch(id,type=="sceneThumbnail"?"^[a-zA-Z0-9_-]{1,100}$":"^[a-f0-9]{64}$")||!data.StartsWith("data:image/jpeg;base64,",StringComparison.Ordinal)||data.Length>100000)throw new ArgumentException("Invalid media thumbnail.");byte[] bytes=Convert.FromBase64String(data.Substring(data.IndexOf(',')+1));using(var stream=new MemoryStream(bytes))using(var image=Image.FromStream(stream)){if(image.Width>512||image.Height>512)throw new ArgumentException("Thumbnail is too large.");image.Save(Path.Combine(root,".state","render","media",(type=="sceneThumbnail"?"scene-":"thumb-")+id+".jpg"),System.Drawing.Imaging.ImageFormat.Jpeg);}return true;}
             if(type=="sceneExport"){using(var picker=new SaveFileDialog{Title="Export scene",Filter="IOWO scene|*.iowo-scene.json",FileName="scene.iowo-scene.json"}){if(picker.ShowDialog(this)==DialogResult.OK)File.WriteAllText(picker.FileName,Json.Encode(m["scene"]),Encoding.UTF8);}return true;}
@@ -156,9 +175,7 @@ namespace Iowo {
             var library=Songs();
             if(mediaImport!=null){Post(new{type="sermonMediaImport",running=sermonMediaBusy,message="Wait for the current media scan, or cancel it first."});return true;}
             if(type=="sermonMediaConverter"){
-                using(var picker=new OpenFileDialog{Title="Choose your separately installed FFmpeg executable",Filter="FFmpeg executable|ffmpeg.exe",CheckFileExists=true,Multiselect=false}){
-                    if(picker.ShowDialog(this)==DialogResult.OK){if(!String.Equals(Path.GetFileName(picker.FileName),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Choose ffmpeg.exe from a trusted FFmpeg installation.");library.PutRecord("settings","sermon-ffmpeg",new[]{new{path=Path.GetFullPath(picker.FileName)}});PostSuite();Post(new{type="sermonMediaImport",running=false,message="FFmpeg selected. Refresh or import video files before the service."});}
-                }return true;
+                SelectVideoConverter(true);return true;
             }
             var folders=SettingArray(library,"sermon-media-folders").ToList();var previous=SettingArray(library,"sermon-media");var excluded=new HashSet<string>(SettingArray(library,"sermon-media-excluded").Select(x=>Convert.ToString(x["id"])));
             if(type=="sermonMediaDelete"){
@@ -179,8 +196,7 @@ namespace Iowo {
                 selectedId="individual-files";var entry=folders.FirstOrDefault(f=>Convert.ToString(f["id"])==selectedId);if(entry==null){entry=new Dictionary<string,object>{{"id",selectedId},{"name","Imported files"},{"path",""},{"paths",new string[0]}};folders.Add(entry);}var all=((IList)entry["paths"]).Cast<object>().Select(Convert.ToString).Concat(paths.Select(Path.GetFullPath)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(all.Length>2000)throw new IOException("Choose at most 2,000 sermon files.");entry["paths"]=all;
             }else if(type!="sermonMediaRefresh")return false;
             if(folders.Count==0){Post(new{type="sermonMediaImport",running=false,message="Add sermon media files or folders first."});return true;}
-            var configured=SettingArray(library,"sermon-ffmpeg").FirstOrDefault();string ffmpeg=configured!=null&&configured.ContainsKey("path")?Convert.ToString(configured["path"]):null;
-            if(String.IsNullOrEmpty(ffmpeg)||!File.Exists(ffmpeg)){string bundledLocation=Path.Combine(root,"vendor","ffmpeg","bin","ffmpeg.exe");string standard=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"FFmpeg","bin","ffmpeg.exe");ffmpeg=File.Exists(bundledLocation)?bundledLocation:File.Exists(standard)?standard:null;}
+            string ffmpeg=VideoConverter(library);
             sermonMediaBusy=true;mediaImport=new System.Threading.CancellationTokenSource();var current=mediaImport;var cancellation=current.Token;Post(new{type="sermonMediaImport",running=true,message="Preparing sermon media. Video conversion may take time; cancel if needed."});
             try{
                 var merged=previous.ToDictionary(x=>Convert.ToString(x["id"]),x=>x);var serializer=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};int found=0,skipped=0,needs=0,failed=0;DateTime last=DateTime.MinValue;
@@ -195,14 +211,85 @@ namespace Iowo {
         }
         private static HashSet<string> MediaRoots(Dictionary<string,object> item){object values;return item.TryGetValue("folders",out values)&&values is IList?new HashSet<string>(((IList)values).Cast<object>().Select(Convert.ToString)):new HashSet<string>(item.ContainsKey("folder")?new[]{Convert.ToString(item["folder"])}:new string[0]);}
         private bool sermonMediaBusy;
+        private bool backgroundDownloadBusy;
+        private void PostBackgroundCatalogue(){
+            var catalog=BackgroundDownloads.Load(root);var library=Songs();var downloads=SettingArray(library,"background-downloads");var media=SettingArray(library,"media");
+            Post(new{type="backgroundCatalogue",updatedUtc=catalog.updatedUtc,items=catalog.items.Select(item=>new{id=item.id,name=item.name,size=item.size,kind=item.kind,downloaded=downloads.Any(d=>Convert.ToString(d["id"])==item.id&&Convert.ToString(d["modified"])==item.modified&&media.Any(asset=>Convert.ToString(asset["id"])==Convert.ToString(d["assetId"])&&File.Exists(Path.Combine(root,".state","render","media",Path.GetFileName(new Uri(Convert.ToString(asset["url"])).AbsolutePath)))))}).ToArray()});
+        }
+        private async Task DownloadBackgrounds(Dictionary<string,object> message){
+            if(mediaImport!=null){Post(new{type="backgroundDownloadProgress",running=false,message="Finish or cancel the current media job first.",percent=0});return;}
+            var catalog=BackgroundDownloads.Load(root);object raw;if(!message.TryGetValue("ids",out raw)||!(raw is IList))throw new ArgumentException("Select backgrounds to download.");
+            var ids=((IList)raw).Cast<object>().Select(Convert.ToString).Distinct().ToArray();if(ids.Length<1||ids.Length>2000||ids.Any(id=>!catalog.items.Any(item=>item.id==id)))throw new ArgumentException("Choose backgrounds from the library.");
+            var library=Songs();var selected=catalog.items.Where(item=>ids.Contains(item.id)).ToArray();
+            mediaImport=new System.Threading.CancellationTokenSource();var current=mediaImport;var cancellation=current.Token;backgroundDownloadBusy=true;int complete=0,failed=0;DateTime last=DateTime.MinValue;
+            Action<string,int> progress=(text,percent)=>{if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(ReferenceEquals(mediaImport,current))Post(new{type="backgroundDownloadProgress",running=true,message=text,percent});}));}catch(InvalidOperationException){}};
+            try{
+                Post(new{type="backgroundDownloadProgress",running=true,message="Starting selected background downloads...",percent=0});
+                foreach(var item in selected){
+                    cancellation.ThrowIfCancellationRequested();if(!ReferenceEquals(library,Songs()))throw new OperationCanceledException();
+                    try{
+                        string file=await BackgroundDownloads.Download(item,Path.Combine(root,".state","downloads","backgrounds"),(received,total)=>{if((DateTime.UtcNow-last).TotalMilliseconds<250&&received<total)return;last=DateTime.UtcNow;progress("Downloading "+(complete+failed+1)+" / "+selected.Length+": "+item.name+" · "+(100*received/Math.Max(1,total))+"%",(int)(100.0*(complete+failed+(double)received/Math.Max(1,total))/selected.Length));},cancellation);
+                        var scan=await Task.Run(()=>MediaCatalog.Scan(Path.GetDirectoryName(file),Path.Combine(root,".state","render","media"),null,cancellation,false,VideoConverter(library),new[]{file},text=>progress(text,(int)(100.0*(complete+failed)/selected.Length))));
+                        cancellation.ThrowIfCancellationRequested();if(!ReferenceEquals(library,Songs()))throw new OperationCanceledException();
+                        if(scan.Items.Length!=1)throw new IOException(scan.NeedsConverter>0?"Select the video decoder in Settings to prepare this format.":"This video could not be prepared for playback.");
+                        var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};var value=json.Deserialize<Dictionary<string,object>>(json.Serialize(scan.Items[0]));value["name"]=item.name;value["cloudId"]=item.id;string assetId=Convert.ToString(value["id"]),folderId="online:"+catalog.folderId;
+                        var media=SettingArray(library,"media").ToDictionary(v=>Convert.ToString(v["id"]),v=>v);Dictionary<string,object> existing;var folders=media.TryGetValue(assetId,out existing)?MediaRoots(existing):new HashSet<string>();folders.Add(folderId);if(existing!=null)value=existing;value["folders"]=folders.ToArray();if(!value.ContainsKey("folder"))value["folder"]=folderId;media[assetId]=value;library.PutRecord("settings","media",media.Values.ToArray());
+                        var roots=SettingArray(library,"media-folders").ToList();if(!roots.Any(f=>Convert.ToString(f["id"])==folderId))roots.Add(new Dictionary<string,object>{{"id",folderId},{"path",Path.Combine(root,".state","downloads","backgrounds")},{"name","Downloaded backgrounds"}});library.PutRecord("settings","media-folders",roots.ToArray());
+                        var saved=SettingArray(library,"background-downloads").Where(d=>Convert.ToString(d["id"])!=item.id).ToList();saved.Add(new Dictionary<string,object>{{"id",item.id},{"assetId",assetId},{"modified",item.modified},{"size",item.size}});library.PutRecord("settings","background-downloads",saved.ToArray());complete++;PostSuite();
+                    }catch(OperationCanceledException){throw;}catch(Exception error){failed++;progress(item.name+": "+error.Message,(int)(100.0*(complete+failed)/selected.Length));}
+                }
+                Post(new{type="backgroundDownloadProgress",running=false,message=complete+" backgrounds downloaded and ready."+(failed>0?" "+failed+" failed. Select them again to retry.":""),percent=100});
+            }catch(OperationCanceledException){Post(new{type="backgroundDownloadProgress",running=false,message="Download cancelled. "+complete+" completed backgrounds were kept; select remaining files to retry.",percent=(int)(100.0*(complete+failed)/selected.Length)});}
+            finally{current.Dispose();mediaImport=null;backgroundDownloadBusy=false;}
+        }
         private System.Threading.CancellationTokenSource mediaImport;
         internal Func<string> SelectMediaFolder=null;
         private static Dictionary<string,object>[] SettingArray(SongLibrary library,string id){var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};foreach(var raw in library.Records("settings")){var record=json.Deserialize<Dictionary<string,object>>(json.Serialize(raw));if(Convert.ToString(record["id"])!=id)continue;var values=record["value"] as IList;if(values==null)return new Dictionary<string,object>[0];return values.Cast<object>().Select(x=>(Dictionary<string,object>)x).ToArray();}return new Dictionary<string,object>[0];}
         private object[] IndexMedia(string folder){return MediaCatalog.Scan(folder,Path.Combine(root,".state","render","media")).Items;}
-        private async Task ImportFolders(string added){var library=Songs();var folders=SettingArray(library,"media-folders").ToList();if(added!=null){string path=Path.GetFullPath(added),id=MediaCatalog.Hash(path.ToUpperInvariant());if(!folders.Any(x=>Convert.ToString(x["id"])==id))folders.Add(new Dictionary<string,object>{{"id",id},{"path",path},{"name",Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar))}});}if(folders.Count==0){Post(new{type="mediaImport",running=false,message="Add a background folder first."});return;}
-            mediaImport=new System.Threading.CancellationTokenSource();var currentImport=mediaImport;var cancellation=mediaImport.Token;Post(new{type="mediaImport",running=true,message="Scanning folders and subfolders…"});try{var previous=SettingArray(library,"media");var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};var merged=previous.ToDictionary(x=>Convert.ToString(x["id"]),x=>x);int found=0,skipped=0;DateTime last=DateTime.MinValue;foreach(var folder in folders){if(added!=null&&!String.Equals(Path.GetFullPath(added),Convert.ToString(folder["path"]),StringComparison.OrdinalIgnoreCase))continue;var scan=await Task.Run(()=>MediaCatalog.Scan(Convert.ToString(folder["path"]),Path.Combine(root,".state","render","media"),(examined,indexed)=>{if((DateTime.UtcNow-last).TotalMilliseconds<200)return;last=DateTime.UtcNow;if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(ReferenceEquals(mediaImport,currentImport))Post(new{type="mediaImport",running=true,message="Scanning: "+examined+" files checked, "+indexed+" backgrounds found."});}));}catch(InvalidOperationException){}},cancellation));found+=scan.Items.Length;skipped+=scan.Skipped;foreach(var item in scan.Items){var value=json.Deserialize<Dictionary<string,object>>(json.Serialize(item));string assetId=Convert.ToString(value["id"]);Dictionary<string,object> old;var roots=new HashSet<string>();if(merged.TryGetValue(assetId,out old)){object prior;if(old.TryGetValue("folders",out prior)&&prior is IList)foreach(var rootId in (IList)prior)roots.Add(Convert.ToString(rootId));else if(old.ContainsKey("folder"))roots.Add(Convert.ToString(old["folder"]));}roots.Add(Convert.ToString(value["folder"]));value["folders"]=roots.ToArray();merged[assetId]=value;}}
-                cancellation.ThrowIfCancellationRequested();if(merged.Count>2000)throw new IOException("This workspace supports up to 2,000 indexed backgrounds.");foreach(var asset in merged.Values){string file=Path.GetFileName(new Uri(Convert.ToString(asset["url"])).AbsolutePath);asset["missing"]=!File.Exists(Path.Combine(root,".state","render","media",file));}library.PutRecord("settings","media",merged.Values.ToArray());library.PutRecord("settings","media-folders",folders.ToArray());if(ReferenceEquals(library,Songs()))PostSuite();Post(new{type="mediaImport",running=false,message=found==0?"No supported backgrounds found. Choose PNG, JPEG, WebP, MP4 or WebM files; subfolders are included.":found+" backgrounds ready"+(skipped>0?"; "+skipped+" unavailable or oversized files skipped.":".")});
-            }catch(OperationCanceledException){Post(new{type="mediaImport",running=false,message="Folder scan cancelled. Your library was kept."});}catch(Exception error){Post(new{type="mediaImport",running=false,message="Could not add folder: "+error.Message,error=true});}finally{mediaImport.Dispose();mediaImport=null;}
+        private string VideoConverter(SongLibrary library){
+            foreach(string key in new[]{"media-ffmpeg","sermon-ffmpeg"}){var saved=SettingArray(library,key).FirstOrDefault();if(saved!=null&&saved.ContainsKey("path")){string file=MediaCatalog.FindConverter(root,Convert.ToString(saved["path"]));if(file!=null)return file;}}
+            return MediaCatalog.FindConverter(root);
+        }
+        private void SelectVideoConverter(bool sermon){
+            using(var picker=new OpenFileDialog{Title="Select the FFmpeg video decoder for Backgrounds and Sermon Media",Filter="FFmpeg executable|ffmpeg.exe",CheckFileExists=true,Multiselect=false}){
+                if(picker.ShowDialog(this)!=DialogResult.OK)return;
+                if(!String.Equals(Path.GetFileName(picker.FileName),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Choose ffmpeg.exe from a trusted FFmpeg installation.");
+                Songs().PutRecord("settings","media-ffmpeg",new[]{new{path=Path.GetFullPath(picker.FileName)}});PostSuite();
+                Post(new{type=sermon?"sermonMediaImport":"mediaImport",running=false,message="Video decoder selected. Click Refresh to prepare older videos. Original files are preserved."});
+            }
+        }
+        private void PostMediaConversion(System.Threading.CancellationTokenSource current,string text){
+            if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(ReferenceEquals(mediaImport,current))Post(new{type="mediaImport",running=true,message=text});}));}catch(InvalidOperationException){}
+        }
+        private async Task ImportFolders(string added){
+            var library=Songs();var folders=SettingArray(library,"media-folders").ToList();
+            if(added!=null){string path=Path.GetFullPath(added),id=MediaCatalog.Hash(path.ToUpperInvariant());if(!folders.Any(x=>Convert.ToString(x["id"])==id))folders.Add(new Dictionary<string,object>{{"id",id},{"path",path},{"name",Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar))}});}
+            if(folders.Count==0){Post(new{type="mediaImport",running=false,message="Add a background folder first."});return;}
+            string converter=VideoConverter(library),destination=Path.Combine(root,".state","render","media");
+            mediaImport=new System.Threading.CancellationTokenSource();var currentImport=mediaImport;var cancellation=mediaImport.Token;
+            Post(new{type="mediaImport",running=true,message="Scanning folders. Older videos will be prepared for playback; originals are preserved."});
+            try{
+                var previous=SettingArray(library,"media");var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};var merged=previous.ToDictionary(x=>Convert.ToString(x["id"]),x=>x);
+                int found=0,skipped=0,needs=0,failed=0;DateTime last=DateTime.MinValue;
+                foreach(var folder in folders){
+                    if(added!=null&&!String.Equals(Path.GetFullPath(added),Convert.ToString(folder["path"]),StringComparison.OrdinalIgnoreCase))continue;
+                    var scan=await Task.Run(()=>MediaCatalog.Scan(Convert.ToString(folder["path"]),destination,(examined,indexed)=>{if((DateTime.UtcNow-last).TotalMilliseconds<400)return;last=DateTime.UtcNow;PostMediaConversion(currentImport,"Scanning: "+examined+" files checked, "+indexed+" backgrounds ready.");},cancellation,false,converter,null,text=>PostMediaConversion(currentImport,text)));
+                    found+=scan.Items.Length;skipped+=scan.Skipped;needs+=scan.NeedsConverter;failed+=scan.ConversionFailures;
+                    foreach(var item in scan.Items){
+                        var value=json.Deserialize<Dictionary<string,object>>(json.Serialize(item));string assetId=Convert.ToString(value["id"]);Dictionary<string,object> old;var roots=new HashSet<string>();
+                        if(merged.TryGetValue(assetId,out old)){object prior;if(old.TryGetValue("folders",out prior)&&prior is IList)foreach(var rootId in (IList)prior)roots.Add(Convert.ToString(rootId));else if(old.ContainsKey("folder"))roots.Add(Convert.ToString(old["folder"]));if(old.ContainsKey("cloudId")){value["cloudId"]=old["cloudId"];value["name"]=old["name"];}}
+                        roots.Add(Convert.ToString(value["folder"]));value["folders"]=roots.ToArray();merged[assetId]=value;
+                    }
+                }
+                cancellation.ThrowIfCancellationRequested();if(merged.Count>2000)throw new IOException("This workspace supports up to 2,000 indexed backgrounds.");
+                foreach(var asset in merged.Values){string file=Path.GetFileName(new Uri(Convert.ToString(asset["url"])).AbsolutePath);asset["missing"]=!File.Exists(Path.Combine(destination,file));}
+                library.PutRecord("settings","media",merged.Values.ToArray());library.PutRecord("settings","media-folders",folders.ToArray());if(ReferenceEquals(library,Songs()))PostSuite();
+                string message=found+" backgrounds ready. "+(needs>0?needs+" older videos need the video decoder. Choose Video decoder, then Refresh. ":"")+(failed>0?failed+" videos could not be converted. ":"")+(skipped>0?skipped+" unavailable or oversized files skipped.":"");
+                if(found==0&&needs==0&&failed==0)message="No supported backgrounds found. Choose an image or video folder; subfolders are included.";
+                Post(new{type="mediaImport",running=false,message});
+            }catch(OperationCanceledException){Post(new{type="mediaImport",running=false,message="Folder scan cancelled. Your library was kept. Prepared copies can be reused on Refresh."});}
+            catch(Exception error){Post(new{type="mediaImport",running=false,message="Could not add folder: "+error.Message,error=true});}
+            finally{currentImport.Dispose();mediaImport=null;}
         }
     }
 }

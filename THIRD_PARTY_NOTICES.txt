@@ -24,3 +24,12 @@ Source: https://github.com/mstorsjo/llvm-mingw/releases/tag/20241217
 Build-time toolchain retained under .tools\llvm-mingw-20241217-ucrt-x86_64.
 Its license files and component licenses are retained in that distribution.
 The .tools directory is not required when running the compiled application.
+
+Optional FFmpeg video decoder
+Project: https://ffmpeg.org/
+Windows builds linked from the project: https://www.gyan.dev/ffmpeg/builds/
+Used as a separate executable to prepare older background/sermon video formats
+as H.264/AAC MP4 playback copies. This executable is not bundled in the public
+installer. scripts/Get-VideoDecoder.ps1 downloads the separate essentials build
+and verifies its published SHA256. That distribution's LICENSE and README,
+including build/source information, are retained alongside the executable.

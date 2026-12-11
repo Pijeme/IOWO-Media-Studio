@@ -280,6 +280,7 @@ function message(m){
   else if(m.type==='suiteData'){if(virtualCameraMode===null){const mode=(m.settings||[]).find(s=>s.id==='operatingMode')?.value;setVirtualCameraMode(mode);}}
   else if(m.type==='devices'){loadPreferences(m);renderSettings();}
   else if(m.type==='pairingBlocked'){$('lanTitle').textContent=m.lanMissing?'LAN connection required':'Phone network needs attention';$('lanMessage').textContent=m.message;editing(true);if(!$('lanDialog').open)$('lanDialog').showModal();}
+  else if(m.type==='networkReady'){if(config?.error&&$('noticeText').textContent===config.error)$('notice').hidden=true;config={...(config||{}),error:'',network:m.network,operatorToken:m.operatorToken};$('networkInfo').textContent=`Ethernet ${m.network.Address} · Saved phones reconnect at this address`;const previousSocket=socket;socket=null;previousSocket?.close();connect();}
   else if(m.type==='pairingReady')showPairing(m);
   else if(m.type==='frameAck')frameBusy=false;
   else if(m.type==='switch'){if(!window.iowoSuite?.shortcut(m.camera))selectTarget(m.camera);}

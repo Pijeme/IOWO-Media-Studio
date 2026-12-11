@@ -39,6 +39,10 @@ try{
         if($relative -ne 'release-manifest.json' -and !$listed.ContainsKey($relative)){throw ('Unlisted release file: '+$relative)}
     }
     $script=Join-Path $stage 'Setup.iss'
+    # Always ship the current installer, even when rewrapping an older verified payload.
+    foreach($name in @('Install.ps1','Install-Core.ps1','WebView2.ps1','Install.cmd')){
+        Copy-Item -LiteralPath (Join-Path $root ('installer\'+$name)) -Destination (Join-Path $stage $name) -Force
+    }
     Copy-Item -LiteralPath (Join-Path $root 'installer\Setup.iss') -Destination $script
     $compiled=Join-Path $stage 'compiled'
     New-Item -ItemType Directory -Path $compiled | Out-Null
@@ -50,5 +54,8 @@ try{
     Write-Output ('Installer: '+$final)
     Write-Output ('SHA256: '+(Get-FileHash -LiteralPath $final -Algorithm SHA256).Hash)
 }finally{
-    if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue}
+    $tempRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')+'\'
+    $resolvedStage=[IO.Path]::GetFullPath($stage)
+    if(!$resolvedStage.StartsWith($tempRoot,[StringComparison]::OrdinalIgnoreCase) -or (Split-Path $resolvedStage -Leaf) -notmatch '^IOWO-EXE-[a-f0-9]{32}$'){throw 'Unsafe installer staging cleanup path.'}
+    if(Test-Path -LiteralPath $resolvedStage){Remove-Item -LiteralPath $resolvedStage -Recurse -Force -ErrorAction SilentlyContinue}
 }

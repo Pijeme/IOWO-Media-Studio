@@ -1,90 +1,182 @@
-# Graphical entry point for a prepared, private IOWO release package.
+# Graphical entry point. Slow work belongs to Install-Core.ps1, never the UI thread.
+param([switch]$SelfTest)
 $ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-[Windows.Forms.Application]::EnableVisualStyles()
-$source=Join-Path $PSScriptRoot 'payload'
-$destination=Join-Path $env:LOCALAPPDATA 'IOWO Media Studio'
-$form=New-Object Windows.Forms.Form
-$form.Text='IOWO Media Studio - Installation'
-$form.ClientSize=New-Object Drawing.Size(650,440)
-$form.StartPosition='CenterScreen'
-$form.FormBorderStyle='FixedDialog'
-$form.MaximizeBox=$false
-$title=New-Object Windows.Forms.Label
-$title.SetBounds(22,15,610,34);$title.Font=New-Object Drawing.Font('Segoe UI',18,[Drawing.FontStyle]::Bold);$title.Text='Welcome to IOWO Media Studio'
-$desc=New-Object Windows.Forms.Label
-$desc.SetBounds(22,61,610,78);$desc.Text="Install worship lyrics, Scripture presentation, announcements, and live production tools. The authorized offline Bible database is included. No church account is needed until Studio opens."
-$lan=New-Object Windows.Forms.Label
-$lan.SetBounds(22,145,610,74);$lan.Text="IMPORTANT FOR MOBILE CAMERAS: Connect your laptop to the router with an Ethernet LAN cable. Join the same router's Wi-Fi on your phones. Avoid guest Wi-Fi and mobile data. You may configure networking later."
-$lan.Font=New-Object Drawing.Font('Segoe UI',10,[Drawing.FontStyle]::Bold)
-$network=New-Object Windows.Forms.CheckBox
-$network.SetBounds(22,226,600,24);$network.Text='Configure the LAN camera network now';$network.Checked=$true
-$audio=New-Object Windows.Forms.CheckBox
-$audio.SetBounds(22,254,600,24);$audio.Text='Offer optional VB-CABLE installation after Studio is ready';$audio.Checked=$true
-$location=New-Object Windows.Forms.Label
-$location.SetBounds(22,286,610,30);$location.Text='Install location: '+$destination
-$status=New-Object Windows.Forms.Label
-$status.SetBounds(22,319,610,55);$status.Text='Click Install. Keep Studio closed while installing or updating.'
-try{$cpu=Get-CimInstance Win32_Processor | Select-Object -First 1;$ram=[Math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB,1);$cores=[Environment]::ProcessorCount;$profile=if($ram -le 4.5 -or $cores -le 2){'Ultra Lite'}elseif($ram -le 8 -or $cores -le 4){'Economy'}else{'Balanced'};$status.Text=$cpu.Name+' / '+$ram+' GB RAM. Suggested: '+$profile+' (optional). Keep Studio closed.'}catch{}
-$go=New-Object Windows.Forms.Button
-$go.SetBounds(410,390,105,32);$go.Text='Install'
-$close=New-Object Windows.Forms.Button
-$close.SetBounds(525,390,105,32);$close.Text='Cancel';$close.Add_Click({$form.Close()})
-function New-StudioShortcut($file,$target,$arguments=''){
-    $shell=New-Object -ComObject WScript.Shell
-    try{$shortcut=$shell.CreateShortcut($file);$shortcut.TargetPath=$target;$shortcut.Arguments=$arguments;$shortcut.WorkingDirectory=$destination;$shortcut.IconLocation=(Join-Path $destination 'web\studio.ico');$shortcut.Save()}finally{[void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)}
+$script:exitCode=2
+$script:worker=$null
+$script:installed=$false
+$script:heartbeat=0
+$script:workerMode='requirements'
+$script:runtimeState='checking'
+$script:runtimeVersion=''
+$script:started=Get-Date
+$logRoot=Join-Path $env:LOCALAPPDATA 'IOWO Media Studio Installer\Logs'
+if($SelfTest){$logRoot=Join-Path ([IO.Path]::GetTempPath()) 'IOWO-Installer-SelfTest'}
+$session=Join-Path $logRoot ((Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
+$transcribing=$false
+try{
+    New-Item -ItemType Directory -Path $session -Force | Out-Null
+    Start-Transcript -LiteralPath (Join-Path $session 'wizard.log') -Force | Out-Null
+    $transcribing=$true
+    . (Join-Path $PSScriptRoot 'WebView2.ps1')
+    Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+    [Windows.Forms.Application]::EnableVisualStyles()
+    $source=Join-Path $PSScriptRoot 'payload'
+    $destination=Join-Path $env:LOCALAPPDATA 'IOWO Media Studio'
+    if($SelfTest){$destination=Join-Path $session 'installation'}
+    $progressFile=Join-Path $session 'progress.json'
+    $form=New-Object Windows.Forms.Form
+    $form.Text='IOWO Media Studio - Installation'
+    $form.ClientSize=New-Object Drawing.Size(720,590)
+    $form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog';$form.MaximizeBox=$false
+    $form.Font=New-Object Drawing.Font('Segoe UI',10)
+    $title=New-Object Windows.Forms.Label
+    $title.SetBounds(22,16,675,36);$title.Font=New-Object Drawing.Font('Segoe UI',18,[Drawing.FontStyle]::Bold);$title.Text='Install IOWO Media Studio'
+    $description=New-Object Windows.Forms.Label
+    $description.SetBounds(22,61,675,52);$description.Text='Install Studio and the included offline Bible library. Your existing settings, songs and presentations are preserved when updating.'
+    $steps=New-Object Windows.Forms.ListBox
+    $steps.SetBounds(22,121,675,145);$steps.IntegralHeight=$false
+    [void]$steps.Items.AddRange([object[]]@('1. Check Windows and WebView2','2. Verify package files','3. Install program files and Bible library','4. Create desktop and Start menu shortcuts','5. Ready - optional equipment setup'))
+    $status=New-Object Windows.Forms.Label
+    $status.SetBounds(22,279,675,50);$status.Text='Checking required components. Please wait...'
+    $bar=New-Object Windows.Forms.ProgressBar
+    $bar.SetBounds(22,335,675,24);$bar.Minimum=0;$bar.Maximum=100
+    $timing=New-Object Windows.Forms.Label
+    $timing.SetBounds(22,366,675,24);$timing.Text='Not started'
+    $location=New-Object Windows.Forms.Label
+    $location.SetBounds(22,396,675,40);$location.Text='Install location: '+$destination
+    $camera=New-Object Windows.Forms.Button
+    $camera.SetBounds(22,444,210,34);$camera.Text='Camera / LAN setup';$camera.Enabled=$false
+    $audio=New-Object Windows.Forms.Button
+    $audio.SetBounds(242,444,210,34);$audio.Text='Optional VB-CABLE setup';$audio.Enabled=$false
+    $webview=New-Object Windows.Forms.Button
+    $webview.SetBounds(462,444,235,34);$webview.Text='Download WebView2';$webview.Visible=$false
+    $runtimeLabel=New-Object Windows.Forms.Label
+    $runtimeLabel.SetBounds(462,444,235,34);$runtimeLabel.Text='Checking WebView2...';$runtimeLabel.TextAlign='MiddleLeft'
+    $equipment=New-Object Windows.Forms.Label
+    $equipment.SetBounds(22,484,675,40);$equipment.Text='After installation: configure cameras/LAN for phone video; VB-CABLE connects your software audio mix to Facebook. These steps show status in separate windows.'
+    $logs=New-Object Windows.Forms.Button
+    $logs.SetBounds(22,541,125,32);$logs.Text='Open setup logs'
+    $go=New-Object Windows.Forms.Button
+    $go.SetBounds(467,541,110,32);$go.Text='Checking...';$go.Enabled=$false
+    $close=New-Object Windows.Forms.Button
+    $close.SetBounds(587,541,110,32);$close.Text='Cancel'
+    $form.Controls.AddRange(@($title,$description,$steps,$status,$bar,$timing,$location,$camera,$audio,$webview,$runtimeLabel,$equipment,$logs,$go,$close))
+    $timer=New-Object Windows.Forms.Timer
+    $timer.Interval=200
+    function Read-InstallerProgress {
+        $stream=$null;$reader=$null
+        try{
+            $stream=[IO.File]::Open($progressFile,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+            $reader=[IO.StreamReader]::new($stream)
+            return ($reader.ReadToEnd() | ConvertFrom-Json)
+        }catch{return $null}finally{
+            if($reader){$reader.Dispose()}elseif($stream){$stream.Dispose()}
+        }
+    }
+    function Finish-SelfTest([bool]$success,[string]$message){
+        if(!$SelfTest){return}
+        @{success=$success;message=$message;heartbeats=$script:heartbeat;destination=$destination;session=$session;elapsedSeconds=((Get-Date)-$script:started).TotalSeconds;runtimeState=$script:runtimeState;runtimeVersion=$script:runtimeVersion;downloadVisible=$webview.Visible} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $logRoot 'latest.json') -Encoding UTF8
+        $form.Close()
+    }
+    function Show-Failure([string]$message){
+        $script:exitCode=1;$status.Text=$message;$status.ForeColor=[Drawing.Color]::DarkRed
+        if($script:runtimeState -eq 'checking'){Show-RuntimeStatus 'unknown' ''}
+        $go.Text=if($script:runtimeState -eq 'missing'){'Check again'}else{'Retry'}
+        $go.Enabled=$true;$close.Text='Close';$close.Enabled=$true
+        Write-Output ('Installation failed: '+$message)
+        Finish-SelfTest $false $message
+    }
+    function Show-RuntimeStatus([string]$state,[string]$version){
+        if(!$state){return}
+        $script:runtimeState=$state;$script:runtimeVersion=$version
+        $display=Get-StudioWebView2Display $state $version
+        $webview.Visible=$display.downloadVisible;$runtimeLabel.Visible=!$display.downloadVisible
+        $runtimeLabel.Text=$display.text
+        $runtimeLabel.ForeColor=if($state -eq 'installed'){[Drawing.Color]::DarkGreen}else{[Drawing.Color]::Black}
+    }
+    function Start-InstallerWorker([bool]$requirementsOnly){
+        $go.Enabled=$false;$close.Enabled=$false;$status.ForeColor=[Drawing.Color]::Black
+        $script:started=Get-Date;$bar.Value=0;$steps.SelectedIndex=0
+        $script:workerMode=if($requirementsOnly){'requirements'}else{'install'}
+        $status.Text=if($requirementsOnly){'Checking Windows and WebView2. No download is needed if WebView2 is already installed.'}else{'Starting background installer...'}
+        $webview.Enabled=$false
+        try{
+            if(Test-Path -LiteralPath $progressFile){Remove-Item -LiteralPath $progressFile -Force}
+            $arguments='-NoProfile -STA -ExecutionPolicy Bypass -File "'+(Join-Path $PSScriptRoot 'Install-Core.ps1')+'" -Source "'+$source+'" -Destination "'+$destination+'" -ProgressFile "'+$progressFile+'"'
+            if($SelfTest){$arguments+=' -NoShortcuts'}
+            if($requirementsOnly){$arguments+=' -CheckRequirementsOnly'}
+            $logName=if($requirementsOnly){'requirements'}else{'worker'}
+            $script:worker=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput (Join-Path $session ($logName+'.log')) -RedirectStandardError (Join-Path $session ($logName+'-errors.log')) -PassThru
+            # Retain the process handle so Windows PowerShell exposes its exit code.
+            [void]$script:worker.Handle
+            Write-Output ('Installer worker PID: '+$script:worker.Id)
+            $timer.Start()
+        }catch{$webview.Enabled=$true;Show-Failure $_.Exception.Message}
+    }
+    $go.Add_Click({
+        if($script:installed){Start-Process -FilePath (Join-Path $destination 'build\IOWOLiveStudio.exe') -WorkingDirectory $destination;$form.Close();return}
+        Start-InstallerWorker ($script:runtimeState -ne 'installed')
+    })
+    $timer.Add_Tick({
+        $script:heartbeat++
+        if(!$script:worker){return}
+        $elapsed=(Get-Date)-$script:started
+        $timing.Text=('{0}% complete | Elapsed {1:mm\:ss}' -f $bar.Value,$elapsed)
+        $progress=Read-InstallerProgress
+        if($progress){
+            Show-RuntimeStatus ([string]$progress.runtimeState) ([string]$progress.runtimeVersion)
+            $bar.Value=[Math]::Max(0,[Math]::Min(100,[int]$progress.percent));$status.Text=[string]$progress.message
+            $steps.SelectedIndex=switch($progress.phase){'checking'{0};'verifying'{1};'copying'{2};'shortcuts'{3};'complete'{4};default{$steps.SelectedIndex}}
+        }
+        if($elapsed.TotalMinutes -ge 5 -and !$script:worker.HasExited){
+            $script:worker.Kill();$script:worker.WaitForExit();$script:worker.Dispose();$script:worker=$null
+            $timer.Stop();Show-Failure 'Installation exceeded five minutes. Review the setup logs, then retry.';return
+        }
+        if(!$script:worker.HasExited){return}
+        $timer.Stop();$script:worker.WaitForExit();$code=$script:worker.ExitCode;$script:worker.Dispose();$script:worker=$null
+        # The worker can finish between the earlier progress read and HasExited.
+        $progress=Read-InstallerProgress
+        if($progress){Show-RuntimeStatus ([string]$progress.runtimeState) ([string]$progress.runtimeVersion)}
+        $webview.Enabled=$true
+        Write-Output ('Installer worker exit code: '+$code)
+        if($code -ne 0 -or !$progress -or !$progress.success){
+            $message=if($progress -and $progress.message){[string]$progress.message}else{'The installer worker could not finish. Open setup logs for the error details.'}
+            Show-Failure $message;return
+        }
+        if($script:workerMode -eq 'requirements'){
+            $status.Text=(Get-StudioWebView2Display $script:runtimeState $script:runtimeVersion).detail+' Click Install to continue.'
+            $timing.Text='Required components checked';$go.Text='Install';$go.Enabled=$true;$close.Enabled=$true
+            if($SelfTest){$go.PerformClick()}
+            return
+        }
+        $script:exitCode=0;$script:installed=$true;$bar.Value=100;$steps.SelectedIndex=4
+        $status.Text='Installation complete. Use Camera / LAN setup for phone video and optional VB-CABLE setup for Facebook audio, then open Studio.'
+        $timing.Text=('100% complete | Elapsed {0:mm\:ss}' -f $elapsed)
+        $camera.Enabled=$true;$audio.Enabled=$true;$go.Text='Open Studio';$go.Enabled=$true;$close.Text='Finish';$close.Enabled=$true
+        Finish-SelfTest $true 'Core installation completed without equipment changes.'
+    })
+    $camera.Add_Click({
+        try{Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -WorkingDirectory $destination -ArgumentList ('-NoProfile -STA -NoExit -ExecutionPolicy Bypass -File "'+(Join-Path $destination 'scripts\Setup-Prototype.ps1')+'" -DeferVBCable');$status.Text='Camera / LAN setup opened. Follow its status and any Windows approval prompts in that window.'}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,'Equipment setup')}
+    })
+    $audio.Add_Click({
+        try{Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -WorkingDirectory $destination -ArgumentList ('-NoProfile -STA -NoExit -ExecutionPolicy Bypass -File "'+(Join-Path $destination 'scripts\Setup-VBCable.ps1')+'" -SkipIfInstalled');$status.Text='Optional VB-CABLE setup opened. Follow its progress in that window. Restart Windows only if its installer requests it.'}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,'Audio setup')}
+    })
+    $webview.Add_Click({Start-Process 'https://developer.microsoft.com/microsoft-edge/webview2/'})
+    $logs.Add_Click({Start-Process explorer.exe -ArgumentList ('"'+$session+'"')})
+    $close.Add_Click({$form.Close()})
+    $form.Add_FormClosing({param($sender,$eventArgs)
+        if($script:worker -and !$script:worker.HasExited){$eventArgs.Cancel=$true;$status.Text='Installation is running. Please wait for it to finish before closing.'}
+    })
+    $form.Add_Shown({Write-Output ('Wizard visible: '+(Get-Date -Format o));Start-InstallerWorker $true})
+    [void]$form.ShowDialog()
+}catch{
+    $script:exitCode=1
+    $message='Setup could not start: '+$_.Exception.Message+"`r`nLogs: "+$session
+    Write-Error $message -ErrorAction Continue
+    try{[void][Windows.Forms.MessageBox]::Show($message,'IOWO Media Studio installation')}catch{}
+}finally{
+    if($timer){$timer.Stop();$timer.Dispose()}
+    if($form){$form.Dispose()}
+    if($transcribing){Stop-Transcript | Out-Null}
 }
-function Show-InstallStatus([string]$message){$status.Text=$message;$form.Refresh()}
-$go.Add_Click({
-    if($go.Text -eq 'Open Studio'){Start-Process (Join-Path $destination 'build\IOWOLiveStudio.exe');$form.Close();return}
-    $go.Enabled=$false;$close.Enabled=$false
-    try{
-        if(Get-Process IOWOLiveStudio -ErrorAction SilentlyContinue){throw 'Close IOWO Media Studio and retry.'}
-        $build=[int](Get-CimInstance Win32_OperatingSystem).BuildNumber
-        if(![Environment]::Is64BitOperatingSystem -or $build -lt 19045){throw 'Windows 10 22H2 x64 or Windows 11 x64 is required.'}
-        $manifest=Get-Content -LiteralPath (Join-Path $source 'release-manifest.json') -Raw | ConvertFrom-Json
-        foreach($item in $manifest.files){
-            $relative=[string]$item.path
-            if($relative -match '(^|[\\/])\.\.([\\/]|$)' -or [IO.Path]::IsPathRooted($relative) -or $relative.StartsWith('.state\',[StringComparison]::OrdinalIgnoreCase)){throw 'Invalid package path.'}
-            $file=Join-Path $source $relative
-            if(!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $item.sha256){throw ('Package file missing or damaged: '+$relative)}
-        }
-        $runtimeRoots=@((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\EdgeWebView\Application'),(Join-Path $env:LOCALAPPDATA 'Microsoft\EdgeWebView\Application'))
-        $runtime=@(foreach($dir in $runtimeRoots){if(Test-Path -LiteralPath $dir){Get-ChildItem -LiteralPath $dir -Filter msedgewebview2.exe -Recurse -ErrorAction SilentlyContinue}})
-        if(!$runtime.Count){[void][Windows.Forms.MessageBox]::Show('Microsoft Edge WebView2 Runtime is required. The official download page will open. Install the Evergreen Runtime, then retry this installer.','WebView2 required');Start-Process 'https://developer.microsoft.com/microsoft-edge/webview2/';throw 'Install WebView2 Runtime, then retry.'}
-        Show-InstallStatus 'Copying program files and offline Bible library...'
-        $fresh=!(Test-Path -LiteralPath (Join-Path $destination 'build\IOWOLiveStudio.exe'))
-        New-Item -ItemType Directory -Path $destination -Force | Out-Null
-        $state=Join-Path $destination '.state'
-        New-Item -ItemType Directory -Path $state -Force | Out-Null
-        if($fresh){Set-Content -LiteralPath (Join-Path $state 'first-run.pending') -Value '1' -Encoding ASCII}
-        foreach($item in $manifest.files){
-            $relative=[string]$item.path;$target=Join-Path $destination $relative
-            if($relative -eq 'offline-bible\bible.db'){$target=Join-Path $destination '.state\bibles\bible.db';if(Test-Path -LiteralPath $target){continue}}
-            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-            Copy-Item -LiteralPath (Join-Path $source $relative) -Destination $target -Force
-        }
-        $desktop=[Environment]::GetFolderPath('DesktopDirectory');$programs=Join-Path ([Environment]::GetFolderPath('Programs')) 'IOWO Media Studio'
-        New-Item -ItemType Directory -Path $programs -Force | Out-Null
-        $exe=Join-Path $destination 'build\IOWOLiveStudio.exe'
-        New-StudioShortcut (Join-Path $desktop 'IOWO Media Studio.lnk') $exe
-        New-StudioShortcut (Join-Path $programs 'IOWO Media Studio.lnk') $exe
-        New-StudioShortcut (Join-Path $programs 'Network Setup.lnk') (Join-Path $destination 'Setup.cmd')
-        New-StudioShortcut (Join-Path $programs 'Virtual Audio Setup.lnk') (Join-Path $PSHOME 'powershell.exe') ('-NoProfile -ExecutionPolicy Bypass -File "'+(Join-Path $destination 'scripts\Setup-VBCable.ps1')+'" -SkipIfInstalled')
-        Show-InstallStatus 'Configuring Studio. Approve Windows administrator requests.'
-        $argsList=@('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+(Join-Path $destination 'scripts\Setup-Prototype.ps1')+'"'),'-DeferVBCable')
-        if(!$network.Checked){$argsList+='-SkipNetwork'}
-        $process=Start-Process powershell.exe -ArgumentList $argsList -Wait -PassThru
-        if($process.ExitCode -ne 0){[void][Windows.Forms.MessageBox]::Show('The program and desktop shortcut are installed, but optional setup did not finish. Run Network Setup later.','Setup warning')}
-        Set-Content -LiteralPath (Join-Path $state 'installation-complete.txt') -Value (Get-Date -Format o) -Encoding ASCII
-        Show-InstallStatus 'Studio is installed. Optional audio setup is the final step.'
-        if($audio.Checked){
-            [void][Windows.Forms.MessageBox]::Show('Studio and its Bible library are installed. VB-CABLE opens next. Choose No/Later if it asks to restart. If Windows restarts anyway, the desktop shortcut is already ready. You can retry audio setup from the Start menu.','Optional virtual audio')
-            Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+(Join-Path $destination 'scripts\Setup-VBCable.ps1')+'"'),'-SkipIfInstalled') -Wait
-        }
-        Show-InstallStatus 'Installation complete. Open Studio now, or restart first if VB-CABLE was newly installed.'
-        $go.Text='Open Studio';$go.Enabled=$true;$close.Text='Finish';$close.Enabled=$true
-    }catch{Show-InstallStatus ('Installation: '+$_.Exception.Message);$go.Enabled=$true;$close.Enabled=$true;[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,'IOWO installation')}
-})
-$form.Controls.AddRange(@($title,$desc,$lan,$network,$audio,$location,$status,$go,$close))
-try{[void]$form.ShowDialog()}finally{$form.Dispose()}
+exit $script:exitCode

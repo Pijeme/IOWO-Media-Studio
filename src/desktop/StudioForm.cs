@@ -93,18 +93,25 @@ namespace Iowo {
             string frame=!isolatedMailbox&&Directory.Exists(installed)?Path.Combine(installed,"program.frame"):Path.Combine(root,".state","program.frame");
             mailbox=new FrameMailbox(frame);
             StartupStep(2,"Video output prepared");
-            string config=Path.Combine(root,".state","network.json");
-            if(File.Exists(config))try {
-                network=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<NetworkConfig>(File.ReadAllText(config));
-                server=new LocalServer(network,Path.Combine(root,"web"),Path.Combine(root,".state","root.cer"),devices);
-                server.Log+=message=>AppLog.Write(Path.Combine(root,".state","network.log"),message);
-                server.Start();networkError="";
-            }catch(Exception error){if(server!=null)server.Dispose();server=null;networkError=error.Message;}
+            PreparePhoneNetwork();
             StartupStep(3,"Local network checked");
             try{Songs();if(Account().AccountName()!=null)Songs().UseAccount(Account().AccountId());}catch(Exception error){libraryStartupError=error.Message;}
             StartupStep(4,String.IsNullOrEmpty(libraryStartupError)?"Song library prepared":"Song library needs attention");
             startupTimeout.Interval=30000;startupTimeout.Tick+=(s,e)=>{startupTimeout.Stop();FinishStartup();MessageBox.Show("The studio interface is taking longer than expected. Check WebView2 and reopen the application if it remains blank.","IOWO Media Studio");};
             Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();await InitializeBrowser();};
+        }
+        private void PreparePhoneNetwork(){
+            if(server!=null&&network!=null&&LanConnection.HasEthernet(network.Address))return;
+            if(server!=null){server.Dispose();server=null;}
+            string config=Path.Combine(root,".state","network.json");network=null;
+            if(!File.Exists(config)){networkError="Phone network setup has not been completed for this installed copy.";return;}
+            try{
+                network=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<NetworkConfig>(File.ReadAllText(config));
+                if(network==null||!LanConnection.HasEthernet(network.Address))throw new IOException("The saved Ethernet address is not active. Update the phone network setup for the current LAN address.");
+                server=new LocalServer(network,Path.Combine(root,"web"),Path.Combine(root,".state","root.cer"),devices);
+                server.Log+=message=>AppLog.Write(Path.Combine(root,".state","network.log"),message);server.Start();networkError="";AttachAudioServer();
+                Post(new{type="networkReady",network=new{Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort},operatorToken=server.OperatorToken});
+            }catch(Exception error){if(server!=null)server.Dispose();server=null;networkError=error.Message;}
         }
         private void StartupStep(int stage,string message){if(splash!=null&&!splash.IsDisposed)splash.Report(stage,message);}
         private bool onboardingPosted;
@@ -123,7 +130,9 @@ namespace Iowo {
                 browser.CoreWebView2.Settings.AreDevToolsEnabled=false;
                 browser.CoreWebView2.Settings.IsStatusBarEnabled=false;
                 browser.CoreWebView2.Settings.IsWebMessageEnabled=true;
-                string renderRoot=Path.Combine(root,".state","render");Directory.CreateDirectory(renderRoot);foreach(string asset in Directory.GetFiles(Path.Combine(root,"web")))File.Copy(asset,Path.Combine(renderRoot,Path.GetFileName(asset)),true);browser.CoreWebView2.SetVirtualHostNameToFolderMapping("studio.iowo.local",renderRoot,CoreWebView2HostResourceAccessKind.DenyCors);
+                string renderRoot=Path.Combine(root,".state","render"),webRoot=Path.Combine(root,"web");Directory.CreateDirectory(renderRoot);
+                foreach(string asset in Directory.GetFiles(webRoot,"*",SearchOption.AllDirectories)){string relative=asset.Substring(webRoot.Length+1),target=Path.Combine(renderRoot,relative);Directory.CreateDirectory(Path.GetDirectoryName(target));File.Copy(asset,target,true);}
+                browser.CoreWebView2.SetVirtualHostNameToFolderMapping("studio.iowo.local",renderRoot,CoreWebView2HostResourceAccessKind.DenyCors);
                 browser.CoreWebView2.NavigationStarting+=(s,e)=>{if(e.Uri!="https://studio.iowo.local/studio.html")e.Cancel=true;};
                 browser.CoreWebView2.NewWindowRequested+=(s,e)=>e.Handled=true;
                 browser.CoreWebView2.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
@@ -240,10 +249,14 @@ namespace Iowo {
                         var library=Songs();int count=await Task.Run(()=>library.Import(file,language));
                         Post(new{type="songImportResult",message="Imported "+count+" songs."});PostSongs();
                     }
+                }else if(type=="networkSetup"){
+                    Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -STA -NoExit -ExecutionPolicy Bypass -File \""+Path.Combine(root,"scripts","Setup-PhoneNetwork.ps1")+"\""){UseShellExecute=true,WorkingDirectory=root});
+                    Post(new{type="settingsSaved",message="Phone network setup opened. Finish its steps, then click Check again."});
                 }else if(type=="pairPhone"){
                     int slot=Convert.ToInt32(message["slot"]);if(slot<1||slot>DeviceStore.Capacity)return;
-                    if(!LanConnection.HasEthernet())Post(new{type="pairingBlocked",lanMissing=true,message="Connect the laptop to your Wi-Fi router using an Ethernet/LAN cable. Keep the phones on that router's Wi-Fi, then check again. If Studio was opened before LAN connected, reopen Studio."});
-                    else if(network==null || server==null || !LanConnection.HasEthernet(network.Address))Post(new{type="pairingBlocked",lanMissing=false,message="LAN is connected, but Studio's saved phone network is not ready. Reopen Studio after connecting LAN. If the Ethernet address changed, update the phone network setup for that address."});
+                    PreparePhoneNetwork();
+                    if(!LanConnection.HasEthernet())Post(new{type="pairingBlocked",lanMissing=true,message="Connect the laptop to your Wi-Fi router using an Ethernet/LAN cable. Keep the phones on that router's Wi-Fi, then click Check again."});
+                    else if(network==null || server==null || !LanConnection.HasEthernet(network.Address))Post(new{type="pairingBlocked",lanMissing=false,message="LAN is connected. "+networkError+" Use Set up phone network, then Check again."});
                     else {CameraDevice device=null;foreach(var item in devices.Snapshot().Devices)if(item.Slot==slot)device=item;
                         Post(new{type="pairingReady",title="Connect a phone",url="https://"+network.Address+":"+network.Port+"/phone.html",certificateUrl="http://"+network.Address+":"+network.CertificatePort+"/"});
                     }
