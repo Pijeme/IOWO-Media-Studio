@@ -22,7 +22,14 @@ try{
     [Windows.Forms.Application]::EnableVisualStyles()
     $source=Join-Path $PSScriptRoot 'payload'
     $destination=Join-Path $env:LOCALAPPDATA 'IOWO Media Studio'
-    if($SelfTest){$destination=Join-Path $session 'installation'}
+    if($SelfTest){
+        $destination=Join-Path $session 'installation'
+        $testManifest=Join-Path $source 'release-manifest.json'
+        if((Test-Path -LiteralPath $testManifest) -and (Get-Content -LiteralPath $testManifest -Raw | ConvertFrom-Json).updateOnly){
+            New-Item -ItemType Directory -Path (Join-Path $destination 'build') -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $source 'build\IOWOLiveStudio.exe') -Destination (Join-Path $destination 'build\IOWOLiveStudio.exe')
+        }
+    }
     $progressFile=Join-Path $session 'progress.json'
     $form=New-Object Windows.Forms.Form
     $form.Text='IOWO Media Studio - Installation'
@@ -32,7 +39,7 @@ try{
     $title=New-Object Windows.Forms.Label
     $title.SetBounds(22,16,675,36);$title.Font=New-Object Drawing.Font('Segoe UI',18,[Drawing.FontStyle]::Bold);$title.Text='Install IOWO Media Studio'
     $description=New-Object Windows.Forms.Label
-    $description.SetBounds(22,61,675,52);$description.Text='Install Studio and the included offline Bible library. Your existing settings, songs and presentations are preserved when updating.'
+    $description.SetBounds(22,61,675,52);$description.Text='Install or update Studio. Your existing settings, songs, Bible libraries and presentations are preserved when updating.'
     $steps=New-Object Windows.Forms.ListBox
     $steps.SetBounds(22,121,675,145);$steps.IntegralHeight=$false
     [void]$steps.Items.AddRange([object[]]@('1. Check Windows and WebView2','2. Verify package files','3. Install program files and Bible library','4. Create desktop and Start menu shortcuts','5. Ready - optional equipment setup'))

@@ -31,7 +31,8 @@ try{
     $runtimeState=$runtime.state;$runtimeVersion=$runtime.version
     if($runtimeState -ne 'installed'){throw (Get-StudioWebView2Display $runtimeState $runtimeVersion).detail}
     if($CheckRequirementsOnly){Report 'ready' 0 (Get-StudioWebView2Display $runtimeState $runtimeVersion).detail $true $true;exit 0}
-    if(Get-Process IOWOLiveStudio -ErrorAction SilentlyContinue){throw 'Close IOWO Media Studio, then click Install again.'}
+    $destinationExe=[IO.Path]::GetFullPath((Join-Path $Destination 'build\IOWOLiveStudio.exe'))
+    if(Get-Process IOWOLiveStudio -ErrorAction SilentlyContinue | Where-Object {!$_.Path -or [IO.Path]::GetFullPath($_.Path) -eq $destinationExe}){throw 'Close this IOWO Media Studio installation, then click Install again.'}
     Report 'checking' 4 'Reading the package manifest...'
     $manifest=Get-Content -LiteralPath (Join-Path $Source 'release-manifest.json') -Raw | ConvertFrom-Json
     if($manifest.schema -ne 1 -or !@($manifest.files).Count){throw 'The release manifest is missing or invalid.'}
@@ -43,14 +44,18 @@ try{
         if(!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $item.sha256){throw ('Package file missing or damaged: '+$relative)}
         $index++
     }
-    foreach($required in @('build\IOWOLiveStudio.exe','offline-bible\bible.db','scripts\Setup-Prototype.ps1','web\studio.html')){if(!$listed.ContainsKey($required)){throw ('Required package file not listed: '+$required)}}
+    $requiredFiles=@('build\IOWOLiveStudio.exe','scripts\Setup-Prototype.ps1','web\studio.html')
+    if(!$manifest.updateOnly){$requiredFiles+='offline-bible\bible.db'}
+    foreach($required in $requiredFiles){if(!$listed.ContainsKey($required)){throw ('Required package file not listed: '+$required)}}
     $fresh=!(Test-Path -LiteralPath (Join-Path $Destination 'build\IOWOLiveStudio.exe'))
+    if($manifest.updateOnly -and $fresh){throw 'This application update requires an existing Studio installation. Install the full setup first.'}
     $state=Join-Path $Destination '.state';New-Item -ItemType Directory -Path $state -Force | Out-Null
     if($fresh){Set-Content -LiteralPath (Join-Path $state 'first-run.pending') -Value '1' -Encoding ASCII}
     $index=0
     foreach($item in $manifest.files){
         $relative=([string]$item.path).Replace('/','\');$target=Resolve-PackagePath $Destination $relative
         if($relative -eq 'offline-bible\bible.db'){$target=Join-Path $state 'bibles\bible.db';if(Test-Path -LiteralPath $target){Report 'copying' (40+[int](50*$index/$count)) 'Keeping the existing offline Bible library...';$index++;continue}}
+        if((Test-Path -LiteralPath $target -PathType Leaf) -and (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -eq $item.sha256){Report 'copying' (40+[int](50*$index/$count)) ('Already current: '+$relative);$index++;continue}
         Report 'copying' (40+[int](50*$index/$count)) ('Installing file '+($index+1)+' of '+$count+': '+$relative)
         New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
         Copy-Item -LiteralPath (Resolve-PackagePath $Source $relative) -Destination $target -Force

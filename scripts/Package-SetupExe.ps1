@@ -21,11 +21,13 @@ $stage=Join-Path ([IO.Path]::GetTempPath()) ('IOWO-EXE-'+[Guid]::NewGuid().ToStr
 try{
     New-Item -ItemType Directory -Path $stage | Out-Null
     Expand-Archive -LiteralPath $Package -DestinationPath $stage
-    foreach($required in @('Install.ps1','payload\release-manifest.json','payload\build\IOWOLiveStudio.exe','payload\offline-bible\bible.db')){
+    foreach($required in @('Install.ps1','payload\release-manifest.json','payload\build\IOWOLiveStudio.exe')){
         if(!(Test-Path -LiteralPath (Join-Path $stage $required) -PathType Leaf)){throw ('Missing release file: '+$required)}
     }
     $payload=Join-Path $stage 'payload'
     $manifest=Get-Content -LiteralPath (Join-Path $payload 'release-manifest.json') -Raw | ConvertFrom-Json
+    if(!$manifest.updateOnly -and !(Test-Path -LiteralPath (Join-Path $payload 'offline-bible\bible.db'))){throw 'The full-install package is missing its Bible library.'}
+    if($manifest.updateOnly -and (Test-Path -LiteralPath (Join-Path $payload 'offline-bible'))){throw 'An application-only public update must not contain the private Bible library.'}
     $listed=@{}
     foreach($item in $manifest.files){
         $relative=[string]$item.path
@@ -39,6 +41,9 @@ try{
         if($relative -ne 'release-manifest.json' -and !$listed.ContainsKey($relative)){throw ('Unlisted release file: '+$relative)}
     }
     $script=Join-Path $stage 'Setup.iss'
+    $appInfo=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $payload 'build\IOWOLiveStudio.exe'))
+    $appVersion='{0}.{1}.{2}' -f $appInfo.FileMajorPart,$appInfo.FileMinorPart,$appInfo.FileBuildPart
+    if($appVersion -eq '0.0.0'){throw 'Build a versioned Studio executable before packaging an installer.'}
     # Always ship the current installer, even when rewrapping an older verified payload.
     foreach($name in @('Install.ps1','Install-Core.ps1','WebView2.ps1','Install.cmd')){
         Copy-Item -LiteralPath (Join-Path $root ('installer\'+$name)) -Destination (Join-Path $stage $name) -Force
@@ -46,7 +51,7 @@ try{
     Copy-Item -LiteralPath (Join-Path $root 'installer\Setup.iss') -Destination $script
     $compiled=Join-Path $stage 'compiled'
     New-Item -ItemType Directory -Path $compiled | Out-Null
-    & $Compiler ("/O"+$compiled) $script
+    & $Compiler ("/DStudioVersion="+$appVersion) ("/O"+$compiled) $script
     if($LASTEXITCODE -ne 0){throw ('Inno Setup compilation failed: '+$LASTEXITCODE)}
     $exe=Join-Path $compiled 'IOWO-Media-Studio-Setup.exe'
     if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw 'Setup executable was not generated.'}

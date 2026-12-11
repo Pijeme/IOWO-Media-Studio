@@ -57,6 +57,12 @@ try{
     $manifest=$manifestText | ConvertFrom-Json
     $result=Run-Core $destination 'requirements' -RequirementsOnly
     Assert ($result.code -eq 0 -and $result.progress.runtimeState -eq 'installed' -and $result.progress.phase -eq 'ready' -and !(Test-Path -LiteralPath $destination)) 'Startup requirements check recognizes real WebView2 without installing files'
+    if($manifest.updateOnly){
+        $result=Run-Core $destination 'requires-existing'
+        Assert ($result.code -ne 0 -and $result.progress.message -match 'requires an existing' -and !(Test-Path -LiteralPath $destination)) 'Application-only updates reject fresh installation before writing files'
+        New-Item -ItemType Directory -Path (Join-Path $destination 'build'),(Join-Path $destination '.state\bibles') -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $payload 'build\IOWOLiveStudio.exe') -Destination (Join-Path $destination 'build\IOWOLiveStudio.exe')
+    }
     $result=Run-Core $destination 'fresh'
     Assert ($result.code -eq 0 -and $result.progress.success -and $result.progress.percent -eq 100) 'Fresh installation completes with 100 percent progress'
     foreach($item in $manifest.files){
@@ -65,7 +71,11 @@ try{
         if((Get-FileHash -LiteralPath (Join-Path $destination $relative) -Algorithm SHA256).Hash -ne $item.sha256){throw ('Installed hash mismatch: '+$relative)}
     }
     Assert $true ('All '+@($manifest.files).Count+' installed file hashes match the release')
-    Assert (Test-Path -LiteralPath (Join-Path $destination '.state\first-run.pending')) 'Fresh installation enables first-run setup'
+    if($manifest.updateOnly){
+        Assert (!(Test-Path -LiteralPath (Join-Path $destination '.state\first-run.pending'))) 'Application-only updates keep existing first-run state'
+    }else{
+        Assert (Test-Path -LiteralPath (Join-Path $destination '.state\first-run.pending')) 'Fresh installation enables first-run setup'
+    }
     $sentinel=Join-Path $destination '.state\private-settings.txt'
     Set-Content -LiteralPath $sentinel -Value 'keep existing workspace' -Encoding ASCII
     # Different Bible content proves an update does not replace the installed library.

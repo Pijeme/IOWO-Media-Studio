@@ -288,6 +288,16 @@ existing whole-output/automatic rendering remains in effect internally.
 
 ## Church distribution installer
 
+**Settings → System & updates** checks published stable GitHub Releases, downloads
+the official installer with progress/cancellation and verifies GitHub's SHA-256
+digest. Startup checks default on and run at most once per day; they show an
+update badge without downloading or installing. **Install and restart** asks for
+approval, waits for Studio to exit, backs up program/settings/database files and
+opens the installer. Install after the live service. Existing local media stays
+in place. A cancelled or failed installer restores previous program files.
+See [release publishing instructions](DISTRIBUTION_SETUP.md#publishing-in-app-updates).
+Older copies need one initial installation of a build containing this updater.
+
 See [release packaging and first-run setup](DISTRIBUTION_SETUP.md). The package includes the authorized offline Bible database, not private song or account data. The Windows 10 webcam backend remains unimplemented.
 
 ## Startup tips

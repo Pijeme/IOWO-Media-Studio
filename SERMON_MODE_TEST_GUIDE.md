@@ -14,6 +14,15 @@ Use the desktop **IOWO Media Studio** shortcut after restarting the application.
 6. Page arrows advance long passages without omitting text. Verse arrows navigate actual database rows, including book boundaries. Chapter arrows browse the next/previous chapter without changing the live passage.
 7. Clear removes Scripture while retaining the camera, slide or background.
 
+While showing standalone PowerPoint, clicking a verse or Verse List entry uses
+the background prepared in the main Preview and displays Scripture immediately.
+No Take Live is needed. Return to slide restores the same retained slide. If
+Preview is showing a slide, the retained background is used instead. Scene mode
+and scenes with assigned presentation/Scripture panels retain their compositions.
+Clicking Slides, a slide thumbnail, Previous/Next slide or a native PowerPoint
+build clears Scripture on the selected output. Returning to Slides also cancels
+any Scripture background still loading, keeping the slide from being replaced later.
+
 Book colors identify Law, History, Poetry/Wisdom, Major/Minor Prophets, Gospels,
 Pauline Letters, General Letters and Prophecy. Hover a book for its category.
 

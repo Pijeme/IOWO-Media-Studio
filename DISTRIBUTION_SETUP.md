@@ -27,6 +27,58 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Package-SetupExe.ps1 -Package
 ```
 The wrapper verifies the release manifest and creates `build\distribution\IOWO-Media-Studio-Setup.exe`. Use `-OutputDirectory` to create a new build without overwriting an older installer. The wrapper always takes the current `Install.ps1`, `Install-Core.ps1`, shared `WebView2.ps1` helper and `Setup.iss` from the repository, even when reusing an existing verified release ZIP. It shows extraction progress, then opens the graphical installer as the current Windows user and checks its exit code. Do not run the wrapper as administrator; individual driver/network tasks request elevation themselves. The graphical installer owns installation success, shortcuts and preserved workspaces; the wrapper is not an independent uninstaller. The EXE is unsigned. WebView2 and optional VB-CABLE are not bundled by default.
 
+## Publishing in-app updates
+
+Use `Package-Release.ps1 -UpdateOnly` for public update releases. These packages
+contain application files only, require an existing Studio installation and keep
+the installed Bible/media libraries. They include no Bible corpus or private state.
+The full installer for initial installation remains a separate private package.
+
+The app reads the latest stable public release from
+`https://api.github.com/repos/Pijeme/IOWO-Media-Studio/releases/latest`.
+An ordinary Git push does not publish an update. An empty release feed is shown
+as "No public Studio releases have been published yet."
+
+1. Increment `AppVersion.Current` and both assembly versions in
+   `src/desktop/AppUpdates.cs`. Keep all three consistent (for example `0.2.2`
+   and `0.2.2.0`). Build and test before packaging.
+2. Generate a fresh authorized release ZIP and setup EXE using the instructions
+   above, in a new output directory. Include `scripts/Start-AppUpdate.ps1` and
+   `web/app-updates.js`; the packager includes these. Never rewrap an old payload
+   and label it as a newer app version.
+3. Create a GitHub Release tagged exactly `v0.2.2` (use the actual new version).
+   Upload the EXE as **IOWO-Media-Studio-Setup.exe** and write release notes.
+   Publish as a normal stable release after testing; drafts and prereleases are
+   ignored. GitHub must supply the asset's `sha256:` digest before it is offered.
+4. Users choose Settings → System & updates → Check for updates. Downloads show
+   progress and can be cancelled. They install after finishing their service.
+
+The updater uses the existing per-user installer and does not configure equipment
+or install drivers. Its handoff rechecks the hash, waits up to 90 seconds for the
+old app to exit, backs up application files and settings/databases, and opens the
+installer. Successful setup reopens Studio. On installer cancellation/failure it
+restores the previous program files; backup data is retained for recovery.
+Backups are in `.state/update-backups/`. Cached videos and WebView2 profiles are
+not duplicated. Startup checks are enabled by default, limited to once per day,
+and never download/install without user action. Older installations need one
+initial upgrade containing the updater. There is no updater in the older EXE
+already distributed to friends.
+
+Verification:
+
+```powershell
+.\build\AppUpdateTests.exe
+.\build\SongStudioIntegration.exe --updates-only
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-AppUpdateHandoff.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-AppUpdateRoundTrip.ps1
+```
+
+These checks validate release/installer verification and the update UI. The round
+trip uses disposable test apps/installers to exercise success, failure rollback,
+unexpected-version rollback, preserved databases and reopening the right app.
+No real Studio installer or user workspace is used. Test the full published
+installer round trip separately before distributing a release broadly.
+
 ## Installer diagnostics and regression checks
 
 **Open setup logs** opens the current session's logs. They persist under `%LOCALAPPDATA%\IOWO Media Studio Installer\Logs` after the EXE removes its temporary extraction folder. Each session contains the wizard transcript, worker operation log, worker errors and final progress JSON. If extraction or launching fails before the wizard appears, run the EXE with `/LOG` for Inno Setup's temporary-folder log. Errors and cancellation return a nonzero wrapper exit code. A five-minute worker timeout reports failure instead of waiting indefinitely; retry after checking logs.

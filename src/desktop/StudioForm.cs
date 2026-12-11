@@ -68,6 +68,7 @@ namespace Iowo {
         private bool editingSettings;
         private readonly bool smoke;
         private readonly bool songScreenshot;
+        private readonly bool isolatedRuntime;
         private readonly SplashForm splash;
         private readonly Timer startupTimeout=new Timer();
         private string libraryStartupError="";
@@ -77,6 +78,7 @@ namespace Iowo {
         [DllImport("user32.dll",SetLastError=true)] private static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window,int id);
         public StudioForm(string folder,bool smokeTest=false,bool captureSong=false,SplashForm startupSplash=null,bool isolatedMailbox=false) {
+            isolatedRuntime=isolatedMailbox;
             smoke=smokeTest;songScreenshot=captureSong;splash=startupSplash;if(smoke||songScreenshot||splash!=null){Opacity=0;if(smoke||songScreenshot)ShowInTaskbar=false;}
             FormClosing+=(s,e)=>{if(mediaImport!=null)mediaImport.Cancel();if(nativeSlideTimer!=null||nativeRetiring.Count>0)StopNativePowerPoint(true);if(sermonCancelFile!=null)File.WriteAllText(sermonCancelFile,"cancel");};root=folder;Text="IOWO Media Studio — Prototype";
             try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
@@ -158,6 +160,7 @@ namespace Iowo {
                 var message=Json.Decode(args.WebMessageAsJson);string type=Json.Text(message,"type");
                 if(type=="wifiNetworks"){string requestId=Json.Text(message,"requestId");var networks=await Task.Run(()=>wifiNetworks());Post(new{type="wifiNetworks",requestId,catalogue=networks});return;}
                 if(type=="wifiProfile"){string requestId=Json.Text(message,"requestId");try{string id=Json.Text(message,"id");var wifi=await Task.Run(()=>wifiProfile(id));Post(new{type="wifiProfile",requestId,details=wifi});}catch(Exception){Post(new{type="wifiError",requestId,message="Windows could not provide this network's details. Enter its Wi-Fi name and password manually."});}return;}
+                if(await HandleUpdateMessage(message))return;
                 if(HandleBibleMessage(message))return;
                 if(await HandleSermonMessage(message))return;if(await HandleFacebookMessage(message))return;if(await HandleAudioMessage(message))return;
                 if(await HandleSuiteMessage(message))return;
@@ -170,6 +173,7 @@ namespace Iowo {
                         phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,windowsBuild=WindowsBuild(),installed=WindowsBuild()>=22000&&mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
                     PostDisplays();
+                    BeginAutomaticUpdates();
                     StartupStep(6,"Studio ready");startupTimeout.Stop();
                     Action enterStudio=()=>{if(closing)return;FinishStartup();if(!String.IsNullOrEmpty(libraryStartupError))Post(new{type="error",message="Song library could not be opened: "+libraryStartupError});if(songScreenshot)CaptureSongScreenshot();else PostOnboarding();};
                     if(splash!=null&&!splash.IsDisposed&&!smoke&&!songScreenshot)splash.ContinueWhenReady(enterStudio);else enterStudio();
@@ -305,7 +309,7 @@ namespace Iowo {
             base.WndProc(ref message);
         }
         protected override void OnFormClosed(FormClosedEventArgs args) {
-            closing=true;CloseFacebookBrowser();startupTimeout.Dispose();if(splash!=null&&!splash.IsDisposed)splash.Close();for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
+            closing=true;StopAppUpdates();CloseFacebookBrowser();startupTimeout.Dispose();if(splash!=null&&!splash.IsDisposed)splash.Close();for(int i=0;i<=DeviceStore.Capacity;i++)UnregisterHotKey(Handle,100+i);
             if(ledOutput!=null&&!ledWindows.Contains(ledOutput))ledWindows.Add(ledOutput);bool ledStopped=true;foreach(var output in ledWindows)ledStopped=output.CloseAndWait()&&ledStopped;if(server!=null)server.Dispose();browser.Dispose();foreach(var nativeBuffer in nativeBuffers)nativeBuffer.Dispose();if(shared!=null)shared.Dispose();if(ledShared!=null&&ledStopped)ledShared.Dispose();mailbox.Dispose();base.OnFormClosed(args);
         }
     }
