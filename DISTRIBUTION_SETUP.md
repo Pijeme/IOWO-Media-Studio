@@ -59,8 +59,14 @@ old app to exit, backs up application files and settings/databases, and opens th
 installer. Successful setup reopens Studio. On installer cancellation/failure it
 restores the previous program files; backup data is retained for recovery.
 Backups are in `.state/update-backups/`. Cached videos and WebView2 profiles are
-not duplicated. Startup checks are enabled by default, limited to once per day,
-and never download/install without user action. Older installations need one
+not duplicated. Startup checks are enabled by default and check the official
+release feed shortly after each launch. If a newer version is found, a popup
+shows its version and release notes once per version per launch, waiting until
+other dialogs close. View update opens Settings > System & updates with the
+release notes expanded; Remind me later dismisses the popup until the next
+launch. If offline, a previously validated newer release can still be shown;
+ordinary errors and current versions do not open a popup. Automatic checks can
+be disabled in Settings and never download/install without user action. Older installations need one
 initial upgrade containing the updater. There is no updater in the older EXE
 already distributed to friends.
 
@@ -72,6 +78,12 @@ Verification:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-AppUpdateHandoff.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-AppUpdateRoundTrip.ps1
 ```
+
+The update UI checks use synthetic feed/installer data in a temporary workspace.
+They cover startup version/notes, plain-text rendering, dialog deferral,
+dismissal, fresh checks, validated offline fallback and the disabled preference,
+alongside download/cancellation and declined-install safety. They do not fetch
+or execute a public installer.
 
 These checks validate release/installer verification and the update UI. The round
 trip uses disposable test apps/installers to exercise success, failure rollback,

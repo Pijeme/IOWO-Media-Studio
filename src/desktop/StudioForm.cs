@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -103,17 +104,45 @@ namespace Iowo {
             Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();await InitializeBrowser();};
         }
         private void PreparePhoneNetwork(){
-            if(server!=null&&network!=null&&LanConnection.HasEthernet(network.Address))return;
+            if(server!=null&&network!=null&&LanConnection.HasNetwork(network.Address,network.Mode))return;
             if(server!=null){server.Dispose();server=null;}
             string config=Path.Combine(root,".state","network.json");network=null;
             if(!File.Exists(config)){networkError="Phone network setup has not been completed for this installed copy.";return;}
             try{
                 network=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<NetworkConfig>(File.ReadAllText(config));
-                if(network==null||!LanConnection.HasEthernet(network.Address))throw new IOException("The saved Ethernet address is not active. Update the phone network setup for the current LAN address.");
+                if(network==null||!LanConnection.HasNetwork(network.Address,network.Mode))throw new IOException("The saved phone-network address is not active for this connection method. Open Camera settings > Phone connection and configure the current adapter.");
                 server=new LocalServer(network,Path.Combine(root,"web"),Path.Combine(root,".state","root.cer"),devices);
                 server.Log+=message=>AppLog.Write(Path.Combine(root,".state","network.log"),message);server.Start();networkError="";AttachAudioServer();
-                Post(new{type="networkReady",network=new{Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort},operatorToken=server.OperatorToken});
+                Post(new{type="networkReady",network=new{Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort,Mode=LanConnection.Mode(network.Mode)},operatorToken=server.OperatorToken});
             }catch(Exception error){if(server!=null)server.Dispose();server=null;networkError=error.Message;}
+        }
+        private bool networkSetupRunning;
+        private Action<string> copyPhoneDiagnostic=Clipboard.SetText;
+        private void CopyPhoneDiagnostic(Dictionary<string,object> message){
+            var report=message.ContainsKey("report")?message["report"] as Dictionary<string,object>:null;if(report==null)throw new ArgumentException("Run the connection check first.");
+            var cameras=new List<object>();var raw=report.ContainsKey("cameras")?report["cameras"] as System.Collections.IList:null;
+            if(raw!=null)foreach(var item in raw){var camera=item as Dictionary<string,object>;if(camera==null||cameras.Count>=9)continue;int slot;Int32.TryParse(Json.Text(camera,"camera"),out slot);if(slot<1||slot>9)continue;string status=Json.Text(camera,"state");if(!new[]{"waiting","new","connecting","connected","disconnected","failed","closed"}.Contains(status))status="unknown";cameras.Add(new{camera=slot,state=status});}
+            string selected=Json.Text(report,"selectedMode"),address=Json.Text(report,"selectedAddress");if(!LanConnection.HasNetwork(address,selected))address="Unavailable";
+            string text=Json.Encode(new{schema=1,createdUtc=DateTime.UtcNow.ToString("o"),version=AppVersion.Current,selectedMode=selected=="wifi"?"wifi":"lan",selectedAddress=address,configuredMode=network==null?"none":LanConnection.Mode(network.Mode),configuredAddress=network==null?"":network.Address,listenerReady=server!=null,interfaces=LanConnection.Interfaces(),phonePageChecks=server==null?0:server.ReachabilityChecks,secureChecks=server==null?0:server.ConnectionChecks,cameras=cameras});
+            try{copyPhoneDiagnostic(text);Post(new{type="phoneDiagnosticsCopied",ok=true});}catch{Post(new{type="phoneDiagnosticsCopied",ok=false});}
+        }
+        private void PostPhoneNetwork(){Post(new{type="phoneNetworkState",mode=network==null?"lan":LanConnection.Mode(network.Mode),address=network==null?"":network.Address,certificatePort=network==null?8080:network.CertificatePort,ready=server!=null&&network!=null&&LanConnection.HasNetwork(network.Address,network.Mode),busy=networkSetupRunning,error=networkError,interfaces=LanConnection.Interfaces(),checks=server==null?0:server.ConnectionChecks,pageChecks=server==null?0:server.ReachabilityChecks,gateway=network==null?"":LanConnection.Gateway(network.Address)});}
+        private async Task ConfigurePhoneNetwork(Dictionary<string,object> message){
+            if(networkSetupRunning)return;
+            string mode=Json.Text(message,"mode"),address=Json.Text(message,"address");
+            if(mode!="lan"&&mode!="wifi")throw new ArgumentException("Phone hotspot is planned. Select LAN or All Wi-Fi for this test.");
+            if(!LanConnection.HasNetwork(address,mode))throw new IOException("Choose an active adapter for the selected connection method. Refresh networks after connecting Windows.");
+            networkSetupRunning=true;PostPhoneNetwork();Post(new{type="phoneNetworkProgress",message="Preparing the selected laptop connection and local access..."});
+            try{
+                var info=new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -File \""+Path.Combine(root,"scripts","Setup-PhoneNetwork.ps1")+"\" -Mode "+mode+" -Address "+address+(mode=="wifi"&&message.ContainsKey("allowPublicWifi")&&Convert.ToBoolean(message["allowPublicWifi"])?" -AllowPublicWifi":"")){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardError=true};
+                // Reconfiguration is explicit; release only this project's local listener.
+                if(server!=null){server.Dispose();server=null;}
+                var result=await Task.Run(()=>{using(var process=Process.Start(info)){var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();process.WaitForExit();Task.WaitAll(output,error);return Tuple.Create(process.ExitCode,output.Result,error.Result);}});
+                PreparePhoneNetwork();
+                if(result.Item1!=0)throw new IOException("Phone setup did not finish. "+result.Item3.Trim()+" Check Windows administrator approval and try again.");
+                if(server==null)throw new IOException(networkError);
+                Post(new{type="phoneNetworkProgress",ok=true,message="Phone connection ready. Use Pair phone or Reconnect phone in Camera settings."});
+            }finally{networkSetupRunning=false;PostPhoneNetwork();}
         }
         private void StartupStep(int stage,string message){if(splash!=null&&!splash.IsDisposed)splash.Report(stage,message);}
         private bool onboardingPosted;
@@ -169,7 +198,7 @@ namespace Iowo {
                     rendererReady=true;
                     browser.CoreWebView2.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
                     browser.CoreWebView2.PostSharedBufferToScript(ledShared,CoreWebView2SharedBufferAccess.ReadWrite,"{\"output\":\"led\",\"maxWidth\":3840,\"maxHeight\":2160}");
-                    Post(new{type="config",error=networkError,network=network==null?null:new {Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort},operatorToken=server==null?"":server.OperatorToken,
+                    Post(new{type="config",error=networkError,network=network==null?null:new {Address=network.Address,Port=network.Port,CertificatePort=network.CertificatePort,Mode=LanConnection.Mode(network.Mode)},operatorToken=server==null?"":server.OperatorToken,
                         phoneTokens=devices.PhoneTokens,devices=devices.PublicDevices(),fadeDuration=devices.Snapshot().FadeDuration,shortcutsEnabled=devices.Snapshot().ShortcutsEnabled,windowsBuild=WindowsBuild(),installed=WindowsBuild()>=22000&&mailbox.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),StringComparison.OrdinalIgnoreCase)});
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
                     PostDisplays();
@@ -254,15 +283,20 @@ namespace Iowo {
                         Post(new{type="songImportResult",message="Imported "+count+" songs."});PostSongs();
                     }
                 }else if(type=="networkSetup"){
-                    Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -STA -NoExit -ExecutionPolicy Bypass -File \""+Path.Combine(root,"scripts","Setup-PhoneNetwork.ps1")+"\""){UseShellExecute=true,WorkingDirectory=root});
-                    Post(new{type="settingsSaved",message="Phone network setup opened. Finish its steps, then click Check again."});
+                    await ConfigurePhoneNetwork(message);
+                }else if(type=="phoneNetworkInspect"){
+                    if(!networkSetupRunning)PreparePhoneNetwork();PostPhoneNetwork();
+                }else if(type=="phoneDiagnosticsCopy"){
+                    CopyPhoneDiagnostic(message);
+                }else if(type=="phoneRouterOpen"){
+                    string address=Json.Text(message,"address"),mode=Json.Text(message,"mode");if(!LanConnection.HasNetwork(address,mode))throw new IOException("Choose an active laptop network first.");string gateway=LanConnection.Gateway(address);if(String.IsNullOrEmpty(gateway))throw new IOException("This network has no router address.");Process.Start(new ProcessStartInfo("https://"+gateway){UseShellExecute=true});
                 }else if(type=="pairPhone"){
                     int slot=Convert.ToInt32(message["slot"]);if(slot<1||slot>DeviceStore.Capacity)return;
                     PreparePhoneNetwork();
-                    if(!LanConnection.HasEthernet())Post(new{type="pairingBlocked",lanMissing=true,message="Connect the laptop to your Wi-Fi router using an Ethernet/LAN cable. Keep the phones on that router's Wi-Fi, then click Check again."});
-                    else if(network==null || server==null || !LanConnection.HasEthernet(network.Address))Post(new{type="pairingBlocked",lanMissing=false,message="LAN is connected. "+networkError+" Use Set up phone network, then Check again."});
+                    if(network==null || server==null || !LanConnection.HasNetwork(network.Address,network.Mode)){Post(new{type="pairingBlocked",lanMissing=false,slot=slot,newPhone=message.ContainsKey("newPhone")&&Convert.ToBoolean(message["newPhone"]),message=networkError});PostPhoneNetwork();}
                     else {CameraDevice device=null;foreach(var item in devices.Snapshot().Devices)if(item.Slot==slot)device=item;
-                        Post(new{type="pairingReady",title="Connect a phone",url="https://"+network.Address+":"+network.Port+"/phone.html",certificateUrl="http://"+network.Address+":"+network.CertificatePort+"/"});
+                        bool reconnect=device!=null&&device.Paired&&!(message.ContainsKey("newPhone")&&Convert.ToBoolean(message["newPhone"]));
+                        Post(new{type="pairingReady",title=reconnect?"Reconnect "+device.Name:"Connect a new phone",reconnect=reconnect,slot=slot,url=network.PhoneUrl(reconnect?device:null),certificateUrl="http://"+network.Address+":"+network.CertificatePort+"/"});
                     }
                 }else if(type=="camera") {
                     string command=Json.Text(message,"command");if(command!="start" && command!="stop" && command!="probe")return;

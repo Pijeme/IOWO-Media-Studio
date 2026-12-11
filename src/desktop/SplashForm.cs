@@ -23,7 +23,7 @@ namespace Iowo {
             "GETTING STARTED|Test your complete setup before the congregation arrives.",
             "GETTING STARTED|Keep a backup of your database before a major software update.",
             "GETTING STARTED|Use Continue now to enter Studio as soon as loading has completed.",
-            "PHONE CAMERAS & NETWORK|Connect the laptop to the router using an Ethernet LAN cable.",
+            "PHONE CAMERAS & NETWORK|LAN is recommended. All Wi-Fi testing is in Camera settings > Phone connection.",
             "PHONE CAMERAS & NETWORK|Connect camera phones to the same router's Wi-Fi; avoid guest Wi-Fi and mobile data.",
             "PHONE CAMERAS & NETWORK|Install and trust the local Studio certificate on each phone before pairing.",
             "PHONE CAMERAS & NETWORK|Settings > Camera settings > Share Wi-Fi can show a Wi-Fi QR code.",

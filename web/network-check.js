@@ -1,0 +1,10 @@
+﻿'use strict';
+(()=>{
+ const $=id=>document.getElementById(id);let ws=null,stream=null,timer=null;
+ $('secureCheck').textContent=window.isSecureContext?'HTTPS / trusted secure context: passed.':'Secure context failed. Install and trust this laptop’s certificate before using its camera page.';
+ function check(){clearTimeout(timer);if(ws)ws.close();const current=new WebSocket('wss://'+location.host+'/signal');ws=current;$('signalCheck').textContent='Checking secure signalling…';current.onopen=()=>current.send(JSON.stringify({type:'hello',role:'networkProbe'}));current.onmessage=e=>{if(ws!==current)return;const m=JSON.parse(e.data);if(m.type==='networkProbe'){clearTimeout(timer);$('signalCheck').textContent=m.studioReady?'Secure connection passed. Studio is ready for camera pairing.':'Secure connection passed. Open the Studio project app before pairing.';current.close();}};current.onerror=()=>{if(ws===current)$('signalCheck').textContent='Secure signalling failed. Check certificate trust and Studio’s selected network.';};timer=setTimeout(()=>{if(ws===current){$('signalCheck').textContent='Connection timed out. Check firewall access and router wireless/client isolation.';current.close();}},8000);}
+ function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('testCamera').srcObject=null;$('testCamera').hidden=true;$('stopCamera').hidden=true;}
+ $('retryCheck').onclick=check;$('stopCamera').onclick=stop;
+ $('checkCamera').onclick=async()=>{stop();try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access is unavailable. Check secure certificate trust.');stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});$('testCamera').srcObject=stream;$('testCamera').hidden=false;$('stopCamera').hidden=false;await $('testCamera').play();$('cameraCheck').textContent='Camera permission passed. Stop this test, then open camera pairing to send video.';}catch(e){stop();$('cameraCheck').textContent='Camera test failed: '+e.message;}};
+ window.addEventListener('pagehide',()=>{stop();if(ws)ws.close();clearTimeout(timer);});check();
+})();

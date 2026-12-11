@@ -166,12 +166,13 @@ async function signal(message){
   if(message.type==='pairRequest'){showPhoneRequest(message);return;}
   if(message.type==='presence'){
     if(message.devices)applyDevices(message.devices);
-    for(const source of sources.values()){const connected=message.connectedDevices?message.connectedDevices.includes(source.id):(message.cameras||[]).includes(source.device.slot);if(!connected&&source.pc)closePeer(source);}
+    for(const source of sources.values()){const connected=message.connectedDevices?message.connectedDevices.includes(source.id):(message.cameras||[]).includes(source.device.slot);source.connected=connected;if(!connected){source.batteryAt=null;if(source.pc)closePeer(source);}}
+    refreshPairingRows();
     return;
   }
   if(message.type==='authError'){notice(message.message,true);return;}
   const source=sources.get(message.deviceId)||bySlot(Number(message.camera));if(!source)return;
-  if(message.type==='batteryStatus'){source.batteryAt=performance.now();source.battery=Number.isFinite(message.level)?Math.max(0,Math.min(100,message.level)):null;source.charging=typeof message.charging==='boolean'?message.charging:null;return;}
+  if(message.type==='batteryStatus'){source.batteryAt=performance.now();source.battery=Number.isFinite(message.level)&&message.level>=0&&message.level<=100?message.level:null;source.batteryReason=['unsupported','blocked','pending','unavailable','available'].includes(message.reason)?message.reason:'pending';source.batteryBrowser=message.browser==='iOS browser'?'iOS browser':'browser';source.charging=typeof message.charging==='boolean'?message.charging:null;return;}
   if(message.type==='cameraZoomStatus'){
     clearTimeout(source.zoomTimer);
     const wasPhone=usesPhoneZoom(source),wasPending=source.zoomPending;source.zoomPending=false;
@@ -211,17 +212,24 @@ $('approveRequest').onclick=()=>{if(!activePhoneRequest)return;const slot=Number
 $('rejectRequest').onclick=()=>phoneRequestDialog.close();
 phoneRequestDialog.addEventListener('close',()=>{if(activePhoneRequest)send({type:'rejectPair',requestId:activePhoneRequest.requestId});activePhoneRequest=null;editing(['settingsDialog','pairDialog','lanDialog'].some(key=>$(key).open));nextPhoneRequest();});
 function connect(){if(closed||!config||config.error)return;const n=config.network;const current=new WebSocket(`wss://${n.Address}:${n.Port}/signal`);socket=current;
-  current.onopen=()=>{send({type:'hello',role:'studio',token:config.operatorToken});notice(`Ethernet ${n.Address} · Phone links and camera assignments are remembered.`);};
+  current.onopen=()=>{send({type:'hello',role:'studio',token:config.operatorToken});notice(`${n.Mode==='wifi'?'All Wi-Fi':'LAN'} ${n.Address} · Phone links and camera assignments are remembered.`);};
   current.onmessage=event=>Promise.resolve().then(()=>signal(JSON.parse(event.data))).catch(error=>notice(error.message,true));
   current.onclose=()=>{if(socket!==current)return;for(const source of sources.values())closePeer(source);if(!closed){notice('Local connection interrupted. Reconnecting…',true);setTimeout(connect,1500);}};
   current.onerror=()=>notice('Cannot open local HTTPS. Check certificate trust and network setup.',true);
 }
 function toggleDemo(enabled=!demo){if(enabled&&[...sources.values()].some(s=>s.pc)){notice('Disconnect phone feeds before enabling test sources.',true);return;}select(0);demo=enabled;for(const slot of slots){bySlot(slot).demo.hidden=!demo;bySlot(slot).video.hidden=demo;displaySource(slot);$('stats'+slot).textContent=demo?'Generated locally':'Waiting for phone';}refreshVisibleSources();$('demoButton').textContent=demo?'Disable test sources':'Enable test sources';notice(demo?'Nine test sources ready. Try numpad 1–9; 0 is standby.':'Test sources off. Saved phones can reconnect.');}
-function pair(slot){if(!Number.isInteger(slot)||slot<1||slot>9)return;pendingPairSlot=slot;host.postMessage({type:'pairPhone',slot});}
-function showPairing(m){if($('lanDialog').open)$('lanDialog').close();$('pairTitle').textContent=m.title;$('certificateUrl').textContent='Certificate setup: '+m.certificateUrl;$('phoneUrl').textContent=m.url;
+function pair(slot,newPhone=false){if(!Number.isInteger(slot)||slot<1||slot>9)return;pendingPairSlot=slot;host.postMessage({type:'pairPhone',slot,newPhone});}
+function showPairing(m){if($('lanDialog').open)$('lanDialog').close();$('pairTitle').textContent=m.title;$('phoneUrl').textContent=m.url;
+  let hidden=false;try{hidden=localStorage.getItem('iowo.pairGuide.hidden')==='yes';}catch{}$('pairQuickGuide').hidden=hidden;$('hidePairInstructions').checked=hidden;
+  $('pairExplanation').textContent=m.reconnect?'Scan this QR on the saved phone to restore its camera number at the current connection. No reset or new approval is needed.':'Scan this shared link, then approve the phone on the laptop and choose its camera number.';
+  $('pairDifferentPhone').hidden=!m.reconnect;$('pairDifferentPhone').onclick=()=>pair(m.slot,true);
   const qr=qrcode(0,'M');qr.addData(m.url);qr.make();$('qr').innerHTML=qr.createSvgTag(3,0);editing(true);if(!$('pairDialog').open)$('pairDialog').showModal();
 }
+function showPairGuide(){try{localStorage.removeItem('iowo.pairGuide.hidden');}catch{}$('pairQuickGuide').hidden=false;$('hidePairInstructions').checked=false;if(!$('pairDialog').open)pair((devices.find(d=>d.paired)||devices[0]).slot);}
+$('hidePairInstructions').onchange=()=>{try{if($('hidePairInstructions').checked)localStorage.setItem('iowo.pairGuide.hidden','yes');else localStorage.removeItem('iowo.pairGuide.hidden');}catch{}};
+$('pairShowGuide').onclick=showPairGuide;$('pairHelp').onclick=()=>window.iowoPhoneNetwork?.open();window.iowoPairGuide={show:showPairGuide};
 function option(value,text){const result=document.createElement('option');result.value=value;result.textContent=text;return result;}
+function refreshPairingRows(){for(const row of $('deviceRows').rows){const device=devices.find(d=>d.id===row.dataset.deviceId);if(!device)continue;row.querySelector('.pairing-state').textContent=device.paired?'Remembered':'Not paired';const button=row.querySelector('.pair-phone-setting');button.textContent=device.paired?'Reconnect phone':'Pair phone';button.title=device.paired?'Restore this saved assignment at the current LAN or Wi-Fi address.':'';}}
 function renderSettings(){const body=$('deviceRows');body.replaceChildren();settingsDirty=false;
   for(const device of [...devices].sort((a,b)=>a.slot-b.slot)){
     const row=document.createElement('tr');row.dataset.deviceId=device.id;
@@ -234,6 +242,7 @@ function renderSettings(){const body=$('deviceRows');body.replaceChildren();sett
     const pairing=document.createElement('div'),state=document.createElement('span');state.className='pairing-state';state.textContent=device.paired?'Remembered':'Not paired';pairing.appendChild(state);
     const reset=document.createElement('button');reset.className='reset-phone';reset.textContent='Reset link';reset.onclick=()=>{if(window.confirm(`Reset the saved link for ${device.name}? That phone will need a new pairing link.`))host.postMessage({type:'resetPairing',deviceId:device.id});};pairing.appendChild(reset);cell(pairing);body.appendChild(row);
   }
+  refreshPairingRows();
 }
 function saveSettings(){const changes=[...$('deviceRows').rows].map(row=>({Id:row.dataset.deviceId,Name:row.querySelector('.name').value,Slot:Number(row.querySelector('.slot-select').value),Rotation:0,Framing:'fit',Resolution:Number(row.querySelector('.resolution').value),Bitrate:Number(row.querySelector('.bitrate').value),FrameRate:Number(row.querySelector('.capture-fps').value),FacingMode:row.querySelector('.facing-mode').value}));$('settingsStatus').textContent='Saving…';host.postMessage({type:'saveDevices',devices:changes,fadeDuration:Number($('fadeDuration').value),shortcutsEnabled:$('shortcutsEnabled').checked});}
 async function readStats(){for(const source of sources.values()){
@@ -245,7 +254,7 @@ async function readStats(){for(const source of sources.values()){
     const remote=pair?reports.get(pair.remoteCandidateId):null,local=pair?reports.get(pair.localCandidateId):null,jitter=video.jitterBufferEmittedCount>0?1000*video.jitterBufferDelay/video.jitterBufferEmittedCount:0;
     const slot=source.device.slot;$('stats'+slot).textContent=`${fps?.toFixed(0)||'—'} FPS · ${bitrate.toFixed(1)} Mbps`;$('stats'+slot).title=`${video.frameWidth}×${video.frameHeight}; buffer ${jitter.toFixed(0)} ms (not total latency). ICE ${local?.address||'masked local'} → ${remote?.address||'masked phone'}`;
     if((local?.candidateType&&local.candidateType!=='host')||(remote?.candidateType&&remote.candidateType!=='host')){closePeer(source);notice('Closed a camera using a nonlocal ICE path.',true);continue;}
-    source.lastStats=video;displaySource(slot);
+    source.networkFps=fps;source.lastStats=video;displaySource(slot);
   }catch(error){$('stats'+source.device.slot).textContent='Diagnostics unavailable';}
 }}
 function loadPreferences(m){if(m.phoneTokens)config.phoneTokens=m.phoneTokens;if(m.devices)applyDevices(m.devices);if(m.fadeDuration){switcher.duration=Number(m.fadeDuration);$('fadeDuration').value=m.fadeDuration;$('fadeLabel').textContent=m.fadeDuration+' ms crossfade';}if(typeof m.shortcutsEnabled==='boolean')$('shortcutsEnabled').checked=m.shortcutsEnabled;}
@@ -276,11 +285,11 @@ function syncVirtualCamera(retry=false){
  host.postMessage({type:'camera',command});
 }
 function message(m){
-  if(m.type==='config'){config=m;loadPreferences(m);$('networkInfo').textContent=m.error||`Ethernet ${m.network?.Address} · Saved phones reconnect at this address`;syncVirtualCamera();if(m.error)notice(m.error,true);else connect();}
+  if(m.type==='config'){config=m;loadPreferences(m);$('networkInfo').textContent=m.error||`${m.network?.Mode==='wifi'?'All Wi-Fi':'LAN'} ${m.network?.Address} · Saved phones reconnect at this address`;syncVirtualCamera();if(m.error)notice(m.error,true);else connect();}
   else if(m.type==='suiteData'){if(virtualCameraMode===null){const mode=(m.settings||[]).find(s=>s.id==='operatingMode')?.value;setVirtualCameraMode(mode);}}
   else if(m.type==='devices'){loadPreferences(m);renderSettings();}
   else if(m.type==='pairingBlocked'){$('lanTitle').textContent=m.lanMissing?'LAN connection required':'Phone network needs attention';$('lanMessage').textContent=m.message;editing(true);if(!$('lanDialog').open)$('lanDialog').showModal();}
-  else if(m.type==='networkReady'){if(config?.error&&$('noticeText').textContent===config.error)$('notice').hidden=true;config={...(config||{}),error:'',network:m.network,operatorToken:m.operatorToken};$('networkInfo').textContent=`Ethernet ${m.network.Address} · Saved phones reconnect at this address`;const previousSocket=socket;socket=null;previousSocket?.close();connect();}
+  else if(m.type==='networkReady'){if(config?.error&&$('noticeText').textContent===config.error)$('notice').hidden=true;config={...(config||{}),error:'',network:m.network,operatorToken:m.operatorToken};$('networkInfo').textContent=`${m.network.Mode==='wifi'?'All Wi-Fi':'LAN'} ${m.network.Address} · Saved phones reconnect at this address`;const previousSocket=socket;socket=null;previousSocket?.close();connect();}
   else if(m.type==='pairingReady')showPairing(m);
   else if(m.type==='frameAck')frameBusy=false;
   else if(m.type==='switch'){if(!window.iowoSuite?.shortcut(m.camera))selectTarget(m.camera);}
@@ -330,5 +339,5 @@ $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($(
 for(const command of ['start','stop'])$(command+'Camera').onclick=()=>syncVirtualCamera(true);
 $('startLed').onclick=()=>host.postMessage({type:'ledStart',display:$('ledDisplay').value});$('stopLed').onclick=()=>host.postMessage({type:'ledStop'});$('ledDisplay').onfocus=()=>host.postMessage({type:'ledRefresh'});
 setInterval(()=>send({type:'ping'}),10000);setInterval(readStats,1000);setInterval(()=>{if(!demo)for(const slot of slots)displaySource(slot);},1000);window.addEventListener('beforeunload',()=>{closed=true;socket?.close();});
-window.iowoTest={select,selectTarget,toggleDemo,render,switcher,canvas,ledCanvas,outputBuffersReady:()=>!!shared&&!!ledShared,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight}:null}))};
+window.iowoTest={select,selectTarget,toggleDemo,render,switcher,canvas,ledCanvas,outputBuffersReady:()=>!!shared&&!!ledShared,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight,fps:s.networkFps||0}:null}))};
 paintStandby(ctx);backgroundContext.drawImage(canvas,0,0);requestAnimationFrame(loop);host.postMessage({type:'ready'});

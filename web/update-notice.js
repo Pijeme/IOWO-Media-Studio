@@ -1,0 +1,15 @@
+﻿'use strict';
+(()=>{
+ const $=id=>document.getElementById(id),host=chrome.webview;
+ const dialog=document.createElement('dialog');dialog.id='appUpdateNotice';dialog.setAttribute('aria-labelledby','appUpdateNoticeTitle');dialog.innerHTML='<div class="dialog-heading"><h2 id="appUpdateNoticeTitle">A new Studio update is available</h2><button id="closeAppUpdateNotice" aria-label="Remind me later">Close</button></div><p id="appUpdateNoticeVersion"></p><p id="appUpdateNoticeCurrent"></p><h3>What’s new</h3><pre id="appUpdateNoticeNotes"></pre><p>Your settings, songs and presentations are kept. Choose when to download and install.</p><div class="update-notice-actions"><button id="viewStartupUpdate" class="primary">View update</button><button id="laterStartupUpdate">Remind me later</button></div>';document.body.append(dialog);
+ const style=document.createElement('style');style.textContent='#appUpdateNotice{width:min(640px,calc(100vw - 32px));max-height:85vh;overflow:auto;padding:22px}#appUpdateNotice h3{font-size:14px;margin:16px 0 8px}#appUpdateNoticeVersion{font-size:18px;font-weight:600;color:#67e4c2}#appUpdateNoticeCurrent{font-size:12px;color:#a9bdd3}#appUpdateNoticeNotes{max-height:36vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 "Segoe UI",sans-serif;background:#0b1422;padding:14px;border-radius:7px}.update-notice-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}';document.head.append(style);
+ const shown=new Set();let pending=null;
+ function newer(version,current){const parts=v=>/^\d+\.\d+\.\d+$/.test(v||'')?v.split('.').map(Number):null,a=parts(version),b=parts(current);if(!a||!b)return false;for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;}
+ function show(){if(!pending||dialog.open||document.querySelector('dialog[open]'))return;const m=pending;pending=null;if(shown.has(m.version))return;shown.add(m.version);$('appUpdateNoticeVersion').textContent='IOWO Media Studio '+m.version;$('appUpdateNoticeCurrent').textContent='Your current version: '+m.currentVersion;$('appUpdateNoticeNotes').textContent=m.notes||'Release notes were not provided for this update. Open View update to review the available version.';dialog.showModal();host.postMessage({type:'editingSettings',open:true});}
+ function later(){if(dialog.open)dialog.close();}
+ $('closeAppUpdateNotice').onclick=later;$('laterStartupUpdate').onclick=later;
+ $('viewStartupUpdate').onclick=()=>{later();$('settingsButton').click();$('tab-system').click();$('appUpdateNotes').open=true;};
+ dialog.addEventListener('close',()=>host.postMessage({type:'editingSettings',open:!!document.querySelector('dialog[open]')}));
+ host.addEventListener('message',event=>{const m=event.data;if(m.type!=='appUpdateState')return;if(!m.automatic||!m.version||!newer(m.version,m.currentVersion)){pending=null;if(dialog.open)dialog.close();return;}if(m.startupNotice&&m.status==='available'&&!shown.has(m.version)){pending=m;show();}});
+ new MutationObserver(show).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+})();

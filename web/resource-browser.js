@@ -2,7 +2,7 @@
 (()=>{
  const $=id=>document.getElementById(id),h=chrome.webview;
  const panel=$('backgroundSourcePanel'),tools=$('addBackgroundFolder').parentElement;
- const networkSetup=document.createElement('button');networkSetup.id='setupPhoneNetwork';networkSetup.textContent='Set up phone network';$('checkLan').before(networkSetup);networkSetup.onclick=()=>h.postMessage({type:'networkSetup'});
+ const networkSetup=document.createElement('button');networkSetup.id='setupPhoneNetwork';networkSetup.textContent='Set up phone network';$('checkLan').before(networkSetup);networkSetup.onclick=()=>window.iowoPhoneNetwork?.open();
  tools.classList.add('background-main-tools');
  const download=document.createElement('button');download.id='downloadBackgrounds';download.textContent='Download';$('manageBackgroundFolders').after(download);
  const processing=document.createElement('fieldset');processing.className='background-processing';processing.innerHTML='<legend>Background library & video processing</legend><p>Refresh indexes your saved folders and reuses prepared playback copies. Older video formats are prepared as H.264 MP4 while preserving the originals and their resolution.</p><div class="visual-tools" id="backgroundProcessingButtons"></div><p>Import or convert videos before the service. Progress and Cancel remain available in the Backgrounds panel.</p>';

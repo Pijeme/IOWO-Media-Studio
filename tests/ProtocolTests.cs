@@ -26,10 +26,17 @@ internal static class ProtocolTests {
             Assert(!LocalServer.SameSubnet(address,mask,IPAddress.Parse("192.168.2.42")),"Different subnet rejected");
             Assert(!LocalServer.SameSubnet(address,mask,IPAddress.IPv6Loopback),"Unsupported IPv6 client rejected");
             Assert(!LanConnection.HasEthernet("127.0.0.1")&&!LanConnection.HasEthernet("203.0.113.255"),"Loopback and unassigned addresses cannot satisfy Ethernet pairing checks");
+            Assert(LanConnection.Supports(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,null)&&!LanConnection.Supports(System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211,null),"Old configurations default to recommended LAN without enabling Wi-Fi");
+            Assert(LanConnection.Supports(System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211,"wifi")&&!LanConnection.Supports(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,"wifi"),"All Wi-Fi selects only wireless adapters");
+            Assert(!LanConnection.Supports(System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211,"hotspot")&&!LanConnection.Supports(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,"unknown"),"Planned hotspot and unknown connection modes cannot activate");
+            Assert(!LanConnection.HasNetwork("127.0.0.1","wifi")&&!LanConnection.HasNetwork("203.0.113.255","wifi")&&!LanConnection.Usable(IPAddress.Parse("169.254.1.5")),"Wi-Fi rejects loopback, missing and self-assigned addresses");
             var token=LocalServer.Token();Assert(token.Length==64 && token!=LocalServer.Token(),"Independent 256-bit pairing tokens");
             string devicePath=Path.Combine(temp,"devices.json");var store=new DeviceStore(devicePath);var initial=store.Snapshot();
             Assert(initial.Devices.Length==9 && initial.Devices.Select(d=>d.Token).Distinct().Count()==9 && initial.Devices.All(d=>d.Rotation==0),"Nine independently paired phone slots use automatic landscape orientation");
             var first=initial.Devices.First(d=>d.Slot==1);store.Remember(first.Id,"iPhone 13");
+            var remembered=store.FindId(first.Id);var lanUrl=new NetworkConfig{Address="192.168.1.40"}.PhoneUrl(remembered);var wifiUrl=new NetworkConfig{Address="192.168.1.12"}.PhoneUrl(remembered);
+            Assert(lanUrl.Substring(lanUrl.IndexOf('#'))==wifiUrl.Substring(wifiUrl.IndexOf('#'))&&store.FindId(first.Id).Token==first.Token,"LAN/Wi-Fi reconnection retains saved device identity and credentials without resetting");
+            Assert(!new NetworkConfig{Address="192.168.1.12"}.PhoneUrl(initial.Devices.First(d=>d.Slot==2)).Contains("#"),"New phones use approval-based shared link without an unused slot credential");
             var restored=new DeviceStore(devicePath);Assert(restored.FindToken(first.Token).Paired && restored.FindToken(first.Token).Name=="iPhone 13","Phone identity and token survive a Studio restart");
             var changes=restored.Snapshot().Devices;changes.First(d=>d.Slot==9).Slot=1;var phone=changes.First(d=>d.Id==first.Id);phone.Slot=9;phone.Placement="Stage left";phone.Rotation=90;phone.Resolution=540;phone.Bitrate=1500000;phone.FacingMode="user";
             restored.Update(changes,400,true);restored=new DeviceStore(devicePath);

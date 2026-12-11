@@ -21,6 +21,28 @@ namespace Iowo {
         public static string Text(Dictionary<string,object> value,string key){object item;return value.TryGetValue(key,out item)?Convert.ToString(item):"";}
     }
     internal static class LanConnection {
+        // Existing configurations remain LAN-only until All Wi-Fi is explicitly configured.
+        internal static string Mode(string mode){return String.IsNullOrEmpty(mode)?"lan":mode;}
+        internal static bool Supports(NetworkInterfaceType type,string mode){return Mode(mode)=="lan"?type==NetworkInterfaceType.Ethernet:Mode(mode)=="wifi"&&type==NetworkInterfaceType.Wireless80211;}
+        internal static bool Usable(IPAddress address){return address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(address)&&!address.ToString().StartsWith("169.254.")&&!address.Equals(IPAddress.Any);}
+        public static object[] Interfaces(){
+            var choices=new List<object>();
+            foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces()){
+                if(adapter.OperationalStatus!=OperationalStatus.Up||(!Supports(adapter.NetworkInterfaceType,"lan")&&!Supports(adapter.NetworkInterfaceType,"wifi")))continue;
+                foreach(var entry in adapter.GetIPProperties().UnicastAddresses)if(Usable(entry.Address))choices.Add(new{name=adapter.Name,address=entry.Address.ToString(),mode=Supports(adapter.NetworkInterfaceType,"wifi")?"wifi":"lan",gateway=Gateway(entry.Address.ToString())});
+            }
+            return choices.ToArray();
+        }
+        public static bool HasNetwork(string selectedAddress,string mode){
+            if(String.IsNullOrEmpty(selectedAddress))return false;
+            try{return NetworkInterface.GetAllNetworkInterfaces().Any(adapter=>adapter.OperationalStatus==OperationalStatus.Up&&Supports(adapter.NetworkInterfaceType,mode)&&adapter.GetIPProperties().UnicastAddresses.Any(entry=>Usable(entry.Address)&&entry.Address.ToString()==selectedAddress));}catch(NetworkInformationException){return false;}
+        }
+        public static string Gateway(string selectedAddress){
+            foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces())if(adapter.OperationalStatus==OperationalStatus.Up&&adapter.GetIPProperties().UnicastAddresses.Any(entry=>entry.Address.ToString()==selectedAddress)){
+                var gateway=adapter.GetIPProperties().GatewayAddresses.FirstOrDefault(entry=>Usable(entry.Address));return gateway==null?"":gateway.Address.ToString();
+            }
+            return "";
+        }
         public static bool HasEthernet(string selectedAddress=null){
             try{foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces()){
                 if(adapter.NetworkInterfaceType!=NetworkInterfaceType.Ethernet || adapter.OperationalStatus!=OperationalStatus.Up)continue;
@@ -33,10 +55,13 @@ namespace Iowo {
     }
     internal sealed class NetworkConfig {
         public string Address { get; set; }
+        public string Mode="lan";
+        public bool AllowPublicWifi;
         public int Port=8443;
         public int CertificatePort=8080;
         public string Pfx { get; set; }
         public string Password { get; set; }
+        public string PhoneUrl(CameraDevice device=null){string url="https://"+Address+":"+Port+"/phone.html";return device==null||!device.Paired?url:url+"#camera="+device.Slot+"&device="+device.Id+"&token="+device.Token;}
     }
     internal sealed class LocalServer : IDisposable {
         private readonly TcpListener tlsListener, certificateListener;
@@ -73,6 +98,10 @@ namespace Iowo {
         public string[] PhoneTokens {get{return Devices.PhoneTokens;}}
         public event Action<string> Log;
         public readonly NetworkConfig Config;
+        private int connectionChecks;
+        public int ConnectionChecks {get{return System.Threading.Interlocked.CompareExchange(ref connectionChecks,0,0);}}
+        private int reachabilityChecks;
+        public int ReachabilityChecks {get{return System.Threading.Interlocked.CompareExchange(ref reachabilityChecks,0,0);}}
         public static string Token(){var bytes=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(bytes);return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant();}
         public LocalServer(NetworkConfig config,string web,string rootCertificate,DeviceStore devices=null,string remoteRegistry=null) {
             Devices=devices??new DeviceStore(Path.Combine(Path.GetDirectoryName(rootCertificate),"devices.json"));
@@ -80,7 +109,7 @@ namespace Iowo {
             Config=config;address=IPAddress.Parse(config.Address);webRoot=web;certificatePath=rootCertificate;
             foreach(var nic in NetworkInterface.GetAllNetworkInterfaces())foreach(var item in nic.GetIPProperties().UnicastAddresses)
                 if(item.Address.Equals(address)) mask=item.IPv4Mask;
-            if(mask==null)throw new InvalidOperationException("Selected Ethernet address is no longer assigned. Run Setup-Network.ps1 again.");
+            if(mask==null)throw new InvalidOperationException("The selected phone-network address is no longer assigned. Configure the current connection in Camera settings > Phone connection.");
             certificate=new X509Certificate2(config.Pfx,config.Password,X509KeyStorageFlags.UserKeySet);
             tlsListener=new TcpListener(address,config.Port);certificateListener=new TcpListener(address,config.CertificatePort);
         }
@@ -121,11 +150,13 @@ namespace Iowo {
                 if(!secure){
                     if(route=="/root.cer"){Respond(stream,200,"application/x-x509-ca-cert",File.ReadAllBytes(certificatePath));return;}
                     if(route!="/"){Respond(stream,404,"text/plain",new byte[0]);return;}
-                    string page="<!doctype html><meta name='viewport' content='width=device-width'><title>IOWO phone setup</title><h1>IOWO Media Studio</h1><p>Install and trust the certificate from your own laptop, then scan the camera pairing QR in Studio.</p><p><a href='/root.cer'>Download IOWO local certificate</a></p><p>This setup page carries no camera video or pairing secrets. See the phone setup instructions on the laptop.</p>";
+                    if(!((IPEndPoint)client.Client.RemoteEndPoint).Address.Equals(address))System.Threading.Interlocked.Increment(ref reachabilityChecks);
+                    string page="<!doctype html><meta name='viewport' content='width=device-width'><title>IOWO phone setup</title><h1>IOWO Media Studio</h1><p>Step 1 passed: this phone can reach the laptop over the local network.</p><p>Install and trust the certificate from your own laptop. On iPhone, install the downloaded profile in Settings, then enable it in General > About > Certificate Trust Settings.</p><p><a href='/root.cer'>Download IOWO local certificate</a></p><p><a href='https://"+Config.Address+":"+Config.Port+"/network-check.html'>Step 2: Check secure connection and camera access</a></p><p>This setup page carries no camera video or pairing secrets.</p>";
                     Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
                 }
                 if(route!="/signal"){
                     var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/phone-audio.js","phone-audio.js"},{"/phone-audio-worklet.js","phone-audio-worklet.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"},{"/remote-audio.js","remote-audio.js"},{"/audio-player.js","audio-player.js"},{"/audio-presets.js","audio-presets.js"},{"/audio-fader.js","audio-fader.js"},{"/audio-worklet.js","audio-worklet.js"}};
+                    routes["/network-check.html"]="network-check.html";routes["/network-check.js"]="network-check.js";routes["/phone-battery.js"]="phone-battery.js";
                     string filename;if(!routes.TryGetValue(route,out filename)){Respond(stream,404,"text/plain",new byte[0]);return;}
                     string mime=filename.EndsWith(".js")?"text/javascript":filename.EndsWith(".css")?"text/css":"text/html";
                     Respond(stream,200,mime+"; charset=utf-8",File.ReadAllBytes(Path.Combine(webRoot,filename)),route=="/phone.html");return;
@@ -141,6 +172,7 @@ namespace Iowo {
                 string role=Json.Text(hello,"role"),token=Json.Text(hello,"token");int camera=0;
                 CameraDevice device=role=="phone"?Devices.FindToken(token):null;
                 if(Json.Text(hello,"type")!="hello")throw new IOException("Pairing required");
+                if(role=="networkProbe"&&origin=="https://"+host){bool ready;lock(gate){ready=studio!=null;}System.Threading.Interlocked.Increment(ref connectionChecks);peer.Send(new{type="networkProbe",ok=true,studioReady=ready});return;}
                 if(role=="audioListen"){HandleAudioListen(peer,hello,client,origin=="https://studio.iowo.local");return;}
                 if((role=="requestRemote"||role=="remote")&&origin=="https://"+host){HandleRemote(peer,hello,client);return;}
                 if(role=="requestPair" && origin=="https://"+host){

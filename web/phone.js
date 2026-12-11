@@ -11,7 +11,7 @@ function requestPair(){if(pairSocket&&[WebSocket.OPEN,WebSocket.CONNECTING].incl
   const keepAlive=setInterval(()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ping'}));},10000);
   ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='pairApproved'){token=m.token;deviceId=m.deviceId;camera=m.slot;saveIdentity();ws.close();status('Approved. Tap Start camera to connect.');}
     else if(m.type==='pairingUnavailable')status(m.message,true);};
-  ws.onclose=()=>{clearInterval(keepAlive);if(pairSocket===ws)pairSocket=null;};ws.onerror=()=>status('Could not reach Studio. Check the LAN and Wi-Fi connection.',true);
+  ws.onclose=()=>{clearInterval(keepAlive);if(pairSocket===ws)pairSocket=null;};ws.onerror=()=>status('Could not reach Studio. Check the selected phone network and router Wi-Fi.',true);
 }
 function saved(key,value){const storageKey='iowo.phone.'+(deviceId||token?.slice(0,16)||'unknown');try{if(value!==undefined)localStorage.setItem(storageKey+'.'+key,value);return localStorage.getItem(storageKey+'.'+key);}catch{return null;}}
 function normalize(value={}){return {resolution:[360,540,720].includes(Number(value.resolution))?Number(value.resolution):720,bitrate:Number(value.bitrate)>=500000&&Number(value.bitrate)<=6000000?Number(value.bitrate):2500000,frameRate:[15,20,24,30].includes(Number(value.frameRate))?Number(value.frameRate):30,facingMode:value.facingMode==='user'?'user':'environment'};}
@@ -66,7 +66,7 @@ async function offer(){if(!running||!stream||!studioReady||makingOffer)return;ma
 }
 async function signal(message){
   if(message.type==='phoneAudioRequest'){window.iowoPhoneAudio?.request(message);return;}
-  if(message.type==='hello'){authError=false;deviceId=message.deviceId||deviceId;camera=Number(message.camera)||camera;}
+  if(message.type==='hello'){authError=false;deviceId=message.deviceId||deviceId;camera=Number(message.camera)||camera;saveIdentity();window.iowoPhoneBattery?.report();}
   if(message.type==='assignment'){camera=Number(message.camera);deviceId=message.deviceId;$('cameraName').textContent=`${camera} · ${message.name}${message.placement?' · '+message.placement:''}`;saved('name',message.name);await applyCapture(message);}
   else if(message.type==='studio'){const wasReady=studioReady;studioReady=message.connected;if(studioReady){reportCameraZoom();if(!wasReady||!pc)await offer();}else{closePeer();status('Waiting for Studio…');}}
   else if(message.type==='answer'&&pc){if(!message.description||message.description.type!=='answer'||message.description.sdp.split(/\r?\n/).some(line=>line.startsWith('a=candidate:')&&!/\styp host(?:\s|$)/.test(line)))throw Error('Rejected a nonlocal answer.');await pc.setRemoteDescription(message.description);for(const candidate of iceQueue)await pc.addIceCandidate(candidate);iceQueue=[];}
@@ -84,7 +84,7 @@ function connect(){if(!running)return;const current=new WebSocket('wss://'+locat
   current.onclose=()=>{if(socket!==current)return;window.iowoPhoneAudio?.disconnect();studioReady=false;closePeer();if(running){if(!authError)status('Reconnecting to Studio…',true);retry=setTimeout(connect,authError?5000:1500);}};
   current.onerror=()=>{if(!authError)status('Waiting for the local Studio connection…',true);};
 }
-async function start(){if(running||starting)return;if(!/^[a-f0-9]{64}$/.test(token||'')){requestPair();return;}if(!window.isSecureContext||!navigator.mediaDevices){status('Trust the local HTTPS certificate first.',true);return;}
+async function start(){if(running||starting)return;if(!/^[a-f0-9]{64}$/.test(token||'')){requestPair();return;}if(!window.isSecureContext||!navigator.mediaDevices){status('Follow the phone browser instructions in Studio. If camera access stays blocked, open Camera settings > Help.',true);return;}
   starting=true;$('startPhone').disabled=true;
   try{stream=await acquire();$('localVideo').srcObject=stream;await $('localVideo').play();running=true;$('startGate').hidden=true;$('dimScreen').hidden=false;saved('remember','yes');await wake();status('Connecting…');connect();}
   catch(error){stream?.getTracks().forEach(t=>t.stop());stream=null;status('Tap Start camera to retry: '+error.message,true);}
@@ -97,9 +97,3 @@ $('cameraName').textContent=camera?`Camera ${camera}`:'IOWO Camera';
 window.iowoPhoneTest={start,dim,restore,state:()=>({running,dimmed,capture:{...capture},trackState:stream?.getVideoTracks()[0]?.readyState,connectionState:pc?.connectionState}),fullscreen:enterFullscreen};
 if(saved('remember')==='yes')start();
 else if(!token)requestPair();
-
-// Battery telemetry is optional; Safari and some browsers intentionally omit it.
-let phoneBattery=null;
-const reportBattery=()=>{const b=phoneBattery;send({type:'batteryStatus',level:b?Math.round(b.level*100):null,charging:b?b.charging:null});};
-if(navigator.getBattery)navigator.getBattery().then(b=>{phoneBattery=b;b.addEventListener('levelchange',reportBattery);b.addEventListener('chargingchange',reportBattery);reportBattery();}).catch(()=>{});
-setInterval(reportBattery,15000);

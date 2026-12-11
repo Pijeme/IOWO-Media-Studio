@@ -42,5 +42,5 @@ try{
     for($attempt=0;$attempt -lt 10;$attempt++){$verified=Invoke-RestMethod -Uri ($api+'/releases/assets/'+$asset.id) -Headers $headers;if($verified.digest -eq ('sha256:'+$sha)){break};Start-Sleep -Seconds 2}
     if($verified.digest -ne ('sha256:'+$sha) -or [long]$verified.size -ne $size){throw 'Uploaded installer checksum or size differs. Release remains a draft.'}
     $release=Invoke-RestMethod -Uri ($api+'/releases/'+$release.id) -Headers $headers -Method Patch -ContentType 'application/json' -Body (@{draft=$false;prerelease=$false;make_latest='true'} | ConvertTo-Json)
-    [pscustomobject]@{version=$version;release=$release.html_url;asset=$verified.browser_download_url;sha256=$sha;bytes=$size;commit=$Commit} | ConvertTo-Json -Compress
+    [pscustomobject]@{version=$version;release=$release.html_url;asset=('https://github.com/'+$repo+'/releases/download/'+$tag+'/IOWO-Media-Studio-Setup.exe');sha256=$sha;bytes=$size;commit=$Commit} | ConvertTo-Json -Compress
 }finally{$secret=$null;$credential=$null;$passwordLine=$null;$headers=$null}

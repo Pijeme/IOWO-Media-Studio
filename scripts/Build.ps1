@@ -38,6 +38,8 @@ try {
     }
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\ProtocolTests.exe /r:System.Web.Extensions.dll tests\ProtocolTests.cs src\desktop\LocalServer.cs src\desktop\FrameMailbox.cs src\desktop\DeviceStore.cs
     if($LASTEXITCODE -ne 0){throw 'Protocol verification compilation failed.'}
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\PhoneConnectionChecks.exe @refs tests\PhoneConnectionChecks.cs src\desktop\LocalServer.cs src\desktop\DeviceStore.cs
+    if($LASTEXITCODE -ne 0){throw 'Phone connection diagnostic tests compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\SongLibraryTests.exe /r:System.Web.Extensions.dll tests\SongLibraryTests.cs src\desktop\SongLibrary.cs src\desktop\SuiteStorage.cs src\desktop\CloudCatalog.cs
     if($LASTEXITCODE -ne 0){throw 'Song library verification compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\CloudCatalogTests.exe /r:System.Web.Extensions.dll tests\CloudCatalogTests.cs src\desktop\CloudCatalog.cs

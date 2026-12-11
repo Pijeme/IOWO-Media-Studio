@@ -45,6 +45,7 @@ internal static class NetworkTests {
             for(int i=0;i<phones.Count;i++){
                 var phoneEnvironment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","network-test-phone-"+i),new CoreWebView2EnvironmentOptions("--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
                 await phones[i].EnsureCoreWebView2Async(phoneEnvironment);
+                await phones[i].CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(i==0?"window.testBatteryListeners={};Object.defineProperty(navigator,'getBattery',{configurable:true,value:()=>Promise.resolve(window.testBattery={level:.76,charging:false,addEventListener:(name,handler)=>{window.testBatteryListeners[name]=handler}})})":"Object.defineProperty(navigator,'getBattery',{configurable:true,value:undefined})");
                 phones[i].CoreWebView2.PermissionRequested+=(s,e)=>e.State=e.PermissionKind==CoreWebView2PermissionKind.Camera?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
             }
             buffer=environment.CreateSharedBuffer(1280*720*4);
@@ -112,6 +113,10 @@ internal static class NetworkTests {
             // exception. The production server must survive them alongside RTP.
             await Task.Run(()=>Parallel.For(0,12,i=>{try{using(var bad=new TcpClient()){bad.Connect(config.Address,config.Port);bad.GetStream().Write(new byte[]{1,2,3,4,5,6,7,8},0,8);}}catch{}}));
             if(!await WaitConnected("Initial connect"))throw new Exception("Not all simulated phone feeds connected.");
+            await Task.Delay(800);
+            if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('battery1').textContent==='76%'&&document.getElementById('battery2').textContent==='Battery unavailable'")!="true")throw new Exception("Battery telemetry / unsupported browser fallback was not delivered.");
+            await phones[0].CoreWebView2.ExecuteScriptAsync("window.testBattery.level=.12;window.testBatteryListeners.levelchange()");await Task.Delay(900);
+            if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('battery1').textContent==='12%'&&document.getElementById('battery1').classList.contains('battery-low')")!="true")throw new Exception("Battery changes or low-battery state did not update.");Console.WriteLine("Phone-reported battery, live level changes and unsupported-browser fallback: PASS (synthetic battery API).");
             using(var picture=File.Create(Path.Combine(root,".state","phone-preview.png")))await phones[0].CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,picture);
             var mobileForms=await phones[0].CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('input,select').length");
             if(mobileForms!="0")throw new Exception("Mobile camera page still exposes settings.");
@@ -206,6 +211,11 @@ internal static class NetworkTests {
                 if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('phoneRequestDialog').open")=="true")throw new Exception("Recognized phones requested another approval.");
                 Console.WriteLine("Two independent browser identities reconnect using one shared URL: PASS");
             }
+            var credentials=store.PhoneTokens;var identities=new List<string>();foreach(var phone in phones)identities.Add(new JavaScriptSerializer().Deserialize<string>(await phone.CoreWebView2.ExecuteScriptAsync("JSON.parse(localStorage.getItem('iowo.pairing.v1')).deviceId")));
+            server.Dispose();var nextListener=new TcpListener(IPAddress.Parse(config.Address),0);nextListener.Start();config.Port=((IPEndPoint)nextListener.LocalEndpoint).Port;nextListener.Stop();StartServer();studio.CoreWebView2.Reload();await Task.Delay(700);
+            for(int i=0;i<phones.Count;i++)phones[i].Source=new Uri(config.PhoneUrl(store.FindId(identities[i])));
+            if(!await WaitConnected("Saved-phone QR at a different browser origin"))throw new Exception("Saved-phone reconnection failed after the address/port changed.");
+            if(!credentials.SequenceEqual(store.PhoneTokens)||await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('phoneRequestDialog').open")=="true")throw new Exception("Address-change reconnection reset credentials or requested a replacement approval.");Console.WriteLine("Saved-phone reconnect QR restores existing identities across browser origins without reset or approval: PASS.");
             int frames=published;await Task.Delay(3000);double fps=(published-frames)/3.0;var final=await Connections();
             bool ok=logFailures>0&&fps>0;var result=new{ok,cameras=cameraCount,sourceResolution="360p synthetic devices on one laptop",sameLinksAfterRestart=true,slotReassignment=true,mobileSettingsRemoved=true,fullViewportCamera=true,automaticLandscapeAcrossFrameChanges=true,dimModeContinuesStreaming=true,quickCaptureAppliesAndPersists=applied,concurrentDiagnosticFailuresSurvived=logFailures,programFps=fps,connections=final};
             string json=Json.Encode(result);File.WriteAllText(Path.Combine(root,".state","network-results.json"),json);Console.WriteLine(json);Environment.ExitCode=ok?0:1;Close();
