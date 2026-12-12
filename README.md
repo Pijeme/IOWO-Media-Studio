@@ -6,8 +6,9 @@ and WebView2; it does not require OBS or a streaming key.
 
 ## Features
 
-- Up to nine phone cameras on the local network, with the laptop on Ethernet.
-- Shared phone pairing link and saved camera assignments.
+- Up to nine local phone cameras using recommended Ethernet/router Wi-Fi, All Wi-Fi or a phone hotspot.
+- Shared phone pairing links and independent saved assignments for LAN, All Wi-Fi and Hotspot.
+- Guided phone connection help, selected-network Wi-Fi sharing and recovery after a stalled local connection.
 - Numpad 1–9 follows the Cameras, Scenes or Backgrounds tab; 0 shows standby.
 - Adjustable live transitions and a customizable standby screen.
 - 1280 × 720 landscape virtual-camera output for applications such as Facebook Live.

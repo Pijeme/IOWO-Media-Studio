@@ -1,7 +1,8 @@
 # Run on the maintainer's Windows computer after a successful full build.
-param([string]$BibleDatabase,[switch]$AuthorizedBibleDistribution,[string]$OutputDirectory,[switch]$AuthorizedVBCableRedistribution,[switch]$UpdateOnly)
+param([string]$BibleDatabase,[switch]$AuthorizedBibleDistribution,[string]$OutputDirectory,[switch]$AuthorizedVBCableRedistribution,[switch]$UpdateOnly,[string]$DesktopExecutable)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
+if($DesktopExecutable){$DesktopExecutable=(Resolve-Path -LiteralPath $DesktopExecutable).Path}
 if(!$UpdateOnly){
 if(!$AuthorizedBibleDistribution){throw 'Confirm redistribution rights for every included Bible translation with -AuthorizedBibleDistribution.'}
 if(!$BibleDatabase){$BibleDatabase=Join-Path $root '.state\bibles\bible.db'}
@@ -11,6 +12,7 @@ try{$header=New-Object byte[] 16;if($stream.Read($header,0,16) -ne 16 -or [Text.
 }
 if(!$OutputDirectory){$OutputDirectory=Join-Path $root 'build\distribution'}
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+$OutputDirectory=(Resolve-Path -LiteralPath $OutputDirectory).Path
 $stage=Join-Path $OutputDirectory ('IOWO-Media-Studio-'+[Guid]::NewGuid().ToString('N'))
 $payload=Join-Path $stage 'payload'
 New-Item -ItemType Directory -Path $payload -Force | Out-Null
@@ -22,7 +24,7 @@ function Include-File([string]$relative,[string]$source){
     Copy-Item -LiteralPath $source -Destination $target
 }
 try{
-    foreach($name in @('IOWOLiveStudio.exe','IOWOMediaSource.dll','IOWOCamera.exe','IOWOSlideCapture.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','NAudio.Core.dll','NAudio.Asio.dll','NAudio.Wasapi.dll','Microsoft.Win32.Registry.dll')){Include-File ('build\'+$name)}
+    foreach($name in @('IOWOLiveStudio.exe','IOWOMediaSource.dll','IOWOCamera.exe','IOWOSlideCapture.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','NAudio.Core.dll','NAudio.Asio.dll','NAudio.Wasapi.dll','Microsoft.Win32.Registry.dll')){if($name -eq 'IOWOLiveStudio.exe' -and $DesktopExecutable){Include-File ('build\'+$name) $DesktopExecutable}else{Include-File ('build\'+$name)}}
     foreach($name in @('Setup.cmd','Launch.cmd','README.md','THIRD_PARTY_NOTICES.txt','AUDIO_THIRD_PARTY_NOTICES.txt','VBCABLE_SETUP.md','HARDWARE_COMPATIBILITY.md')){Include-File $name}
     foreach($name in @('Setup-Prototype.ps1','Complete-Install.ps1','Install-Camera.ps1','Setup-Network.ps1','Setup-PhoneNetwork.ps1','Start-AppUpdate.ps1','Configure-Firewall.ps1','Setup-VBCable.ps1','Get-VBCable.ps1','Get-VideoDecoder.ps1','Import-Sermon.ps1','Play-PowerPoint.ps1')){Include-File ('scripts\'+$name)}
     foreach($file in Get-ChildItem -LiteralPath (Join-Path $root 'web') -Recurse -File){

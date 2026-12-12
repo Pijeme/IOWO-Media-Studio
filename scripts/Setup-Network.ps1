@@ -1,9 +1,9 @@
-param([string]$Address,[int]$Port=8443,[int]$CertificatePort=8080,[ValidateSet('lan','wifi')][string]$Mode='lan',[switch]$AllowPublicWifi)
+param([string]$Address,[int]$Port=8443,[int]$CertificatePort=8080,[ValidateSet('lan','wifi','hotspot')][string]$Mode='lan',[switch]$AllowPublicWifi)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $adapters=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object {$_.OperationalStatus -eq 'Up' -and $_.NetworkInterfaceType -ne 'Loopback'})
 $choices=@(foreach($adapter in $adapters){foreach($unicast in $adapter.GetIPProperties().UnicastAddresses){if($unicast.Address.AddressFamily -eq 'InterNetwork' -and !$unicast.Address.ToString().StartsWith('169.254.')){[PSCustomObject]@{Name=$adapter.Name;Type=$adapter.NetworkInterfaceType;Address=$unicast.Address.ToString();Mask=$unicast.IPv4Mask.ToString()}}}})
-$requiredType=if($Mode -eq 'wifi'){'Wireless80211'}else{'Ethernet'}
+$requiredType=if($Mode -ne 'lan'){'Wireless80211'}else{'Ethernet'}
 $eligible=@($choices | Where-Object {$_.Type -eq $requiredType})
 if(!$Address){if($eligible.Count -eq 1){$Address=$eligible[0].Address}else{$eligible | Format-Table;throw 'Select the IPv4 address of the adapter for this connection method.'}}
 if(!($eligible | Where-Object {$_.Address -eq $Address})){throw 'That address is not assigned to an active adapter for the selected connection method.'}
@@ -26,7 +26,7 @@ $leaf=New-SelfSignedCertificate -Type Custom -Subject 'CN=IOWO Live Studio Local
 $random=New-Object byte[] 32;$rng=[Security.Cryptography.RandomNumberGenerator]::Create();try{$rng.GetBytes($random)}finally{$rng.Dispose()};$password=[Convert]::ToBase64String($random)
 Export-PfxCertificate -Cert $leaf -FilePath "$state\server.pfx" -Password (ConvertTo-SecureString -String $password -AsPlainText -Force) | Out-Null
 Export-Certificate -Cert $ca -FilePath "$state\root.cer" -Type CERT | Out-Null
-$config=[ordered]@{Address=$Address;Mode=$Mode;AllowPublicWifi=($Mode -eq 'wifi' -and [bool]$AllowPublicWifi);Port=$Port;CertificatePort=$CertificatePort;Pfx="$state\server.pfx";Password=$password;RootThumbprint=$ca.Thumbprint;ServerThumbprint=$leaf.Thumbprint;Expires=$leaf.NotAfter.ToString('o')}
+$config=[ordered]@{Address=$Address;Mode=$Mode;AllowPublicWifi=($Mode -in @('wifi','hotspot') -and [bool]$AllowPublicWifi);Port=$Port;CertificatePort=$CertificatePort;Pfx="$state\server.pfx";Password=$password;RootThumbprint=$ca.Thumbprint;ServerThumbprint=$leaf.Thumbprint;Expires=$leaf.NotAfter.ToString('o')}
 $config | ConvertTo-Json | Set-Content -LiteralPath "$state\network.json" -Encoding UTF8
 Remove-Item -LiteralPath ('Cert:\CurrentUser\My\'+$leaf.Thumbprint)
 & certutil.exe -f -user -addstore Root "$state\root.cer"

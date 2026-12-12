@@ -21,9 +21,11 @@ namespace Iowo {
         public static string Text(Dictionary<string,object> value,string key){object item;return value.TryGetValue(key,out item)?Convert.ToString(item):"";}
     }
     internal static class LanConnection {
-        // Existing configurations remain LAN-only until All Wi-Fi is explicitly configured.
+        // Keep the legacy LAN default; wireless routes require explicit selection.
         internal static string Mode(string mode){return String.IsNullOrEmpty(mode)?"lan":mode;}
-        internal static bool Supports(NetworkInterfaceType type,string mode){return Mode(mode)=="lan"?type==NetworkInterfaceType.Ethernet:Mode(mode)=="wifi"&&type==NetworkInterfaceType.Wireless80211;}
+        internal static bool Supports(NetworkInterfaceType type,string mode){return Mode(mode)=="lan"?type==NetworkInterfaceType.Ethernet:(Mode(mode)=="wifi"||Mode(mode)=="hotspot")&&type==NetworkInterfaceType.Wireless80211;}
+        internal static bool IsHotspotHost(string mode,string gateway,string remote){IPAddress localGateway,peer;return Mode(mode)=="hotspot"&&IPAddress.TryParse(gateway,out localGateway)&&Usable(localGateway)&&IPAddress.TryParse(remote,out peer)&&localGateway.Equals(peer);}
+        internal static string CameraLinkMode(string target){var parts=target.Split(new[]{'?'},2);if(parts.Length==2)foreach(string entry in parts[1].Split('&')){var pair=entry.Split(new[]{'='},2);if(pair.Length==2&&pair[0]=="connection"){string value=Uri.UnescapeDataString(pair[1]);return value=="wifi"||value=="hotspot"?value:"lan";}}return "lan";}
         internal static bool Usable(IPAddress address){return address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(address)&&!address.ToString().StartsWith("169.254.")&&!address.Equals(IPAddress.Any);}
         public static object[] Interfaces(){
             var choices=new List<object>();
@@ -61,13 +63,14 @@ namespace Iowo {
         public int CertificatePort=8080;
         public string Pfx { get; set; }
         public string Password { get; set; }
-        public string PhoneUrl(CameraDevice device=null){string url="https://"+Address+":"+Port+"/phone.html";return device==null||!device.Paired?url:url+"#camera="+device.Slot+"&device="+device.Id+"&token="+device.Token;}
+        public string PhoneUrl(CameraDevice device=null){string mode=LanConnection.Mode(Mode),url="https://"+Address+":"+Port+"/phone.html"+(mode=="wifi"||mode=="hotspot"?"?connection="+mode:"");return device==null||!device.Paired?url:url+"#camera="+device.Slot+"&device="+device.Id+"&token="+device.Token;}
     }
     internal sealed class LocalServer : IDisposable {
         private readonly TcpListener tlsListener, certificateListener;
         private readonly X509Certificate2 certificate;
         private readonly string webRoot, certificatePath;
         private readonly IPAddress address, mask;
+        private readonly string hotspotGateway;
         private readonly object gate=new object();
         private readonly object logGate=new object();
         private readonly HashSet<TcpClient> clients=new HashSet<TcpClient>();
@@ -100,13 +103,16 @@ namespace Iowo {
         public readonly NetworkConfig Config;
         private int connectionChecks;
         public int ConnectionChecks {get{return System.Threading.Interlocked.CompareExchange(ref connectionChecks,0,0);}}
+        private int hotspotChecks;
+        public int HotspotChecks {get{return System.Threading.Interlocked.CompareExchange(ref hotspotChecks,0,0);}}
         private int reachabilityChecks;
         public int ReachabilityChecks {get{return System.Threading.Interlocked.CompareExchange(ref reachabilityChecks,0,0);}}
         public static string Token(){var bytes=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(bytes);return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant();}
         public LocalServer(NetworkConfig config,string web,string rootCertificate,DeviceStore devices=null,string remoteRegistry=null) {
-            Devices=devices??new DeviceStore(Path.Combine(Path.GetDirectoryName(rootCertificate),"devices.json"));
+            Devices=devices??new DeviceStore(Path.Combine(Path.GetDirectoryName(rootCertificate),"devices.json"),LanConnection.Mode(config.Mode));
             remoteFile=remoteRegistry??Path.Combine(Path.GetDirectoryName(rootCertificate),"remotes.json");if(File.Exists(remoteFile))try{var saved=new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(File.ReadAllText(remoteFile));foreach(var item in saved)if(RemoteRole(item.Value))remoteTokens[item.Key]=item.Value;}catch(Exception){/* A damaged remote registry requires pairing again. */}
             Config=config;address=IPAddress.Parse(config.Address);webRoot=web;certificatePath=rootCertificate;
+            hotspotGateway=LanConnection.Mode(config.Mode)=="hotspot"?LanConnection.Gateway(config.Address):"";
             foreach(var nic in NetworkInterface.GetAllNetworkInterfaces())foreach(var item in nic.GetIPProperties().UnicastAddresses)
                 if(item.Address.Equals(address)) mask=item.IPv4Mask;
             if(mask==null)throw new InvalidOperationException("The selected phone-network address is no longer assigned. Configure the current connection in Camera settings > Phone connection.");
@@ -155,6 +161,11 @@ namespace Iowo {
                     Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
                 }
                 if(route!="/signal"){
+                    if(route=="/phone.html"&&LanConnection.CameraLinkMode(request[1])!=LanConnection.Mode(Config.Mode)){
+                        string label=Config.Mode=="hotspot"?"Hotspot":Config.Mode=="wifi"?"All Wi-Fi":"LAN";
+                        string page="<!doctype html><meta name='viewport' content='width=device-width'><title>Choose camera connection</title><h1>IOWO Media Studio</h1><p>This bookmark belongs to a different camera memory. Studio is using "+label+".</p><p><a href='"+Config.PhoneUrl()+"'>Open the "+label+" camera page</a></p><p>Pair once for each connection type. To reconnect a saved phone, scan its current Reconnect phone QR from the laptop. The other memories are preserved.</p>";
+                        Respond(stream,200,"text/html; charset=utf-8",Encoding.UTF8.GetBytes(page));return;
+                    }
                     var routes=new Dictionary<string,string>{{"/phone.html","phone.html"},{"/phone.js","phone.js"},{"/phone-audio.js","phone-audio.js"},{"/phone-audio-worklet.js","phone-audio-worklet.js"},{"/framing.js","framing.js"},{"/style.css","style.css"},{"/phone-layout.css","phone-layout.css"},{"/remote.html","remote.html"},{"/remote.js","remote.js"},{"/remote-sermon.js","remote-sermon.js"},{"/remote.css","remote.css"},{"/remote-audio.js","remote-audio.js"},{"/audio-player.js","audio-player.js"},{"/audio-presets.js","audio-presets.js"},{"/audio-fader.js","audio-fader.js"},{"/audio-worklet.js","audio-worklet.js"}};
                     routes["/network-check.html"]="network-check.html";routes["/network-check.js"]="network-check.js";routes["/phone-battery.js"]="phone-battery.js";
                     string filename;if(!routes.TryGetValue(route,out filename)){Respond(stream,404,"text/plain",new byte[0]);return;}
@@ -168,11 +179,11 @@ namespace Iowo {
                     (origin!="https://studio.iowo.local" && origin!="https://"+host))throw new IOException("Invalid WebSocket origin or handshake");
                 string accept;using(var sha=SHA1.Create())accept=Convert.ToBase64String(sha.ComputeHash(Encoding.ASCII.GetBytes(key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
                 byte[] reply=Encoding.ASCII.GetBytes("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "+accept+"\r\n\r\n");stream.Write(reply,0,reply.Length);
-                peer=new Peer(client,stream);var hello=Json.Decode(peer.ReadText());
+                peer=new Peer(client,stream);peer.HotspotHost=LanConnection.IsHotspotHost(Config.Mode,hotspotGateway,((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString());var hello=Json.Decode(peer.ReadText());
                 string role=Json.Text(hello,"role"),token=Json.Text(hello,"token");int camera=0;
                 CameraDevice device=role=="phone"?Devices.FindToken(token):null;
                 if(Json.Text(hello,"type")!="hello")throw new IOException("Pairing required");
-                if(role=="networkProbe"&&origin=="https://"+host){bool ready;lock(gate){ready=studio!=null;}System.Threading.Interlocked.Increment(ref connectionChecks);peer.Send(new{type="networkProbe",ok=true,studioReady=ready});return;}
+                if(role=="networkProbe"&&origin=="https://"+host){bool ready;lock(gate){ready=studio!=null;}System.Threading.Interlocked.Increment(ref connectionChecks);if(peer.HotspotHost)System.Threading.Interlocked.Increment(ref hotspotChecks);peer.Send(new{type="networkProbe",ok=true,studioReady=ready});return;}
                 if(role=="audioListen"){HandleAudioListen(peer,hello,client,origin=="https://studio.iowo.local");return;}
                 if((role=="requestRemote"||role=="remote")&&origin=="https://"+host){HandleRemote(peer,hello,client);return;}
                 if(role=="requestPair" && origin=="https://"+host){
@@ -240,13 +251,14 @@ namespace Iowo {
         public void DisconnectDevice(string id){lock(gate){Peer peer;if(phones.TryGetValue(id,out peer))peer.Close();}}
         private void SendPresence(){Peer op;Peer[] connected;lock(gate){op=studio;connected=phones.Values.ToArray();}
             var snapshot=Devices.Snapshot();
-            if(op!=null)try{op.Send(new{type="presence",cameras=connected.Select(p=>snapshot.Devices.First(d=>d.Id==p.DeviceId).Slot).ToArray(),connectedDevices=connected.Select(p=>p.DeviceId).ToArray(),devices=Devices.PublicDevices()});}catch{op.Close();}
+            if(op!=null)try{op.Send(new{type="presence",cameras=connected.Select(p=>snapshot.Devices.First(d=>d.Id==p.DeviceId).Slot).ToArray(),connectedDevices=connected.Select(p=>p.DeviceId).ToArray(),hotspotHostDevices=connected.Where(p=>p.HotspotHost).Select(p=>p.DeviceId).ToArray(),devices=Devices.PublicDevices()});}catch{op.Close();}
             foreach(var phone in connected)try{var device=snapshot.Devices.First(d=>d.Id==phone.DeviceId);phone.Send(new{type="assignment",camera=device.Slot,deviceId=device.Id,name=device.Name,placement=device.Placement,resolution=device.Resolution,bitrate=device.Bitrate,frameRate=device.FrameRate,facingMode=device.FacingMode});phone.Send(new{type="studio",connected=op!=null});}catch{phone.Close();}
         }
         private static string ReadHeader(Stream stream){var buffer=new List<byte>();int value;while((value=stream.ReadByte())>=0){buffer.Add((byte)value);if(buffer.Count>16384)throw new IOException("Headers too large");int n=buffer.Count;if(n>=4 && buffer[n-4]==13 && buffer[n-3]==10 && buffer[n-2]==13 && buffer[n-1]==10)return Encoding.ASCII.GetString(buffer.ToArray());}throw new EndOfStreamException();}
         private static void Respond(Stream stream,int status,string mime,byte[] data,bool phoneMicrophone=false){var header=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+" "+(status==200?"OK":"Error")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+data.Length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nPermissions-Policy: camera=(self), microphone="+(phoneMicrophone?"(self)":"()")+"\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n");stream.Write(header,0,header.Length);stream.Write(data,0,data.Length);}
         public void Dispose(){stopping=true;tlsListener.Stop();certificateListener.Stop();lock(gate){foreach(var client in clients.ToArray())client.Close();}certificate.Dispose();}
         internal sealed class Peer {
+            public bool HotspotHost;
             public DateTime AudioWindow=DateTime.UtcNow;public int AudioFrames;
             private readonly TcpClient client;private readonly Stream stream;private readonly object sendGate=new object();
             public bool IsStudio;public int Camera;public string DeviceId;

@@ -7,7 +7,7 @@ class PhoneConnectionChecks:Form {
  async Task<bool> Until(string expression){for(int i=0;i<50;i++){if(await browser.CoreWebView2.ExecuteScriptAsync(expression)=="true")return true;await Task.Delay(100);}return false;}
  async Task Run(){try{
  var config=new JavaScriptSerializer().Deserialize<NetworkConfig>(File.ReadAllText(Path.Combine(root,".state","network.json")));
- if(config.Mode!="wifi"||!LanConnection.HasNetwork(config.Address,"wifi"))throw new Exception("The project Wi-Fi configuration is not active.");
+ if((config.Mode!="wifi"&&config.Mode!="hotspot")||!LanConnection.HasNetwork(config.Address,config.Mode))throw new Exception("The project wireless configuration is not active.");
  config.Port=Port(config.Address);do{config.CertificatePort=Port(config.Address);}while(config.CertificatePort==config.Port);
  string temporary=Path.Combine(Path.GetTempPath(),"iowo-wifi-check-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temporary);
  var store=new DeviceStore(Path.Combine(temporary,"devices.json"));server=new LocalServer(config,Path.Combine(root,"web"),Path.Combine(root,".state","root.cer"),store,Path.Combine(temporary,"remotes.json"));server.Start();

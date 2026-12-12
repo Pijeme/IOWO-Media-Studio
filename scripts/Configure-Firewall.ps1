@@ -15,7 +15,7 @@ $sha=[Security.Cryptography.SHA256]::Create()
 try{$key=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($program.ToLowerInvariant())))).Replace('-','').Substring(0,12)}finally{$sha.Dispose()}
 $rulePrefix='IOWO Media Studio '+$key
 $profiles=@('Private')
-if($config.Mode -eq 'wifi' -and $config.AllowPublicWifi){$profiles+= 'Public'}
+if($config.Mode -in @('wifi','hotspot') -and $config.AllowPublicWifi){$profiles+= 'Public'}
 $adapter=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object {@($_.GetIPProperties().UnicastAddresses | Where-Object {$_.Address.ToString() -eq $config.Address}).Count -gt 0})
 if($adapter.Count -ne 1){throw 'The selected local network address is no longer active. Configure the phone network again.'}
 $runtimeRoots=@((Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application'),(Join-Path $env:LOCALAPPDATA 'Microsoft\EdgeWebView\Application'))

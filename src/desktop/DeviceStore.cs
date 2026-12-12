@@ -40,11 +40,20 @@ namespace Iowo {
     }
     internal sealed class DeviceStore {
         public const int Capacity=9;
-        private readonly string path;
+        private readonly string basePath;
+        private string path;
+        public string Profile {get;private set;}
         private readonly object gate=new object();
         private DeviceSettings settings;
-        public DeviceStore(string file){
-            path=file;
+        public DeviceStore(string file,string profile="lan"){
+            basePath=file;LoadProfile(profile);
+        }
+        public bool SelectProfile(string profile){lock(gate){if(Profile==profile)return false;LoadProfile(profile);return true;}}
+        private void LoadProfile(string profile){
+            if(profile!="lan"&&profile!="wifi"&&profile!="hotspot")throw new ArgumentException("Choose LAN, All Wi-Fi or Hotspot camera memory.");
+            string previousPath=path;var previousSettings=settings;
+            path=profile=="lan"?basePath:Path.Combine(Path.GetDirectoryName(basePath),Path.GetFileNameWithoutExtension(basePath)+"-"+profile+Path.GetExtension(basePath));
+            try{
             if(File.Exists(path)){
                 try{settings=Read(path);}catch(Exception first){
                     if(!File.Exists(path+".bak"))throw new IOException("Saved phone settings could not be read; preserve devices.json and restore its backup.",first);
@@ -57,6 +66,8 @@ namespace Iowo {
                 settings=new DeviceSettings{FadeDuration=250,ShortcutsEnabled=true,Devices=Enumerable.Range(1,Capacity).Select(i=>new CameraDevice{Id=Guid.NewGuid().ToString("N"),Token=LocalServer.Token(),Name="Camera "+i,Placement="",Slot=i,Framing="fit",Rotation=0,Paired=false}).ToArray()};
                 Persist(settings);
             }
+            Profile=profile;
+            }catch{path=previousPath;settings=previousSettings;throw;}
         }
         private static DeviceSettings Read(string file){var value=new JavaScriptSerializer().Deserialize<DeviceSettings>(File.ReadAllText(file));Validate(value);return value;}
         private static void Validate(DeviceSettings value){

@@ -166,7 +166,7 @@ async function signal(message){
   if(message.type==='pairRequest'){showPhoneRequest(message);return;}
   if(message.type==='presence'){
     if(message.devices)applyDevices(message.devices);
-    for(const source of sources.values()){const connected=message.connectedDevices?message.connectedDevices.includes(source.id):(message.cameras||[]).includes(source.device.slot);source.connected=connected;if(!connected){source.batteryAt=null;if(source.pc)closePeer(source);}}
+    for(const source of sources.values()){const connected=message.connectedDevices?message.connectedDevices.includes(source.id):(message.cameras||[]).includes(source.device.slot);source.connected=connected;source.hotspotHost=connected&&(message.hotspotHostDevices||[]).includes(source.id);if(!connected){source.batteryAt=null;if(source.pc)closePeer(source);}}
     refreshPairingRows();
     return;
   }
@@ -211,9 +211,10 @@ $('approveRequest').onclick=()=>{if(!activePhoneRequest)return;const slot=Number
 };
 $('rejectRequest').onclick=()=>phoneRequestDialog.close();
 phoneRequestDialog.addEventListener('close',()=>{if(activePhoneRequest)send({type:'rejectPair',requestId:activePhoneRequest.requestId});activePhoneRequest=null;editing(['settingsDialog','pairDialog','lanDialog'].some(key=>$(key).open));nextPhoneRequest();});
-function connect(){if(closed||!config||config.error)return;const n=config.network;const current=new WebSocket(`wss://${n.Address}:${n.Port}/signal`);socket=current;
-  current.onopen=()=>{send({type:'hello',role:'studio',token:config.operatorToken});notice(`${n.Mode==='wifi'?'All Wi-Fi':'LAN'} ${n.Address} · Phone links and camera assignments are remembered.`);};
-  current.onmessage=event=>Promise.resolve().then(()=>signal(JSON.parse(event.data))).catch(error=>notice(error.message,true));
+function connectionLabel(mode){return ({lan:'LAN',wifi:'All Wi-Fi',hotspot:'Hotspot'})[mode]||'LAN';}
+function connect(){if(closed||!config?.network||config.error||socket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(socket.readyState))return;const n=config.network;const current=new WebSocket(`wss://${n.Address}:${n.Port}/signal`);socket=current;
+  current.onopen=()=>{send({type:'hello',role:'studio',token:config.operatorToken});notice(`${connectionLabel(n.Mode)} ${n.Address} · Phone links and camera assignments are remembered.`);};
+  current.onmessage=event=>Promise.resolve().then(()=>{if(socket===current)return signal(JSON.parse(event.data));}).catch(error=>notice(error.message,true));
   current.onclose=()=>{if(socket!==current)return;for(const source of sources.values())closePeer(source);if(!closed){notice('Local connection interrupted. Reconnecting…',true);setTimeout(connect,1500);}};
   current.onerror=()=>notice('Cannot open local HTTPS. Check certificate trust and network setup.',true);
 }
@@ -285,11 +286,12 @@ function syncVirtualCamera(retry=false){
  host.postMessage({type:'camera',command});
 }
 function message(m){
-  if(m.type==='config'){config=m;loadPreferences(m);$('networkInfo').textContent=m.error||`${m.network?.Mode==='wifi'?'All Wi-Fi':'LAN'} ${m.network?.Address} · Saved phones reconnect at this address`;syncVirtualCamera();if(m.error)notice(m.error,true);else connect();}
+  if(m.type==='config'){config=m;loadPreferences(m);$('networkInfo').textContent=m.error||`${connectionLabel(m.network?.Mode)} ${m.network?.Address} · Saved phones reconnect at this address`;syncVirtualCamera();if(m.error)notice(m.error,true);else connect();}
   else if(m.type==='suiteData'){if(virtualCameraMode===null){const mode=(m.settings||[]).find(s=>s.id==='operatingMode')?.value;setVirtualCameraMode(mode);}}
   else if(m.type==='devices'){loadPreferences(m);renderSettings();}
+  else if(m.type==='cameraProfileChanged'){const previousSocket=socket;socket=null;previousSocket?.close();config={...(config||{}),network:null,error:'Prepare the selected connection to use its camera memory.'};for(const source of sources.values())closePeer(source);phoneRequests.length=0;activePhoneRequest=null;if(phoneRequestDialog.open)phoneRequestDialog.close();if($('pairDialog').open)$('pairDialog').close();settingsDirty=false;loadPreferences(m);renderSettings();$('networkInfo').textContent=connectionLabel(m.profileMode)+' camera memory';$('settingsStatus').textContent=connectionLabel(m.profileMode)+' - '+devices.filter(d=>d.paired).length+' saved phones';}
   else if(m.type==='pairingBlocked'){$('lanTitle').textContent=m.lanMissing?'LAN connection required':'Phone network needs attention';$('lanMessage').textContent=m.message;editing(true);if(!$('lanDialog').open)$('lanDialog').showModal();}
-  else if(m.type==='networkReady'){if(config?.error&&$('noticeText').textContent===config.error)$('notice').hidden=true;config={...(config||{}),error:'',network:m.network,operatorToken:m.operatorToken};$('networkInfo').textContent=`${m.network.Mode==='wifi'?'All Wi-Fi':'LAN'} ${m.network.Address} · Saved phones reconnect at this address`;const previousSocket=socket;socket=null;previousSocket?.close();connect();}
+  else if(m.type==='networkReady'){if(config?.error&&$('noticeText').textContent===config.error)$('notice').hidden=true;config={...(config||{}),error:'',network:m.network,operatorToken:m.operatorToken};$('networkInfo').textContent=`${connectionLabel(m.network.Mode)} ${m.network.Address} · Saved phones reconnect at this address`;const previousSocket=socket;socket=null;previousSocket?.close();connect();}
   else if(m.type==='pairingReady')showPairing(m);
   else if(m.type==='frameAck')frameBusy=false;
   else if(m.type==='switch'){if(!window.iowoSuite?.shortcut(m.camera))selectTarget(m.camera);}
@@ -339,5 +341,5 @@ $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($(
 for(const command of ['start','stop'])$(command+'Camera').onclick=()=>syncVirtualCamera(true);
 $('startLed').onclick=()=>host.postMessage({type:'ledStart',display:$('ledDisplay').value});$('stopLed').onclick=()=>host.postMessage({type:'ledStop'});$('ledDisplay').onfocus=()=>host.postMessage({type:'ledRefresh'});
 setInterval(()=>send({type:'ping'}),10000);setInterval(readStats,1000);setInterval(()=>{if(!demo)for(const slot of slots)displaySource(slot);},1000);window.addEventListener('beforeunload',()=>{closed=true;socket?.close();});
-window.iowoTest={select,selectTarget,toggleDemo,render,switcher,canvas,ledCanvas,outputBuffersReady:()=>!!shared&&!!ledShared,applyDevices,devices:()=>devices.map(d=>({...d})),pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight,fps:s.networkFps||0}:null}))};
+window.iowoTest={select,selectTarget,toggleDemo,render,switcher,canvas,ledCanvas,outputBuffersReady:()=>!!shared&&!!ledShared,applyDevices,devices:()=>devices.map(d=>({...d})),cameraSettingsDirty:()=>settingsDirty,pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,hotspotHost:!!s.hotspotHost,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight,fps:s.networkFps||0}:null}))};
 paintStandby(ctx);backgroundContext.drawImage(canvas,0,0);requestAnimationFrame(loop);host.postMessage({type:'ready'});

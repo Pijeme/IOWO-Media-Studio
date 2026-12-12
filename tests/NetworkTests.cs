@@ -13,8 +13,9 @@ using Microsoft.Web.WebView2.WinForms;
 using Iowo;
 internal static class NetworkTests {
     private static int cameraCount;
-    private static bool loopback;
-    [STAThread] private static int Main(string[] args){cameraCount=args.Contains("--two")?2:9;loopback=args.Contains("--loopback");Application.EnableVisualStyles();Application.Run(new TestForm());return Environment.ExitCode;}
+    private static bool loopback,hotspotTest;
+    private static string configFile;
+    [STAThread] private static int Main(string[] args){ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;cameraCount=args.Contains("--two")?2:9;loopback=args.Contains("--loopback");hotspotTest=args.Contains("--hotspot");int index=Array.IndexOf(args,"--config");if(index>=0&&index+1<args.Length)configFile=Path.GetFullPath(args[index+1]);Application.EnableVisualStyles();Application.Run(new TestForm());return Environment.ExitCode;}
     private sealed class TestForm : Form {
         private readonly string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,".."));
         private readonly WebView2 studio=new WebView2();private readonly List<WebView2> phones=new List<WebView2>();
@@ -36,10 +37,12 @@ internal static class NetworkTests {
             server.Log+=message=>{Interlocked.Increment(ref logFailures);AppLog.Write(Path.Combine(root,".state","network-test.log"),message);throw new IOException("Intentional failing diagnostic subscriber");};server.Start();
         }
         private async Task Run(){try{
-            config=new JavaScriptSerializer().Deserialize<NetworkConfig>(File.ReadAllText(Path.Combine(root,".state","network.json")));
+            config=new JavaScriptSerializer().Deserialize<NetworkConfig>(File.ReadAllText(configFile??Path.Combine(root,".state","network.json")));
+            if(hotspotTest){config.Mode="hotspot";Console.WriteLine("Synthetic hotspot mode on current laptop adapter; configuration file unchanged. Physical hotspot traversal is not tested.");}
             if(loopback){config.Address="127.0.0.1";config.Pfx=Path.Combine(root,".state","test-loopback.pfx");}
             var a=new TcpListener(IPAddress.Parse(config.Address),0);var b=new TcpListener(IPAddress.Parse(config.Address),0);a.Start();b.Start();config.Port=((IPEndPoint)a.LocalEndpoint).Port;config.CertificatePort=((IPEndPoint)b.LocalEndpoint).Port;a.Stop();b.Stop();
             storePath=Path.Combine(root,".state","network-test-minimal-"+cameraCount+"-devices.json");StartServer();
+            if(hotspotTest){var request=(HttpWebRequest)WebRequest.Create("https://"+config.Address+":"+config.Port+"/phone.html");request.Proxy=null;request.Timeout=5000;using(var response=request.GetResponse())using(var reader=new StreamReader(response.GetResponseStream())){string body=reader.ReadToEnd();if(!body.Contains("different camera memory")||!body.Contains("?connection=hotspot")||body.Contains("phone.js"))throw new Exception("Old camera bookmark was allowed to replace a different profile identity.");}Console.WriteLine("Old LAN bookmark directs to Hotspot memory without loading its pairing script: PASS.");}
             var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","network-test-webview-v2"),new CoreWebView2EnvironmentOptions("--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
             await studio.EnsureCoreWebView2Async(environment);
             for(int i=0;i<phones.Count;i++){
@@ -56,7 +59,7 @@ internal static class NetworkTests {
                     studio.CoreWebView2.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
                     var saved=store.Snapshot();studio.CoreWebView2.PostWebMessageAsJson(Json.Encode(new{type="config",error="",network=new{Address=config.Address,Port=config.Port,CertificatePort=config.CertificatePort},operatorToken=server.OperatorToken,phoneTokens=server.PhoneTokens,devices=store.PublicDevices(),fadeDuration=saved.FadeDuration,shortcutsEnabled=false,installed=false}));
                     if(!started){started=true;await Task.Delay(500);
-                        for(int i=0;i<cameraCount;i++){var device=saved.Devices.OrderBy(d=>d.Slot).ElementAt(i);phones[i].Source=new Uri("https://"+config.Address+":"+config.Port+"/phone.html#camera="+device.Slot+"&device="+device.Id+"&token="+device.Token);}
+                        for(int i=0;i<cameraCount;i++){var device=saved.Devices.OrderBy(d=>d.Slot).ElementAt(i);phones[i].Source=new Uri(config.PhoneUrl(device));}
                         await Monitor();
                     }
                 }else if(type=="saveCapture"){
@@ -177,41 +180,43 @@ internal static class NetworkTests {
             await studio.CoreWebView2.ExecuteScriptAsync("iowoTest.select("+cameraCount+")");await Task.Delay(500);
             var changed=store.Snapshot();changed.Devices.First(d=>d.Slot==1).Slot=cameraCount;changed.Devices.First(d=>d.Id==lastId).Slot=1;store.Update(changed.Devices,250,false);server.RefreshDevices();await Task.Delay(1000);
             if(await studio.CoreWebView2.ExecuteScriptAsync("iowoTest.switcher.active")!="1")throw new Exception("On-air phone did not keep its identity during reassignment.");
+            await phones[0].CoreWebView2.ExecuteScriptAsync("signalActivity=performance.now()-36000;iowoPhoneTest.checkConnection()");await Task.Delay(1800);
+            if(!await WaitConnected("Stalled signalling recovery"))throw new Exception("Phone did not reconnect after a stalled signalling connection.");Console.WriteLine("Stalled local connection closes and reconnects without new approval: PASS.");
             var before=store.PhoneTokens;server.Dispose();await Task.Delay(300);StartServer();
             if(!before.SequenceEqual(store.PhoneTokens))throw new Exception("Saved phone tokens changed after restart.");
             studio.CoreWebView2.Reload();
             if(!await WaitConnected("Same phone pages after server restart"))throw new Exception("Remembered phone pages did not automatically reconnect.");
             await studio.CoreWebView2.ExecuteScriptAsync("iowoTest.select("+cameraCount+")");await Task.Delay(500);
             string oldToken=store.Snapshot().Devices.First(d=>d.Slot==2).Token;
-            await phones[0].CoreWebView2.ExecuteScriptAsync("localStorage.removeItem('iowo.pairing.v1')");
-            phones[0].Source=new Uri("https://"+config.Address+":"+config.Port+"/phone.html");
+            await phones[0].CoreWebView2.ExecuteScriptAsync("localStorage.removeItem(iowoPhoneTest.identityKey)");
+            phones[0].Source=new Uri(config.PhoneUrl());
             bool requestSeen=false;for(int i=0;i<40;i++){await Task.Delay(250);if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('phoneRequestDialog').open")=="true"){requestSeen=true;break;}}
             if(!requestSeen)throw new Exception("Shared link did not request approval.");
             await studio.CoreWebView2.ExecuteScriptAsync("window.confirm=()=>true;document.getElementById('requestCamera').value='2';document.getElementById('approveRequest').click()");
-            bool approved=false;for(int i=0;i<40;i++){await Task.Delay(250);if(await phones[0].CoreWebView2.ExecuteScriptAsync("(()=>{const p=JSON.parse(localStorage.getItem('iowo.pairing.v1')||'{}');return !!p.token&&p.camera===2})()")=="true"){approved=true;break;}}
+            bool approved=false;for(int i=0;i<40;i++){await Task.Delay(250);if(await phones[0].CoreWebView2.ExecuteScriptAsync("(()=>{const p=JSON.parse(localStorage.getItem(iowoPhoneTest.identityKey)||'{}');return !!p.token&&p.camera===2})()")=="true"){approved=true;break;}}
             if(!approved||store.Snapshot().Devices.First(d=>d.Slot==2).Token==oldToken)throw new Exception("Phone identity was not saved after replacing a camera.");
             await phones[0].CoreWebView2.ExecuteScriptAsync("document.getElementById('startPhone').click()");
             if(!await WaitConnected("Shared phone connection"))throw new Exception("Phone failed to connect after approval.");
-            phones[0].Source=new Uri("https://"+config.Address+":"+config.Port+"/phone.html");
+            phones[0].Source=new Uri(config.PhoneUrl());
             if(!await WaitConnected("Shared link reopened"))throw new Exception("Phone did not reconnect through shared link.");
             if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('phoneRequestDialog').open")=="true")throw new Exception("Recognized phone requested approval again.");
             Console.WriteLine("Shared link approval, replacement, saved identity and reconnect: PASS");
             if(cameraCount==2){
-                await phones[1].CoreWebView2.ExecuteScriptAsync("localStorage.removeItem('iowo.pairing.v1')");
-                phones[1].Source=new Uri("https://"+config.Address+":"+config.Port+"/phone.html");
+                await phones[1].CoreWebView2.ExecuteScriptAsync("localStorage.removeItem(iowoPhoneTest.identityKey)");
+                phones[1].Source=new Uri(config.PhoneUrl());
                 bool secondRequest=false;for(int i=0;i<40;i++){await Task.Delay(250);if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('phoneRequestDialog').open")=="true"){secondRequest=true;break;}}
                 if(!secondRequest)throw new Exception("Second phone did not request approval.");
                 await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('requestCamera').value='1';document.getElementById('approveRequest').click()");
-                bool secondApproved=false;for(int i=0;i<40;i++){await Task.Delay(250);if(await phones[1].CoreWebView2.ExecuteScriptAsync("(()=>{const p=JSON.parse(localStorage.getItem('iowo.pairing.v1')||'{}');return !!p.token&&p.camera===1})()")=="true"){secondApproved=true;break;}}
+                bool secondApproved=false;for(int i=0;i<40;i++){await Task.Delay(250);if(await phones[1].CoreWebView2.ExecuteScriptAsync("(()=>{const p=JSON.parse(localStorage.getItem(iowoPhoneTest.identityKey)||'{}');return !!p.token&&p.camera===1})()")=="true"){secondApproved=true;break;}}
                 if(!secondApproved)throw new Exception("Second phone did not receive its own identity.");
                 await phones[1].CoreWebView2.ExecuteScriptAsync("document.getElementById('startPhone').click()");
                 if(!await WaitConnected("Two shared-link phones"))throw new Exception("Both shared-link phones did not connect.");
-                phones[0].Source=new Uri("https://"+config.Address+":"+config.Port+"/phone.html");phones[1].Source=new Uri("https://"+config.Address+":"+config.Port+"/phone.html");await Task.Delay(1500);
+                phones[0].Source=new Uri(config.PhoneUrl());phones[1].Source=new Uri(config.PhoneUrl());await Task.Delay(1500);
                 if(!await WaitConnected("Both shared links reopened"))throw new Exception("Both identities did not reconnect separately.");
                 if(await studio.CoreWebView2.ExecuteScriptAsync("document.getElementById('phoneRequestDialog').open")=="true")throw new Exception("Recognized phones requested another approval.");
                 Console.WriteLine("Two independent browser identities reconnect using one shared URL: PASS");
             }
-            var credentials=store.PhoneTokens;var identities=new List<string>();foreach(var phone in phones)identities.Add(new JavaScriptSerializer().Deserialize<string>(await phone.CoreWebView2.ExecuteScriptAsync("JSON.parse(localStorage.getItem('iowo.pairing.v1')).deviceId")));
+            var credentials=store.PhoneTokens;var identities=new List<string>();foreach(var phone in phones)identities.Add(new JavaScriptSerializer().Deserialize<string>(await phone.CoreWebView2.ExecuteScriptAsync("JSON.parse(localStorage.getItem(iowoPhoneTest.identityKey)).deviceId")));
             server.Dispose();var nextListener=new TcpListener(IPAddress.Parse(config.Address),0);nextListener.Start();config.Port=((IPEndPoint)nextListener.LocalEndpoint).Port;nextListener.Stop();StartServer();studio.CoreWebView2.Reload();await Task.Delay(700);
             for(int i=0;i<phones.Count;i++)phones[i].Source=new Uri(config.PhoneUrl(store.FindId(identities[i])));
             if(!await WaitConnected("Saved-phone QR at a different browser origin"))throw new Exception("Saved-phone reconnection failed after the address/port changed.");

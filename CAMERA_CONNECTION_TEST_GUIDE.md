@@ -1,6 +1,6 @@
 ﻿# Camera connection guide
 
-LAN + router Wi-Fi remains the recommended setup. All Wi-Fi is available for compatible trusted networks. Phone Hotspot is marked Planned and is not enabled in version 0.2.3.
+LAN + router Wi-Fi remains the recommended setup. Version 0.2.4 enables All Wi-Fi and Phone Hotspot for compatible trusted networks. See [HOTSPOT_TEST_GUIDE.md](HOTSPOT_TEST_GUIDE.md) before testing your phones.
 
 ## Choose a connection
 
@@ -8,6 +8,7 @@ Open Settings > Camera settings. The connection controls appear above the camera
 
 - **LAN (Recommended):** connect the laptop by Ethernet cable; connect phones to the same router's Wi-Fi.
 - **All Wi-Fi:** connect the laptop and camera phones to the same router's Wi-Fi, outside guest Wi-Fi.
+- **Hotspot:** join the phone's hotspot in Windows first, then select Hotspot. Pair once for this connection type, then reconnect saved cameras using their current laptop links. Test the hotspot phone and other phones before broadcasting.
 - **Share Wi-Fi:** show a joining QR for the selected wireless adapter. With LAN, choose the router's Wi-Fi once; Studio remembers the Windows profile identifier. Ethernet alone cannot identify a router's Wi-Fi password.
 - **Help:** connection checks, laptop repair, Safari/Chrome instructions, router guidance, advanced setup, battery information and a diagnostic report.
 
@@ -23,7 +24,9 @@ Use **Pair phone** for a new camera, scan the QR and approve its camera number o
 
 The instructions can be hidden with Don't show again and reopened with Phone instructions. If camera access remains blocked, use Help > Advanced connection setup for the local certificate trust fallback. HTTPS remains enabled internally.
 
-For an existing camera, use **Reconnect phone** and scan its current QR. This restores the saved device identity and camera number after a LAN/Wi-Fi address change. Do not reset working camera links just to change connection methods. Settings updates Remembered status immediately without discarding unsaved edits.
+Each connection type has its own camera memory. Existing legacy assignments remain in LAN; All Wi-Fi and Hotspot start with zero saved phones until paired for that type. Switching back restores that type's saved cameras, names and capture settings. Resetting a phone in one memory does not reset the other memories. The selected memory is retained on restart, including when its adapter is unavailable. Switching types closes the previous camera connections and protects unsaved settings with a confirmation.
+
+For a camera already saved in the selected type, use **Reconnect phone** and scan its current QR. This restores its identity after that type's laptop address changes. Pair once separately for each connection type you use. The browser stores LAN, Wi-Fi and Hotspot identities separately even when their laptop address is identical. Do not reset working camera links just to change connection methods. Settings updates Remembered status immediately without discarding unsaved edits.
 
 ## Router restrictions
 
@@ -45,5 +48,6 @@ Build with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build.ps
 - `build/SongStudioIntegration.exe --phone-network`: isolated camera UI, automatic configuration requests, sharing, repair, diagnostic redaction and compact layout; no real network changes or clipboard writes.
 - `build/PhoneConnectionChecks.exe`: local HTTP/HTTPS, signalling and a synthetic camera against a configured project Wi-Fi server.
 - `build/NetworkTests.exe --two`: two synthetic phones, camera streaming, pairing/restart, battery reporting and reconnection across browser origins.
+- `build/NetworkTests.exe --two --hotspot`: exercise hotspot server mode with two synthetic phones on the current adapter, without changing the saved network configuration. This does not simulate a physical hotspot's routing restrictions.
 
-Same-laptop tests do not replace testing physical phones through a router. All Wi-Fi was also confirmed with the user's iPhone/Oppo after disabling router AP Isolation. Hotspot compatibility remains to be tested separately.
+Same-laptop tests do not replace testing physical phones. All Wi-Fi was confirmed with the user's iPhone/Oppo after disabling router AP Isolation. A physical TECNO hotspot setup supported three camera feeds in a short live observation. The user confirmed both Wi-Fi and Hotspot working; this does not establish compatibility with every phone or service-length reliability.
