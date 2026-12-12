@@ -12,7 +12,7 @@ Open Settings > Camera settings. The connection controls appear above the camera
 - **Share Wi-Fi:** show a joining QR for the selected wireless adapter. With LAN, choose the router's Wi-Fi once; Studio remembers the Windows profile identifier. Ethernet alone cannot identify a router's Wi-Fi password.
 - **Help:** connection checks, laptop repair, Safari/Chrome instructions, router guidance, advanced setup, battery information and a diagnostic report.
 
-Studio prepares a changed connection automatically and reuses a valid setup. Windows may request administrator approval for local firewall setup. If cameras are live, Studio asks before preparing a connection that would interrupt them. A short instruction beside Save settings explains the selected connection.
+Studio prepares a changed connection automatically. The refreshed 0.2.4 installer verifies and reuses existing local firewall permissions before requesting administrator approval; preparing another connection retains valid rules for previous connections. A new address, changed WebView runtime, or missing/changed permissions can still require approval. If cameras are live, Studio asks before preparing a connection that would interrupt them. A short instruction beside Save settings explains the selected connection.
 
 ## Pair or reconnect a phone
 

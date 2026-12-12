@@ -2,6 +2,8 @@
 
 This update adds phone hotspot camera support and independent saved camera memories for each connection type.
 
+Refreshed installer, 12 December 2026: valid local firewall permissions are now checked and reused before requesting administrator access. Switching connection types retains the other saved connections' rules instead of deleting them. New addresses, changed runtimes or missing/changed rules can still require Windows approval. The version remains 0.2.4; users already on 0.2.4 must run the refreshed installer manually to receive this fix.
+
 - Choose LAN, All Wi-Fi or Phone Hotspot in Camera settings. LAN remains the recommended setup.
 - Each connection type keeps its own paired phones, names, camera numbers and capture settings. Existing camera records are preserved in LAN. All Wi-Fi and Hotspot start empty until you pair phones for those types. Switching back restores the selected type's records.
 - Phone browser pairing memories are separate for each connection type. Old bookmarks direct you to the currently selected type without replacing another type's saved identity. Use the current Reconnect phone QR for an existing assignment.

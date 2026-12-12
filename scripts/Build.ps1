@@ -96,5 +96,18 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Facebook statistics test compilation failed.'}
     & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:build\AppUpdateTests.exe /r:System.Web.Extensions.dll tests\AppUpdateTests.cs src\desktop\AppUpdates.cs
     if($LASTEXITCODE -ne 0){throw 'App update tests failed to compile.'}
+    if($Staged){
+        # Keep the closed project copy aligned with the compiled version while
+        # preserving a running copy and retaining the separate release artifact.
+        $projectExe=Join-Path $projectRoot 'build\IOWOLiveStudio.exe'
+        $running=@(Get-Process IOWOLiveStudio -ErrorAction SilentlyContinue | Where-Object {!$_.Path -or [String]::Equals($_.Path,$projectExe,[StringComparison]::OrdinalIgnoreCase)})
+        if(!$running.Count){
+            try{
+                if(Test-Path -LiteralPath $projectExe){Copy-Item -LiteralPath $projectExe -Destination ($projectExe+'.previous') -Force}
+                Copy-Item -LiteralPath (Join-Path $projectRoot 'build\IOWOLiveStudio.next.exe') -Destination $projectExe -Force
+                Write-Output ('Project copy synchronized to '+[Diagnostics.FileVersionInfo]::GetVersionInfo($projectExe).FileVersion.Trim()+'.')
+            }catch [IO.IOException]{Write-Warning 'The project copy became busy. The staged build is ready; the running application was preserved.'}
+        }else{Write-Output 'The project copy is running. Its executable was preserved; the new version is staged.'}
+    }
     Write-Output ('Build complete: '+$(if($Staged){'build\IOWOLiveStudio.next.exe'}else{'build\IOWOLiveStudio.exe'}))
 }finally{Pop-Location}
