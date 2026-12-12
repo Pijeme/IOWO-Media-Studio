@@ -10,10 +10,10 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-[assembly:System.Reflection.AssemblyVersion("0.2.4.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.4.0")]
+[assembly:System.Reflection.AssemblyVersion("0.2.5.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.5.0")]
 namespace Iowo {
-    internal static class AppVersion { public const string Current="0.2.4"; }
+    internal static class AppVersion { public const string Current="0.2.5"; }
     internal sealed class AppUpdateRelease {
         public string version,tag,url,releaseUrl,notes,sha256;
         public long size;
