@@ -134,6 +134,23 @@ namespace Iowo {
             }catch(Exception error){if(server!=null)server.Dispose();server=null;networkError=error.Message;}
         }
         private bool networkSetupRunning;
+        private bool virtualCameraInstallRunning;
+        private async Task InstallVirtualCamera(){
+            if(virtualCameraInstallRunning)return;
+            if(isolatedRuntime||smoke||songScreenshot){Post(new{type="virtualCameraInstallResult",ok=false,busy=false,message="Virtual camera installation is disabled in isolated test mode."});return;}
+            if(WindowsBuild()<22000){Post(new{type="virtualCameraInstallResult",ok=false,busy=false,message="The current virtual camera requires Windows 11."});return;}
+            string script=Path.Combine(root,"scripts","Install-Camera.ps1");
+            if(!File.Exists(script)){Post(new{type="virtualCameraInstallResult",ok=false,busy=false,message="Camera installation script is missing. Reinstall the official Studio update."});return;}
+            virtualCameraInstallRunning=true;
+            Post(new{type="virtualCameraInstallResult",busy=true,message="Installing IOWO Virtual Camera. Approve the Windows administrator prompt."});
+            try{
+                var info=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+script+"\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardError=true};
+                var result=await Task.Run(()=>{using(var process=Process.Start(info)){var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();process.WaitForExit();Task.WaitAll(output,error);return Tuple.Create(process.ExitCode,output.Result,error.Result);}});
+                if(result.Item1!=0)throw new IOException("Camera installation failed or administrator approval was cancelled. "+result.Item3.Trim()+" See .state\\install.log in the Studio installation folder.");
+                Post(new{type="virtualCameraInstallResult",ok=true,busy=false,message="Camera component installed and media source checked. Close and reopen Studio in Full Media Studio mode, then reopen your broadcasting browser. No LAN connection is required."});
+            }catch(Exception error){Post(new{type="virtualCameraInstallResult",ok=false,busy=false,message=error.Message});}
+            finally{virtualCameraInstallRunning=false;}
+        }
         private Action<string> copyPhoneDiagnostic=Clipboard.SetText;
         private void CopyPhoneDiagnostic(Dictionary<string,object> message){
             var report=message.ContainsKey("report")?message["report"] as Dictionary<string,object>:null;if(report==null)throw new ArgumentException("Run the connection check first.");
@@ -306,6 +323,8 @@ namespace Iowo {
                     if(networkSetupRunning)throw new IOException("Wait for connection setup to finish before switching camera memory.");SelectCameraProfile(Json.Text(message,"mode"));
                 }else if(type=="phoneNetworkInspect"){
                     if(!networkSetupRunning)PreparePhoneNetwork();PostPhoneNetwork();
+                }else if(type=="virtualCameraInstall"){
+                    await InstallVirtualCamera();
                 }else if(type=="phoneDiagnosticsCopy"){
                     CopyPhoneDiagnostic(message);
                 }else if(type=="phoneRouterOpen"){

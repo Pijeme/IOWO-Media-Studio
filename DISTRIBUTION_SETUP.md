@@ -27,6 +27,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Package-SetupExe.ps1 -Package
 ```
 The wrapper verifies the release manifest and creates `build\distribution\IOWO-Media-Studio-Setup.exe`. Use `-OutputDirectory` to create a new build without overwriting an older installer. The wrapper always takes the current `Install.ps1`, `Install-Core.ps1`, shared `WebView2.ps1` helper and `Setup.iss` from the repository, even when reusing an existing verified release ZIP. It shows extraction progress, then opens the graphical installer as the current Windows user and checks its exit code. Do not run the wrapper as administrator; individual driver/network tasks request elevation themselves. The graphical installer owns installation success, shortcuts and preserved workspaces; the wrapper is not an independent uninstaller. The EXE is unsigned. WebView2 and optional VB-CABLE are not bundled by default.
 
+## Virtual camera installation from Studio
+
+On Windows 11, open Settings > Camera settings > Help > Install Virtual Camera. Finish any broadcast first and approve Windows administrator access. This runs the existing camera-only installation script without configuring LAN, Wi-Fi, firewall or audio. When it succeeds, close and reopen Studio in Full Media Studio mode to initialize its machine-wide frame mailbox, then reopen the broadcasting browser. A failure or cancelled elevation is shown in Help; camera setup details are in `.state/install.log`. Windows 10 remains unsupported for this virtual webcam. The button does not claim that the camera is enumerated by the browser until it has actually been started and checked.
+
 ## Publishing in-app updates
 
 Use `Package-Release.ps1 -UpdateOnly` for public update releases. These packages
