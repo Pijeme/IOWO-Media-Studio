@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Diagnostics;
+using System.Linq;
+using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Threading.Tasks;
@@ -23,17 +25,17 @@ namespace Iowo {
             var target=Rectangle.Intersect(area,Rectangle.FromLTRB((int)Math.Round(r.Left*area.Width),(int)Math.Round(r.Top*area.Height),(int)Math.Round(r.Right*area.Width),(int)Math.Round(r.Bottom*area.Height)));
             bool visible=facebookBrowserWanted&&!editingSettings&&target.Width>=120&&target.Height>=80;
             if(visible){facebookBrowser.Bounds=target;facebookBrowser.BringToFront();}
-            facebookBrowser.Visible=visible;
+            if(!visible&&DateTime.UtcNow<facebookMirrorUntil){facebookBrowser.Visible=true;facebookBrowser.SendToBack();}else facebookBrowser.Visible=visible;
         }
-        private void CloseFacebookBrowser(){facebookBrowserGeneration++;facebookBrowserWanted=false;facebookBrowserOpening=false;var view=facebookBrowser;facebookBrowser=null;if(view!=null){Controls.Remove(view);view.Dispose();}facebookBrowserFocused=false;if(!closing){ConfigureShortcuts(!editingSettings&&devices.Snapshot().ShortcutsEnabled);FacebookBrowserStatus("closed","Built-in browser unloaded. External Chrome is still available.");}}
+        private void CloseFacebookBrowser(){StopBrowserReturnAudio();facebookRemoteController=null;facebookBrowserGeneration++;facebookBrowserWanted=false;facebookBrowserOpening=false;var view=facebookBrowser;facebookBrowser=null;if(view!=null){Controls.Remove(view);view.Dispose();}facebookBrowserFocused=false;if(!closing){ConfigureShortcuts(!editingSettings&&devices.Snapshot().ShortcutsEnabled);FacebookBrowserStatus("closed","Built-in browser unloaded. External Chrome is still available.");}}
         private async Task OpenFacebookBrowser(){
             if(facebookBrowserOpening)return;
             if(facebookBrowser!=null){LayoutFacebookBrowser();FacebookBrowserStatus("ready","Facebook Live Producer is open. Switching Studio tabs does not close it.");return;}
             facebookBrowserOpening=true;int generation=++facebookBrowserGeneration;FacebookBrowserStatus("opening","Starting isolated Chromium browser…");
             try{
-                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","facebook-webview-profile"),new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding"));
+                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,".state","facebook-webview-profile"),new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion"));
                 if(closing||generation!=facebookBrowserGeneration)return;
-                var view=new WebView2{Visible=false,TabStop=true};facebookBrowser=view;Controls.Add(view);view.BringToFront();
+                var view=new WebView2{Visible=false,TabStop=true,Bounds=new Rectangle(0,0,960,540)};facebookBrowser=view;Controls.Add(view);view.BringToFront();
                 view.Enter+=(s,e)=>{facebookBrowserFocused=true;ConfigureShortcuts(false);};
                 view.Leave+=(s,e)=>{facebookBrowserFocused=false;if(!closing)ConfigureShortcuts(!editingSettings&&devices.Snapshot().ShortcutsEnabled);};
                 await view.EnsureCoreWebView2Async(env);
@@ -58,6 +60,7 @@ namespace Iowo {
         }
         private async Task<bool> HandleFacebookBrowserMessage(Dictionary<string,object> message){
             string type=Json.Text(message,"type");
+            if(type=="facebookRemote"){await HandleFacebookRemote(message);return true;}
             if(type=="facebookBrowserOpen"){await OpenFacebookBrowser();return true;}
             if(type=="facebookBrowserChrome"){OpenFacebookChrome();return true;}
             if(type=="facebookBrowserDefault"){Process.Start(new ProcessStartInfo(FacebookProducerUrl){UseShellExecute=true});return true;}
