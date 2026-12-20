@@ -49,6 +49,7 @@ internal sealed class SongStudioIntegration : Form {
             app.ClientSize=new System.Drawing.Size(1200,760);await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('settingsButton').click();document.getElementById('tab-cameras').click()");using(var image=File.Create(Path.Combine(root,"build","camera-settings-layout.png")))await web.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,image);await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('shareWifi').click()");await Task.Delay(150);using(var image=File.Create(Path.Combine(root,"build","share-wifi-layout.png")))await web.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,image);app.Close();Close();Environment.ExitCode=0;return;
         }
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--media-workspace")>=0){await CheckMediaWorkspace();app.Close();Close();Environment.ExitCode=0;return;}
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"--media-imports")>=0){await CheckMediaFolderImports();app.Close();Close();Environment.ExitCode=0;return;}
         await CheckFacebookDashboard();
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--audio-only")>=0){await web.CoreWebView2.ExecuteScriptAsync(File.ReadAllText(Path.Combine(root,"tests","audio-feature-checks.js")));for(int i=0;i<300;i++){if(await web.CoreWebView2.ExecuteScriptAsync("audioFeatureChecks.done")=="true")break;await Task.Delay(100);}string report=await web.CoreWebView2.ExecuteScriptAsync("audioFeatureChecks");Console.WriteLine(report);if(await web.CoreWebView2.ExecuteScriptAsync("audioFeatureChecks.ok")!="true")throw new Exception("Audio integration failed: "+report);var persistedAudio=(AudioEngine)typeof(StudioForm).GetField("audioEngine",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(app);var persistedMix=await persistedAudio.OnOwner(()=>persistedAudio.Workspace.working.mix);if(persistedMix.channels[0].name!="Pastor integration"||persistedMix.channels[0].icon!="MIC"||persistedMix.channels[0].eq.midDb!=-2||persistedMix.channels[0].eq.mid2Db!=2||!persistedMix.channels[0].eq.highPass)throw new Exception("UI audio edits did not reach persistent native parameters.");Console.WriteLine("Channel name, icon and repeated EQ edits persist in the authoritative native mixer: PASS");string approvedProbe=Path.Combine(root,"build","zoom-l20-asio-capabilities.json");if(File.Exists(approvedProbe)){var audio=(AudioEngine)typeof(StudioForm).GetField("audioEngine",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(app);await audio.OnOwner(()=>{audio.CacheCapabilities("asio:ZOOM L-20 ASIO Driver",new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(File.ReadAllText(approvedProbe)));return true;});await web.CoreWebView2.ExecuteScriptAsync("iowoLiveStudio.send('audioSelect',{device:'asio:ZOOM L-20 ASIO Driver',mode:'multitrack'})");if(!await WaitFor(async()=>await web.CoreWebView2.ExecuteScriptAsync("iowoLiveStudio.state().profile.device==='asio:ZOOM L-20 ASIO Driver'&&iowoLiveStudio.state().profile.mix.channels.length===22")=="true"))throw new Exception("Approved L-20 metadata did not render without capture: "+await web.CoreWebView2.ExecuteScriptAsync("({device:iowoLiveStudio.state().profile.device,count:iowoLiveStudio.state().profile.mix.channels.length,trace:window.audioTrace,errors:window.audioErrors,sequence:iowoLiveStudio.state().sequence,clientRevision:iowoLiveStudio.state().clientRevision,status:document.getElementById(\"liveNotice\").textContent})")+" Native: "+new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(await audio.OnOwner(()=>new{device=audio.Workspace.working.device,count=audio.Workspace.working.mix.channels.Length})));Console.WriteLine("Cached actual L-20 metadata loads 22 inputs without initializing hardware: PASS");}using(var picture=File.Create(Path.Combine(root,"build","live-audio-workspace.png")))await web.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,picture);app.Close();Close();Environment.ExitCode=0;return;}
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--slides-only")>=0){
@@ -696,7 +697,7 @@ foreach(var size in new[]{new System.Drawing.Size(568,320),new System.Drawing.Si
     }
     private async Task CheckMediaWorkspace(){
         var json=new System.Web.Script.Serialization.JavaScriptSerializer();
-        string cache=Path.Combine(root,"build","musical-playback"),destination=Path.Combine(sandbox,".state","render","media");
+        string cache=Path.Combine(root,"build","musical-playback-028"),destination=Path.Combine(sandbox,".state","render","media");
         Directory.CreateDirectory(destination);
         foreach(string file in Directory.GetFiles(cache))File.Copy(file,Path.Combine(destination,Path.GetFileName(file)),true);
         var media=json.Deserialize<System.Collections.Generic.List<System.Collections.Generic.Dictionary<string,object>>>(File.ReadAllText(Path.Combine(cache,"manifest.json")));
@@ -719,4 +720,38 @@ foreach(var size in new[]{new System.Drawing.Size(568,320),new System.Drawing.Si
         await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride","{}");
         using(var picture=File.Create(Path.Combine(root,"build","media-workspace.png")))await web.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,picture);
     }
+    private async Task CheckMediaFolderImports(){
+        string source=Path.Combine(root,"build","musical-samples"),decoder=Path.Combine(root,".tools","ffmpeg","bin","ffmpeg.exe");
+        string decoderOnly=Path.Combine(sandbox,"decoder-only");Directory.CreateDirectory(decoderOnly);File.Copy(decoder,Path.Combine(decoderOnly,"ffmpeg.exe"));decoder=Path.Combine(decoderOnly,"ffmpeg.exe");
+        var json=new System.Web.Script.Serialization.JavaScriptSerializer();var library=new SongLibrary(Path.Combine(sandbox,".state","songs.db"));
+        library.PutRecord("settings","sermon-ffmpeg",new[]{new{path=decoder}});
+        typeof(StudioForm).GetField("SelectMediaFolder",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(app,(Func<string>)(()=>source));
+        typeof(StudioForm).GetMethod("PostSuite",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(app,null);
+        Func<string,Task> until=async code=>{for(int attempt=0;attempt<400;attempt++){if(await web.CoreWebView2.ExecuteScriptAsync(code)=="true")return;await Task.Delay(100);}throw new Exception("Media import timed out: "+code+" / "+await web.CoreWebView2.ExecuteScriptAsync("({trace:window.folderImportTrace?.slice(-4),footer:document.getElementById('mediaImportFooter')?.textContent})"));};
+        await web.CoreWebView2.ExecuteScriptAsync("window.folderImportTrace=[];chrome.webview.addEventListener('message',e=>{if(e.data.type==='sermonMediaImport'&&e.data.progress)folderImportTrace.push(e.data.progress)});document.getElementById('mediaMode').click();document.getElementById('sermonMediaFolders').click()");
+        await until("document.querySelectorAll('#sermonMediaList .media-card').length>=1&&!document.getElementById('mediaImportCancel').hidden");
+        Console.WriteLine("A completed folder file appears in Media while the remaining batch is still importing: PASS");
+        string lastVideo=Path.GetFileName(Directory.GetFiles(source,"*.mp4").Single());
+        await until("folderImportTrace.some(p=>p.file==="+System.Web.HttpUtility.JavaScriptStringEncode(lastVideo,true)+"&&p.stage==='converting')");
+        if(await web.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('#sermonMediaList .media-card').length>=2&&document.getElementById('mediaImportBar').hasAttribute('value')&&document.getElementById('mediaImportStage').textContent==='Converting for playback'&&document.getElementById('mediaImportElapsed').textContent.endsWith('s')")!="true")throw new Exception("Completed items or measured conversion progress did not reach the interface.");
+        foreach(var size in new[]{new[]{984,600},new[]{1280,720}}){
+            await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride","{\"width\":"+size[0]+",\"height\":"+size[1]+",\"deviceScaleFactor\":1,\"mobile\":false}");await Task.Delay(70);
+            if(await web.CoreWebView2.ExecuteScriptAsync("(()=>{const r=document.getElementById('mediaImportFooter').getBoundingClientRect(),bar=document.getElementById('mediaImportBar').getBoundingClientRect();return r.width>120&&r.height>0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&bar.height>0&&bar.bottom<=innerHeight&&document.documentElement.scrollHeight<=innerHeight+1})()")!="true")throw new Exception("Footer import progress is clipped at "+size[0]+"x"+size[1]);
+        }
+        using(var image=File.Create(Path.Combine(root,"build","media-import-progress.png")))await web.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,image);
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('mediaImportCancel').click()");
+        await until("document.getElementById('mediaImportCancel').hidden&&document.getElementById('mediaImportFile').textContent==='Import cancelled'");
+        string retained=await web.CoreWebView2.ExecuteScriptAsync("JSON.stringify(iowoSuite.visualApi.snapshot().settings['sermon-media'].map(x=>x.id))");
+        var ids=json.Deserialize<string[]>(json.Deserialize<string>(retained));
+        string persisted=json.Serialize(new SongLibrary(Path.Combine(sandbox,".state","songs.db")).Records("settings"));
+        if(ids.Length<2||ids.Any(id=>!persisted.Contains(id)))throw new Exception("Cancelling the folder import lost completed library entries.");
+        Console.WriteLine("Folder import cancellation retains completed files in the persisted library: PASS");
+        web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"sermonMediaImport\",\"running\":true,\"progress\":{\"file\":\"Format check fixture.mp4\",\"stage\":\"checking\",\"percent\":null,\"elapsedSeconds\":2,\"index\":1,\"total\":1,\"ready\":0}}");
+        await until("!document.getElementById('mediaImportBar').hasAttribute('value')&&parseInt(document.getElementById('mediaImportElapsed').textContent)>=3");
+        web.CoreWebView2.PostWebMessageAsJson("{\"type\":\"sermonMediaImport\",\"running\":false,\"status\":\"complete\",\"message\":\"Import complete.\"}");await Task.Delay(60);
+        await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('mediaImportDismiss').click()");
+        if(await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('mediaImportFooter').hidden&&!document.getElementById('studioFooterStatus').classList.contains('media-import-visible')")!="true")throw new Exception("Dismissing progress did not restore footer notifications.");
+        Console.WriteLine("Measured conversion bar, filename/stage/elapsed time, indeterminate checks and footer dismissal: PASS");
+    }
+
 }

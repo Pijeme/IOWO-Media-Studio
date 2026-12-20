@@ -66,6 +66,9 @@ library. Add files or folders, choose a thumbnail in Preview, then **Take live**
 Music retains the prepared picture. Play, pause, stop, restart, seek, loop, mute,
 volume and audio destination controls are beside the library. Thumbnail sizes
 and drag arrangements are remembered. Existing imported media remains available.
+Completed imports appear immediately. The footer shows the current file, processing
+step, measured progress and elapsed seconds; cancellation retains finished files.
+Compatible H.264 MP4 videos and MP3 songs are copied without re-encoding.
 The shared optional FFmpeg decoder prepares HEVC and other videos into compatible
 copies up to Full HD, plus AAC music copies; originals are preserved. See the
 [Media workflow and tests](MEDIA_MODE_TEST_GUIDE.md).
