@@ -1,7 +1,7 @@
 (()=>{
  const checks=[],check=(ok,label)=>{checks.push({ok:!!ok,label});if(!ok)throw Error(label);};
  try{
-  const root=document.documentElement,workspace=document.getElementById('sermonWorkspace'),rect=workspace.getBoundingClientRect(),columns=[...document.querySelectorAll('.sermon-column')].filter(c=>!c.hidden);
+  const root=document.documentElement,workspace=document.getElementById('sermonWorkspace'),rect=workspace.getBoundingClientRect(),columns=[...workspace.querySelectorAll('.sermon-column')].filter(c=>!c.hidden);
   check(!workspace.hidden&&document.body.dataset.workspace==='sermon','Sermon workspace is visible');
   check(root.scrollHeight<=innerHeight+1&&root.scrollWidth<=innerWidth+1,'The desktop has no page scrolling');
   check(rect.top>=0&&rect.bottom<=innerHeight&&rect.width>0,'The whole lower workspace fits inside the window');

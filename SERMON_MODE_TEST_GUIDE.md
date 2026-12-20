@@ -118,8 +118,9 @@ run continuously during a service. Displayed artwork is not modified by OCR.
 
 ## Media, remotes and shortcuts
 
-The Media tab reuses indexed global images/videos and provides play, pause,
-restart, seek and volume controls. Take visual live publishes the prepared source.
+**Media** now has its own workspace between **Sermon** and **Live**, with video,
+music and image thumbnails, adjustable thumbnail sizes, saved drag arrangements
+and playback controls. See [Media workflow and tests](MEDIA_MODE_TEST_GUIDE.md).
 A Presentation Remote has Song/Sermon controls, Bible navigation/search, Verse Lists,
 page/verse/slide/build navigation, Clear, Return to slide and formatting.
 Visual remotes retain their assigned output and cannot change Sermon progression.

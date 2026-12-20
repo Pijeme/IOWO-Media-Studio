@@ -59,6 +59,17 @@ The display output is labelled **Second Screen** for TVs, projectors and LED
 walls. Use **Show screen / Stop screen** and the existing output target controls.
 Saved scenes, remote pairing and output settings retain their existing IDs.
 
+## Media playback
+
+**Media**, between **Sermon** and **Live**, has a dedicated video, music and image
+library. Add files or folders, choose a thumbnail in Preview, then **Take live**.
+Music retains the prepared picture. Play, pause, stop, restart, seek, loop, mute,
+volume and audio destination controls are beside the library. Thumbnail sizes
+and drag arrangements are remembered. Existing imported media remains available.
+The shared optional FFmpeg decoder prepares HEVC and other videos into compatible
+copies up to Full HD, plus AAC music copies; originals are preserved. See the
+[Media workflow and tests](MEDIA_MODE_TEST_GUIDE.md).
+
 ## Song Mode
 
 The upper workspace has **Preview** on the left and **Live** on the right.
@@ -130,7 +141,7 @@ folder associations are preserved; prepared copies are reused on Refresh.
 The scan reports the current filename and elapsed conversion time and can be
 cancelled without publishing anything or leaving partial playback files.
 Use **Settings → Scenes & backgrounds → Video decoder…** to select an existing trusted ffmpeg.exe;
-this setting is shared with Sermon Media. To obtain the optional separate
+this setting is shared with Media. To obtain the optional separate
 decoder, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Get-VideoDecoder.ps1`
 from the Studio folder, then use **Refresh background library** in the same settings panel. The script verifies the download
 checksum and preserves the decoder's own license/build notices. FFmpeg binaries

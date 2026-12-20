@@ -59,7 +59,7 @@
  function cameraSource(l){return l.cameraId?sources.get(l.cameraId):bySlot(Number(l.source));}
  function mediaKey(l,item,purpose){return (l.kind==='video'?purpose+'|'+l.id+(l.mediaAudio?'|virtual':''):'image')+'|'+item.id+'|'+item.url;}
  const sermonPreviewStills=new Map();
- function liveSermonStill(l,item){
+ function liveSermonStill(l,item){if(item.kind==='audio')return null;
   if(!l.sermonMedia&&!(settings['sermon-media']||[]).some(m=>m.id===item.id))return null;
   const outputs=el('outputMode').value==='same'?['facebook']:['facebook','led'];
   if(!outputs.some(output=>IOWOSceneModel.renderLayers(active[output],output).some(layer=>layer.kind==='video'&&layer.visible!==false&&layer.source===l.source&&(layer.mediaSnapshot?.url||item.url)===item.url)))return null;

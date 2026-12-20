@@ -75,17 +75,17 @@
   byId('setlistItems').ondragover=e=>e.preventDefault();
   byId('setlistItems').ondrop=e=>{e.preventDefault();const id=e.dataTransfer.getData('application/x-iowo-song'),list=setlists.find(x=>x.id===selectedSetlist);if(list&&id&&songs.some(s=>s.id===id))saveSetlist({...list,items:[...list.items,id]});};
   function workspace(name){
-    if(!['song','sermon','live'].includes(name))name='song';
+    if(!['song','sermon','media','live'].includes(name))name='song';
     document.body.dataset.workspace=name;
     byId('songWorkspace').hidden=name!=='song';
     const sermon=byId('sermonWorkspace');if(sermon)sermon.hidden=name!=='sermon';
-    byId('sermonMode').setAttribute('aria-pressed',String(name==='sermon'));
+    const media=byId('mediaWorkspace');if(media)media.hidden=name!=='media';byId('mediaMode').setAttribute('aria-pressed',String(name==='media'));byId('sermonMode').setAttribute('aria-pressed',String(name==='sermon'));
     byId('songMode').setAttribute('aria-pressed',String(name==='song'));
     byId('liveMode').setAttribute('aria-pressed',String(name==='live'));
     if(name==='song')host.postMessage({type:'songList'});window.dispatchEvent(new Event('workspacechange'));
   }
   byId('songMode').onclick=()=>workspace('song');
-  byId('liveMode').onclick=()=>workspace('live');
+  byId('liveMode').onclick=()=>workspace('live');byId('mediaMode').onclick=()=>workspace('media');
   const panel=byId('songWorkspace');panel.addEventListener('focusin',event=>{if(event.target.matches('input,select,textarea'))host.postMessage({type:'editingSettings',open:true});});
   panel.addEventListener('focusout',()=>queueMicrotask(()=>{if(!panel.contains(document.activeElement)&&!editor.open&&!['settingsDialog','pairDialog','lanDialog','phoneRequestDialog'].some(id=>byId(id)?.open))host.postMessage({type:'editingSettings',open:false});else if(panel.contains(document.activeElement)&&!document.activeElement.matches('input,select,textarea'))host.postMessage({type:'editingSettings',open:false});}));
   byId('importSongs').onclick=()=>host.postMessage({type:'songImport',language:byId('importLanguage').value});
