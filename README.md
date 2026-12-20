@@ -62,15 +62,20 @@ Saved scenes, remote pairing and output settings retain their existing IDs.
 ## Media playback
 
 **Media**, between **Sermon** and **Live**, has a dedicated video, music and image
-library. Add files or folders, choose a thumbnail in Preview, then **Take live**.
-Music retains the prepared picture. Play, pause, stop, restart, seek, loop, mute,
+library. Add files or folders. Select a video or image, then **Take live**.
+For music, select a track and press **Play** directly. Music continues when
+backgrounds, scenes or cameras change. Play, pause, stop, restart, seek, loop, mute,
 volume and audio destination controls are beside the library. Thumbnail sizes
 and drag arrangements are remembered. Existing imported media remains available.
 Completed imports appear immediately. The footer shows the current file, processing
 step, measured progress and elapsed seconds; cancellation retains finished files.
-Compatible H.264 MP4 videos and MP3 songs are copied without re-encoding.
-The shared optional FFmpeg decoder prepares HEVC and other videos into compatible
-copies up to Full HD, plus AAC music copies; originals are preserved. See the
+Video quality defaults to **Original · up to 8K**, preserving the source without
+re-encoding. Playback depends on the Windows codecs and hardware. Choose a
+**4K** or **1080p playback copy** for compatibility, and **Apply to selected** to
+prepare an existing video. Existing live output stays unchanged until Take live.
+MP3 songs are copied directly; the optional FFmpeg decoder prepares compatible
+video and AAC audio copies when needed. PowerPoint slide renders remain in
+Sermon and are excluded from Backgrounds. See the
 [Media workflow and tests](MEDIA_MODE_TEST_GUIDE.md).
 
 ## Song Mode
@@ -252,12 +257,12 @@ individual side checkboxes, All sides / None, and adjustable tear depth.
 The scene background shows through the cutout; zero border opacity removes
 the colored rim but not the torn shape.
 
-Sermon → Media has its own folder/file index, independent of Backgrounds.
+Media has its own folder/file index, independent of Backgrounds.
 Import media before a service. MP4 and WebM can play directly when WebView2
 supports their codecs. For AVI, MPEG, MKV, MOV, WMV, FLV and other containers,
-select a trusted separately installed ffmpeg.exe using Video decoder (shared
-with Backgrounds), then
-Refresh. Converted playback copies use H.264/AAC MP4; originals are retained.
+select a trusted separately installed ffmpeg.exe using Decoder (shared
+with Backgrounds), choose 4K or 1080p quality, then Apply to selected.
+Converted playback copies use H.264/AAC MP4; originals are retained.
 An unsupported or failed import reports its status instead of taking a broken
 file live.
 

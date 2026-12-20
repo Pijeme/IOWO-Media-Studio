@@ -2,41 +2,49 @@
 
 Restart Studio, then open **Media**, between **Sermon** and **Live**.
 
-1. Click **Add folder** and choose your media folder, or use
-   **Add files**. Import includes subfolders and preserves your original files.
-2. Completed files appear immediately while the remaining files continue importing.
-   Music and images are processed first. MP3 songs and compatible H.264 MP4 videos
-   are copied without re-encoding. HEVC videos in MOV or MP4 containers need the
-   video decoder; an 8K input gets a Full HD playback copy and can take time.
-   The bottom notification area shows the filename, current operation, file count,
-   completed count, measured step progress and elapsed seconds. Format checks and
-   steps without a known total use an indeterminate bar. **Cancel import** retains
-   completed files and folder registrations so Refresh can continue later.
-3. Click a thumbnail to prepare Preview, then **Take live** to publish it. Music
-   keeps the prepared picture and mutes an existing video's soundtrack.
-4. Use **Play / Pause / Stop / Restart**, the position slider, **Loop**, **Mute**,
-   and volume. Preview is silent. **Audio output…** selects the destination.
-   If Studio asks for an audio connection, open Mixer and choose
-   **Media playback only · no microphone** when you are not using a microphone.
-5. Search by name or filter **Videos / Music / Images** and folder. Use **Size**
-   for **Large / Medium / Small / List** thumbnails; the choice is remembered.
-6. Click **Arrange**, drag a thumbnail before another, then **Done arranging**.
-   Alternatively select a thumbnail and use **Move earlier / Move later**.
-   Arrangement is saved across restarts and does not change live playback.
-7. **Refresh** reuses prepared copies and adds thumbnails to existing videos when
-   the decoder is available. **Remove file / Remove folder** removes library
-   entries while preserving originals and cached scene media.
+1. Choose **Quality** before adding video: **Original · up to 8K** preserves the
+   original resolution, frame rate and bytes without conversion. **4K playback
+   copy** and **1080p playback copy** prepare H.264/AAC copies for compatibility.
+   Neither option enlarges smaller videos. Converted copies may lose quality;
+   original playback does not re-encode the source.
+2. Click **Add folder** or **Add files**. Subfolders are included. Finished files
+   appear immediately. The footer shows filename, current operation, file count,
+   ready count, measured progress and elapsed seconds. Unknown totals use an
+   indeterminate bar. **Cancel** retains completed files and folder registrations.
+3. Select a video or image thumbnail, then **Take live** to publish it. For music,
+   select a track and click **Play** directly. Music preserves the live picture
+   and unpublished visual edits, and continues through background, scene, camera
+   and workspace changes. It takes priority over the current video soundtrack.
+4. Use **Play / Pause / Stop / Restart**, seek, **Loop**, **Mute** and volume.
+   Pause keeps music paused; Stop resets it and releases its audio priority.
+   Playing another track replaces the current music. **Audio output…** chooses
+   the destination shared by music and video. If no audio connection exists,
+   choose **Media playback only · no microphone** in Mixer when appropriate.
+5. For an existing video, choose a Quality and click **Apply to selected**.
+   Preparation retains the original, library entry and folders. The result loads
+   in Preview; Take live publishes it. Reconnect the original folder if Studio
+   says the source is unavailable. Unsupported original codecs offer a message
+   recommending a 4K or 1080p copy. Use **Decoder…** to select `ffmpeg.exe`.
+6. Search or filter by type and folder. **Size** offers **Large / Medium / Small /
+   List**. **Arrange** enables drag ordering or **Move earlier / Move later**;
+   choose **Done arranging** afterward. Size and order are remembered.
+7. **Refresh** reuses prepared copies. **Remove file / Remove folder** removes
+   library entries while retaining originals and cached scene media.
 
-Videos show still thumbnails; music shows a music icon. Files up to 4 GiB are
-accepted in Media. Compatible MP3, WAV, M4A, AAC, FLAC, OGG and Opus files have direct
-playback paths. The optional FFmpeg decoder also prepares unsupported audio and the
-supported video formats into compatible AAC or H.264/AAC copies. Use **Decoder…**
-to choose an existing `ffmpeg.exe` if preparation reports that it is missing.
+Videos show still thumbnails; music shows a music icon. Media accepts videos up
+to 64 GiB, and audio/images up to 4 GiB. Original video playback supports inputs
+up to 8K when the installed codecs and hardware can decode them. This does not
+change broadcast resolution or the second-screen output limits. MP3 and compatible
+WAV, M4A, AAC, FLAC, OGG and Opus music play directly; unsupported music uses an
+AAC playback copy. FFmpeg is optional for original playback and required for
+conversion and video thumbnail generation.
 
-Validation: MP3 originals are preserved, compatible H.264 files import without
-conversion, and HEVC MOV/MP4 samples (including an 8K source) produce H.264 copies
-at 1920×1080. Music decodes through the shared audio worklet. Tests cover measured
-conversion progress, immediate file readiness, cancellation retention, Preview/Live safety,
-transport, picture preservation during music, arrangement and size persistence,
-workspace switching, and controls at 984×600, 1280×720 and 1536×864. Physical
-speaker/broadcast routing still depends on the selected Windows audio device.
+PowerPoint-generated images are excluded from Backgrounds and generic image
+selectors, including existing renders. The rendered slides remain available in
+Sermon for presentation playback.
+
+Validation covers original 7680×4320 HEVC playback through the Media workspace,
+4K/1080p preparation, MP3 playback through the shared audio worklet, continuous
+music across picture changes, PowerPoint filtering, import progress and cancel,
+thumbnail size/order persistence, Preview/Live safety and compact layouts.
+Physical speaker/broadcast routing depends on the selected Windows audio device.

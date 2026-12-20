@@ -17,7 +17,7 @@ namespace Iowo {
     internal sealed class MediaImportProgress {
         public string file,stage; public double? percent; public int elapsedSeconds,index,total,ready; public double mediaSeconds,durationSeconds;
     }
-    internal sealed class MediaInfo { public string VideoCodec,AudioCodec,PixelFormat; public double Duration,FrameRate; }
+    internal sealed class MediaInfo { public string VideoCodec,AudioCodec,PixelFormat; public double Duration,FrameRate; public int Width,Height; }
     internal static class MediaCatalog {
         private static readonly string[] Images={".png",".jpg",".jpeg",".webp"};
         private static readonly string[] Videos={".mp4",".webm",".avi",".mpeg",".mpg",".mpe",".m4v",".mov",".mkv",".wmv",".flv",".ts",".m2ts",".mts",".3gp",".vob",".asf"};
@@ -36,29 +36,29 @@ namespace Iowo {
         private static void Kill(Process process){try{if(!process.HasExited)process.Kill();process.WaitForExit(2000);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}
         internal static MediaInfo Probe(string ffmpeg,string file,CancellationToken cancellation){
             if(!IsConverter(ffmpeg))return null;string probe=Path.Combine(Path.GetDirectoryName(ffmpeg),"ffprobe.exe");if(!File.Exists(probe))return ProbeWithFfmpeg(ffmpeg,file,cancellation);
-            var start=new ProcessStartInfo(probe,"-v error -show_entries format=duration:stream=codec_type,codec_name,pix_fmt,avg_frame_rate -of json "+QuoteFile(file)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
+            var start=new ProcessStartInfo(probe,"-v error -show_entries format=duration:stream=codec_type,codec_name,pix_fmt,avg_frame_rate,width,height -of json "+QuoteFile(file)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
             try{using(var process=Process.Start(start)){
                 var output=process.StandardOutput.ReadToEndAsync();var errors=process.StandardError.ReadToEndAsync();var watch=Stopwatch.StartNew();
                 try{while(!process.WaitForExit(100)){cancellation.ThrowIfCancellationRequested();if(watch.Elapsed.TotalSeconds>15){Kill(process);return null;}}cancellation.ThrowIfCancellationRequested();
                     if(process.ExitCode!=0)return null;var json=new JavaScriptSerializer{MaxJsonLength=1024*1024}.Deserialize<Dictionary<string,object>>(output.GetAwaiter().GetResult());var result=new MediaInfo();object format,streams;
                     if(json.TryGetValue("format",out format)&&format is Dictionary<string,object>)result.Duration=Number(Text((Dictionary<string,object>)format,"duration"));
                     if(json.TryGetValue("streams",out streams))foreach(var row in (System.Collections.IEnumerable)streams){var stream=row as Dictionary<string,object>;if(stream==null)continue;
-                        if(Text(stream,"codec_type")=="video"&&result.VideoCodec==null){result.VideoCodec=Text(stream,"codec_name");result.PixelFormat=Text(stream,"pix_fmt");var fps=Text(stream,"avg_frame_rate").Split('/');result.FrameRate=fps.Length==2&&Number(fps[1])>0?Number(fps[0])/Number(fps[1]):Number(fps[0]);}
+                        if(Text(stream,"codec_type")=="video"&&result.VideoCodec==null){result.VideoCodec=Text(stream,"codec_name");result.PixelFormat=Text(stream,"pix_fmt");result.Width=(int)Number(Text(stream,"width"));result.Height=(int)Number(Text(stream,"height"));var fps=Text(stream,"avg_frame_rate").Split('/');result.FrameRate=fps.Length==2&&Number(fps[1])>0?Number(fps[0])/Number(fps[1]):Number(fps[0]);}
                         else if(Text(stream,"codec_type")=="audio"&&result.AudioCodec==null)result.AudioCodec=Text(stream,"codec_name");
                     }return result;
                 }catch(OperationCanceledException){Kill(process);throw;}
             }}catch(System.ComponentModel.Win32Exception){return null;}catch(ArgumentException){return null;}catch(InvalidOperationException){return null;}
         }
         private static MediaInfo ProbeWithFfmpeg(string ffmpeg,string file,CancellationToken cancellation){
-            // Existing installations may have ffmpeg.exe alone. Reading its input
-            // metadata needs no output, decoding or conversion and keeps their fast path.
+            // Existing installations may have ffmpeg.exe alone. Read its input
+            // metadata without creating a playback conversion.
             var start=new ProcessStartInfo(ffmpeg,"-nostdin -hide_banner -i "+QuoteFile(file)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
             try{using(var process=Process.Start(start)){var output=process.StandardOutput.ReadToEndAsync();var errors=process.StandardError.ReadToEndAsync();var watch=Stopwatch.StartNew();
                 try{while(!process.WaitForExit(100)){cancellation.ThrowIfCancellationRequested();if(watch.Elapsed.TotalSeconds>15){Kill(process);return null;}}cancellation.ThrowIfCancellationRequested();string text=errors.GetAwaiter().GetResult();
                     var video=Regex.Match(text,@"^\s{2}Stream #0:\d+[^\r\n]*?: Video: ([a-zA-Z0-9_]+)([^\r\n]*)",RegexOptions.Multiline);
                     var audio=Regex.Match(text,@"^\s{2}Stream #0:\d+[^\r\n]*?: Audio: ([a-zA-Z0-9_]+)",RegexOptions.Multiline);
                     if(!video.Success&&!audio.Success)return null;var result=new MediaInfo{VideoCodec=video.Success?video.Groups[1].Value:null,AudioCodec=audio.Success?audio.Groups[1].Value:null};
-                    if(video.Success){result.PixelFormat=Regex.Match(video.Groups[2].Value,@"\b(yuv420p|yuvj420p)\b").Value;result.FrameRate=Number(Regex.Match(video.Groups[2].Value,@"([0-9]+(?:\.[0-9]+)?) fps\b").Groups[1].Value);}
+                    if(video.Success){result.PixelFormat=Regex.Match(video.Groups[2].Value,@"\b(yuv420p|yuvj420p)\b").Value;result.FrameRate=Number(Regex.Match(video.Groups[2].Value,@"([0-9]+(?:\.[0-9]+)?) fps\b").Groups[1].Value);var size=Regex.Match(video.Groups[2].Value,@"\b(\d{2,5})x(\d{2,5})\b");result.Width=(int)Number(size.Groups[1].Value);result.Height=(int)Number(size.Groups[2].Value);}
                     TimeSpan duration;if(TimeSpan.TryParse(Regex.Match(text,@"\bDuration: (\d+:\d+:\d+(?:\.\d+)?)").Groups[1].Value,CultureInfo.InvariantCulture,out duration))result.Duration=duration.TotalSeconds;return result;
                 }catch(OperationCanceledException){Kill(process);throw;}
             }}catch(System.ComponentModel.Win32Exception){return null;}
@@ -75,11 +75,11 @@ namespace Iowo {
             if(extension==".flac")return codec=="flac";
             return (extension==".ogg"||extension==".opus")&&(codec=="opus"||codec=="vorbis");
         }
-        private static bool ConvertMedia(string ffmpeg,string source,string destination,CancellationToken cancellation,bool audio,bool fullHd,MediaInfo metadata,Action<double,bool> progress){
+        private static bool ConvertMedia(string ffmpeg,string source,string destination,CancellationToken cancellation,bool audio,int maxWidth,MediaInfo metadata,Action<double,bool> progress){
             if(File.Exists(destination)&&new FileInfo(destination).Length>0){if(progress!=null)progress(metadata==null?0:metadata.Duration,true);return true;}if(!IsConverter(ffmpeg))return false;
             int decodeThreads=Math.Max(1,Math.Min(8,Environment.ProcessorCount-2)),encodeThreads=Math.Max(1,Math.Min(4,Environment.ProcessorCount/2)),filterThreads=Math.Max(1,Math.Min(4,Environment.ProcessorCount/2));
             string stage=destination+"."+Guid.NewGuid().ToString("N")+(audio?".m4a":".mp4");
-            string visual=audio?" -map 0:a:0 -vn":" -map 0:v:0 -map 0:a:0? -vf \""+(fullHd?"scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2":"scale=trunc(iw/2)*2:trunc(ih/2)*2")+"\" -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -threads "+encodeThreads+(fullHd&&metadata!=null&&metadata.FrameRate>30?" -r 30":"");
+            string visual=audio?" -map 0:a:0 -vn":" -map 0:v:0 -map 0:a:0? -vf \""+(maxWidth>0?"scale='min("+maxWidth+",iw)':'min("+(maxWidth*9/16)+",ih)':force_original_aspect_ratio=decrease:force_divisible_by=2":"scale=trunc(iw/2)*2:trunc(ih/2)*2")+"\" -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -threads "+encodeThreads+(maxWidth>0&&metadata!=null&&metadata.FrameRate>30?" -r 30":"");
             var start=new ProcessStartInfo(ffmpeg,"-nostdin -hide_banner -loglevel error -nostats -progress pipe:1 -stats_period 0.5 -y -filter_threads "+filterThreads+" -threads "+decodeThreads+" -i "+QuoteFile(source)+visual+" -c:a aac -b:a 192k -ac 2 -ar 48000 -movflags +faststart "+QuoteFile(stage)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true,WorkingDirectory=Path.GetDirectoryName(ffmpeg)};
             try{using(var process=Process.Start(start)){
                 var errors=process.StandardError.ReadToEndAsync();long microseconds=0;int finalizing=0;
@@ -106,7 +106,8 @@ namespace Iowo {
             if(File.Exists(target)&&new FileInfo(target).Length>0){if(progress!=null)progress(1,1);return;}string stage=target+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{using(var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))using(var output=new FileStream(stage,FileMode.CreateNew,FileAccess.Write,FileShare.None)){var buffer=new byte[1024*1024];int count;long copied=0;while((count=input.Read(buffer,0,buffer.Length))>0){cancellation.ThrowIfCancellationRequested();output.Write(buffer,0,count);copied+=count;if(progress!=null)progress(copied,input.Length);}}if(File.Exists(target)&&new FileInfo(target).Length==0)File.Delete(target);if(!File.Exists(target))File.Move(stage,target);}finally{if(File.Exists(stage))File.Delete(stage);}
         }
-        public static MediaScan Scan(string folder,string destination,Action<int,int> progress=null,CancellationToken cancellation=default(CancellationToken),bool sermon=false,string ffmpeg=null,string[] selectedFiles=null,Action<string> status=null,Action<MediaImportProgress> detailedProgress=null,Action<object> itemReady=null){
+        public static MediaScan Scan(string folder,string destination,Action<int,int> progress=null,CancellationToken cancellation=default(CancellationToken),bool sermon=false,string ffmpeg=null,string[] selectedFiles=null,Action<string> status=null,Action<MediaImportProgress> detailedProgress=null,Action<object> itemReady=null,string videoQuality="1080p",bool forceVideoConversion=false){
+            if(videoQuality!="original"&&videoQuality!="4k"&&videoQuality!="1080p")throw new ArgumentException("Choose Original, 4K or 1080p video quality.");
             folder=Path.GetFullPath(folder);if(!Directory.Exists(folder))throw new DirectoryNotFoundException("That folder is no longer available.");Directory.CreateDirectory(destination);
             var items=new Dictionary<string,object>();int skipped=0,examined=0,needsConverter=0,conversionFailures=0;
             var files=Files(folder,destination,selectedFiles,cancellation,ref skipped).Where(file=>Images.Contains(Path.GetExtension(file).ToLowerInvariant())||Videos.Contains(Path.GetExtension(file).ToLowerInvariant())||sermon&&Audio.Contains(Path.GetExtension(file).ToLowerInvariant())).ToArray();
@@ -119,18 +120,22 @@ namespace Iowo {
                     if(status!=null&&(changed||reportedSeconds!=elapsed)){reportedSeconds=elapsed;status(stage+" · "+Path.GetFileName(file)+" ("+elapsed+"s)");}if(progress!=null)progress(examined,items.Count);
                 };
                 try{
-                    var info=new FileInfo(file);if(info.Length==0||info.Length>(sermon?4L*1024*1024*1024:512L*1024*1024)){skipped++;report("skipped",null,0,0,true);continue;}
-                    if((video||audio)&&!native&&!IsConverter(ffmpeg)){needsConverter++;report("decoder-needed",null,0,0,true);continue;}
+                    var info=new FileInfo(file);if(info.Length==0||info.Length>(sermon?(video?64L:4L)*1024*1024*1024:512L*1024*1024)){skipped++;report("skipped",null,0,0,true);continue;}
+                    bool originalVideo=video&&sermon&&videoQuality=="original";
+                    if(!IsConverter(ffmpeg)&&(video&&sermon&&!originalVideo||(audio||video&&!originalVideo)&&!native)){needsConverter++;report("decoder-needed",null,0,0,true);continue;}
                     MediaInfo metadata=null;if((video&&sermon||audio&&ext!=".mp3")&&IsConverter(ffmpeg)){report("checking",null,0,0,true);metadata=Probe(ffmpeg,file,cancellation);}
-                    bool convert=(video||audio)&&IsConverter(ffmpeg)&&(!native||video&&sermon&&!CompatibleVideo(ext,metadata)||audio&&ext!=".mp3"&&!CompatibleAudio(ext,metadata));
+                    int maxWidth=sermon?(videoQuality=="4k"?3840:1920):0;
+                    bool tooLarge=video&&metadata!=null&&(metadata.Width>maxWidth||metadata.Height>maxWidth*9/16);
+                    if(originalVideo&&metadata!=null&&(Math.Max(metadata.Width,metadata.Height)>8192||Math.Min(metadata.Width,metadata.Height)>4320)){skipped++;report("exceeds-8k",null,0,0,true);continue;}
+                    bool convert=!originalVideo&&(video||audio)&&IsConverter(ffmpeg)&&(!native||video&&sermon&&(!CompatibleVideo(ext,metadata)||tooLarge||forceVideoConversion)||audio&&ext!=".mp3"&&!CompatibleAudio(ext,metadata));
                     string hash;report("reading",0,0,0,true);using(var sha=SHA256.Create())using(var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read)){var buffer=new byte[1024*1024];int count;long read=0;while((count=input.Read(buffer,0,buffer.Length))>0){cancellation.ThrowIfCancellationRequested();sha.TransformBlock(buffer,0,count,null,0);read+=count;report("reading",100.0*read/input.Length,0,0,false);}sha.TransformFinalBlock(new byte[0],0,0);hash=Hex(sha.Hash);}
-                    string filename=hash+(convert?(audio?"-audio-v1.m4a":sermon?"-media-1080-v1.mp4":"-browser.mp4"):ext),target=Path.Combine(destination,filename);
+                    string filename=hash+(convert?(audio?"-audio-v1.m4a":sermon?(videoQuality=="4k"?"-media-4k-v1.mp4":"-media-1080-v1.mp4"):"-browser.mp4"):ext),target=Path.Combine(destination,filename);
                     if(convert){double duration=metadata==null?0:metadata.Duration;bool cached=File.Exists(target)&&new FileInfo(target).Length>0;report(cached?"reusing":"converting",cached?(double?)100:duration>0?(double?)0:null,0,duration,true);
                         if(status!=null&&!cached)status((audio?"Preparing music: ":"Preparing video: ")+Path.GetFileName(file));
-                        if(!ConvertMedia(ffmpeg,file,target,cancellation,audio,sermon,metadata,(seconds,finalizing)=>report(finalizing?"finalizing":"converting",duration>0?(double?)Math.Min(99.9,100.0*seconds/duration):null,seconds,duration,finalizing))){conversionFailures++;report("failed",null,0,duration,true);continue;}
+                        if(!ConvertMedia(ffmpeg,file,target,cancellation,audio,maxWidth,metadata,(seconds,finalizing)=>report(finalizing?"finalizing":"converting",duration>0?(double?)Math.Min(99.9,100.0*seconds/duration):null,seconds,duration,finalizing))){conversionFailures++;report("failed",null,0,duration,true);continue;}
                     }else{report("copying",0,0,0,true);CopyFile(file,target,cancellation,(copied,total)=>report("copying",100.0*copied/total,0,0,false));}
                     string thumb=Path.Combine(destination,"thumb-"+hash+".jpg"),folderId=Hash(folder.ToUpperInvariant());bool hadThumbnail=File.Exists(thumb);
-                    Func<object> item=()=>new{id=sermon?"sermon:"+hash:hash,name=Path.GetFileName(file),kind=audio?"audio":video?"video":"image",url="https://studio.iowo.local/media/"+filename,thumbnail=File.Exists(thumb)?"https://studio.iowo.local/media/thumb-"+hash+".jpg":"",sourcePath=file,folder=folderId,added=DateTime.UtcNow.ToString("o"),loop=video&&!sermon,missing=false};
+                    Func<object> item=()=>new{id=sermon?"sermon:"+hash:hash,name=Path.GetFileName(file),kind=audio?"audio":video?"video":"image",url="https://studio.iowo.local/media/"+filename,originalUrl=video&&!convert?"https://studio.iowo.local/media/"+filename:"",quality=video?videoQuality:"",sourceWidth=metadata==null?0:metadata.Width,sourceHeight=metadata==null?0:metadata.Height,thumbnail=File.Exists(thumb)?"https://studio.iowo.local/media/thumb-"+hash+".jpg":"",sourcePath=file,folder=folderId,added=DateTime.UtcNow.ToString("o"),loop=video&&!sermon,missing=false};
                     // Publish playable files before thumbnail work and before starting another file.
                     items[hash]=item();if(items.Count>2000)throw new InvalidOperationException("Choose a smaller folder; a media library supports up to 2,000 files.");if(itemReady!=null)itemReady(items[hash]);
                     if(!video&&!audio&&!File.Exists(thumb))try{report("thumbnail",null,0,0,true);using(var image=Image.FromFile(target)){if((long)image.Width*image.Height<=40000000)using(var bitmap=new Bitmap(256,144)){using(var g=Graphics.FromImage(bitmap)){g.Clear(Color.FromArgb(20,27,37));double scale=Math.Min(256.0/image.Width,144.0/image.Height);int w=(int)(image.Width*scale),h=(int)(image.Height*scale);g.DrawImage(image,(256-w)/2,(144-h)/2,w,h);}bitmap.Save(thumb,ImageFormat.Jpeg);}}}catch(ArgumentException){}catch(OutOfMemoryException){}

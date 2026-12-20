@@ -8,6 +8,7 @@
 body.studio[data-workspace=media]>main{grid-template-rows:minmax(150px,1fr) minmax(270px,46%) 46px}
 #mediaWorkspace{display:grid;grid-template-rows:22px minmax(0,1fr);gap:5px;min-width:0;min-height:0;overflow:hidden}
 .media-columns{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(230px,1fr);gap:7px;min-width:0;min-height:0}
+.media-quality-tools{display:flex;align-items:center;gap:6px;min-width:0}.media-quality-tools label{display:flex;align-items:center;gap:5px;white-space:nowrap}.media-quality-tools select,.media-quality-tools button{height:21px;padding:1px 5px;font-size:10px;min-width:0}.media-quality-tools select{width:155px;background:#0c1522;color:#e5f0fa;border:1px solid #35445a;border-radius:4px}#mediaDecodeFailure{color:#ffbfab;max-height:46px;overflow:auto}
 .media-library header{display:flex;flex-wrap:wrap}.media-library header h2{margin-right:auto}
 .media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));grid-auto-rows:max-content;align-content:start;gap:7px;padding:2px}
 .media-grid[data-size=large]{grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
