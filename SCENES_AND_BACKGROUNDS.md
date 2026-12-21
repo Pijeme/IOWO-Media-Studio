@@ -48,6 +48,12 @@ a new layer. Source selection does not publish or save the scene automatically.
 Selecting a layout updates the editor immediately; Undo restores the previous layout.
 Choose foreground or scene-background role explicitly for background-only changes.
 
+**Main + portrait camera · Torn Paper** adds two panels: a main picture on the
+left and a full-height portrait camera on the right. Select each panel and choose
+its source. The camera's torn left edge forms the divider; the other three sides
+remain straight. Choose a new camera without losing the preset's portrait shape
+or frame. Edit Tear depth, Border color or Torn sides to customize the divider.
+
 Supported sources are cameras, PNG/JPEG/WebP images, compatible MP4/WebM videos,
 solid colors and static text. Properties include normalized position/size, aspect
 locking, opacity, crop, fit/fill, digital zoom, rotation, borders, rounded corners,
@@ -55,8 +61,13 @@ text formatting, visibility and locking. Layers can be duplicated, removed and
 reordered. Undo/Redo, safe areas, center/edge/adjacent/equal-spacing snapping and
 reset are available. Hold Alt while dragging to bypass snapping.
 
-Selecting a visual layer reveals a floating toolbar beside it: Move / resize, Crop, rotate left
-or right by 90 degrees, an exact rotation angle, Reset framing and Reset layer.
+Selecting a visual layer reveals a floating toolbar beside it: Move / resize,
+Crop, Reset framing and Reset layer. Camera layers offer **Camera mode**:
+**Landscape** makes a 16:9 panel and **Portrait** makes a 9:16 panel. The border,
+torn-paper cutout and other frame styles follow the panel automatically. Portrait
+keeps the source upright and fills the tall panel with a centered crop. Adjust
+Crop / zoom for framing. These modes also appear in the right-hand properties.
+Other layer types retain rotate left/right and exact-angle controls.
 Crop mode turns the eight handles yellow. Drag them to crop the source while
 retaining the panel's position and dimensions, or enter the four crop percentages.
 These controls and the right-hand properties stay synchronized. Locked layers

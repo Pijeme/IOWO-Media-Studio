@@ -59,6 +59,13 @@ The display output is labelled **Second Screen** for TVs, projectors and LED
 walls. Use **Show screen / Stop screen** and the existing output target controls.
 Saved scenes, remote pairing and output settings retain their existing IDs.
 
+## Scene camera modes
+
+In **Scenes → New scene / Edit**, camera layers now use **Camera mode →
+Landscape / Portrait**, with borders that follow the panel shape. For a prepared
+two-panel layout, choose **Main + portrait camera · Torn Paper** under **Layout**,
+then choose a source for each panel. Save the scene and Take Live when ready.
+
 ## Media playback
 
 **Media**, between **Sermon** and **Live**, has a dedicated video, music and image

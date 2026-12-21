@@ -31,3 +31,7 @@
 .frame-side-group label{flex-direction:row;align-items:center;gap:5px}
 .frame-side-group input[type=checkbox]{order:-1;align-self:center}
 .frame-side-actions{display:flex;gap:6px}.frame-side-actions button{flex:1}
+.layer-control-buttons [hidden]{display:none!important}
+.layer-control-buttons select{width:90px;background:#0b1523;color:white;border:1px solid #42617c;border-radius:3px;font-size:10px;padding:3px}
+
+#sceneLayout{width:225px;max-width:35vw}
