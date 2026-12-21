@@ -34,7 +34,7 @@ try{
     $refreshing=$release -and !$release.draft
     if($refreshing -and !$RefreshExisting){throw 'That version is already published. Increase the version or explicitly authorize -RefreshExisting.'}
     if($refreshing){$latest=Invoke-RestMethod -Uri ($api+'/releases/latest') -Headers $headers;if($latest.tag_name -ne $tag){throw 'Only the current latest release can be refreshed without changing its version.'}}
-    if(!$release){$body=@{tag_name=$tag;target_commitish=$Commit;name=('IOWO Media Studio '+$version);body=[IO.File]::ReadAllText($NotesFile);draft=$true;prerelease=$false} | ConvertTo-Json;$release=Invoke-RestMethod -Uri ($api+'/releases') -Headers $headers -Method Post -ContentType 'application/json' -Body $body}
+    if(!$release){$body=@{tag_name=$tag;target_commitish=$Commit;name=('IOWO Media Studio '+$version);body=[IO.File]::ReadAllText($NotesFile);draft=$true;prerelease=$false} | ConvertTo-Json;$release=Invoke-RestMethod -Uri ($api+'/releases') -Headers $headers -Method Post -ContentType 'application/json; charset=utf-8' -Body $body}
     $upload=$release.upload_url -replace '\{.*$',''
     if(!$upload.StartsWith('https://uploads.github.com/repos/'+$repo+'/releases/')){throw 'Unexpected GitHub upload location.'}
     $assetName=if($refreshing){'IOWO-Media-Studio-Setup.exe.pending-'+[Guid]::NewGuid().ToString('N')}else{'IOWO-Media-Studio-Setup.exe'}
@@ -47,11 +47,11 @@ try{
     if($refreshing){
         # Keep the existing installer available until its replacement is uploaded
         # and verified. Hide the release briefly while exchanging official names.
-        Invoke-RestMethod -Uri ($api+'/releases/'+$release.id) -Headers $headers -Method Patch -ContentType 'application/json' -Body (@{draft=$true} | ConvertTo-Json) | Out-Null
+        Invoke-RestMethod -Uri ($api+'/releases/'+$release.id) -Headers $headers -Method Patch -ContentType 'application/json; charset=utf-8' -Body (@{draft=$true} | ConvertTo-Json) | Out-Null
         foreach($old in @($release.assets)){if($old.name -in @('IOWO-Media-Studio-Setup.exe','IOWO-Media-Studio-Setup.exe.sha256')){Invoke-RestMethod -Uri ($api+'/releases/assets/'+$old.id) -Headers $headers -Method Delete | Out-Null}}
-        Invoke-RestMethod -Uri ($api+'/releases/assets/'+$asset.id) -Headers $headers -Method Patch -ContentType 'application/json' -Body (@{name='IOWO-Media-Studio-Setup.exe'} | ConvertTo-Json) | Out-Null
-        Invoke-RestMethod -Uri ($api+'/releases/assets/'+$checksumAsset.id) -Headers $headers -Method Patch -ContentType 'application/json' -Body (@{name='IOWO-Media-Studio-Setup.exe.sha256'} | ConvertTo-Json) | Out-Null
+        Invoke-RestMethod -Uri ($api+'/releases/assets/'+$asset.id) -Headers $headers -Method Patch -ContentType 'application/json; charset=utf-8' -Body (@{name='IOWO-Media-Studio-Setup.exe'} | ConvertTo-Json) | Out-Null
+        Invoke-RestMethod -Uri ($api+'/releases/assets/'+$checksumAsset.id) -Headers $headers -Method Patch -ContentType 'application/json; charset=utf-8' -Body (@{name='IOWO-Media-Studio-Setup.exe.sha256'} | ConvertTo-Json) | Out-Null
     }
-    $release=Invoke-RestMethod -Uri ($api+'/releases/'+$release.id) -Headers $headers -Method Patch -ContentType 'application/json' -Body (@{draft=$false;prerelease=$false;make_latest='true';body=[IO.File]::ReadAllText($NotesFile);target_commitish=$Commit} | ConvertTo-Json)
+    $release=Invoke-RestMethod -Uri ($api+'/releases/'+$release.id) -Headers $headers -Method Patch -ContentType 'application/json; charset=utf-8' -Body (@{draft=$false;prerelease=$false;make_latest='true';body=[IO.File]::ReadAllText($NotesFile);target_commitish=$Commit} | ConvertTo-Json)
     [pscustomobject]@{version=$version;release=$release.html_url;asset=('https://github.com/'+$repo+'/releases/download/'+$tag+'/IOWO-Media-Studio-Setup.exe');sha256=$sha;bytes=$size;commit=$Commit} | ConvertTo-Json -Compress
 }finally{$secret=$null;$credential=$null;$passwordLine=$null;$headers=$null}
