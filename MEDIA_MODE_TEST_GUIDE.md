@@ -11,12 +11,16 @@ their arrangement and search/type/folder filters. Video/image keys Take live;
 music keys Play. Key 0 remains standby. Other workspaces retain their resource keys.
 
 Twelve sound pads sit below volume. Pads 1 and 2 are Door knock and Telephone ring.
-Click to trigger/retrigger; effects may overlap music. Right-click for Add/change file,
+Click to trigger/retrigger; each pad stops the previous effect while music/video continue.
+Test rapid switches, looping effects, and Stop all while a cue is still loading.
+Right-click for Add/change file,
 name, volume, loop, Stop, Delete and Restore sample. Stop all must stop effects without
 stopping the music. Test each bundled cue offline. Load a custom WAV/MP3, restart Studio,
 and verify its assignment/volume/loop and offline playback. Imported files are copied
 into private storage; deleting a pad clears its assignment. Effects follow Media Audio
-output and its master volume/mute. These bundled cues are original synthesized samples.
+output and its master volume/mute. These are matching recordings from the owner's
+cleared local Mixcraft sound library. Older saved default pads receive the recorded
+bank automatically; custom files, names, volumes, loops and deleted pads are preserved.
 
 Restart Studio, then open **Media**, between **Sermon** and **Live**.
 

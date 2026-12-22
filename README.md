@@ -86,9 +86,10 @@ visible thumbnails in the arranged/filtered order, shown as N1–N9.
 
 Twelve sound pads below Media volume trigger effects alongside music/video. Pads
 1 and 2 contain Door knock and Telephone ring. Right-click to load a file, rename,
-adjust volume/loop, stop, delete or restore a sample. Stop all stops only effects.
-Assignments and imported offline copies are retained. Original synthesized samples
-ship with Studio; individual Mixcraft library recordings are excluded.
+adjust volume/loop, stop, delete or restore a sample. Each pad stops the previous
+effect immediately; music and video continue. Stop all stops only effects.
+Assignments and imported offline copies are retained. The bundled sounds are
+matching recordings from the owner's cleared Mixcraft library used by Bible Race.
 
 **Media**, between **Sermon** and **Live**, has a dedicated video, music and image
 library. Add files or folders. Select a video or image, then **Take live**.
