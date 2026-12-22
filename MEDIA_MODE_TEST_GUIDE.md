@@ -1,6 +1,30 @@
 # Media workspace
 
+Videos now continue playing with audio after taking a camera, scene or image live.
+Return to Media, select the same video and Take live: its timeline must continue.
+Pause/seek/mute still control that player while it is behind the camera. Stop resets
+to zero; Restart explicitly starts again. Starting another Media video replaces
+the earlier background video. Ordinary muted background loops keep their existing behavior.
+
+In Media, numpad 1–9 follows the first nine visible thumbnails (N1–N9), including
+their arrangement and search/type/folder filters. Video/image keys Take live;
+music keys Play. Key 0 remains standby. Other workspaces retain their resource keys.
+
+Twelve sound pads sit below volume. Pads 1 and 2 are Door knock and Telephone ring.
+Click to trigger/retrigger; effects may overlap music. Right-click for Add/change file,
+name, volume, loop, Stop, Delete and Restore sample. Stop all must stop effects without
+stopping the music. Test each bundled cue offline. Load a custom WAV/MP3, restart Studio,
+and verify its assignment/volume/loop and offline playback. Imported files are copied
+into private storage; deleting a pad clears its assignment. Effects follow Media Audio
+output and its master volume/mute. These bundled cues are original synthesized samples.
+
 Restart Studio, then open **Media**, between **Sermon** and **Live**.
+
+The top **Live** toolbar controls the actual published source, while the Media
+panel controls the selected file or prepared Preview. For live videos or music,
+the toolbar offers transport, seek, Loop, Mute and audio routing. Use its source
+selector for mixed scenes or separate outputs. Phone & Tablet Control and the
+output selectors stay available in every source mode.
 
 1. Choose **Quality** before adding video: **Original · up to 8K** preserves the
    original resolution, frame rate and bytes without conversion. **4K playback

@@ -25,10 +25,11 @@ function Include-File([string]$relative,[string]$source){
 }
 try{
     foreach($name in @('IOWOLiveStudio.exe','IOWOMediaSource.dll','IOWOCamera.exe','IOWOSlideCapture.exe','IOWOBrowserAudio.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','NAudio.Core.dll','NAudio.Asio.dll','NAudio.Wasapi.dll','Microsoft.Win32.Registry.dll')){if($name -eq 'IOWOLiveStudio.exe' -and $DesktopExecutable){Include-File ('build\'+$name) $DesktopExecutable}else{Include-File ('build\'+$name)}}
+    Include-File 'web\sound-effects\README.txt'
     foreach($name in @('Setup.cmd','Launch.cmd','README.md','MEDIA_MODE_TEST_GUIDE.md','THIRD_PARTY_NOTICES.txt','AUDIO_THIRD_PARTY_NOTICES.txt','VBCABLE_SETUP.md','HARDWARE_COMPATIBILITY.md')){Include-File $name}
     foreach($name in @('Setup-Prototype.ps1','Complete-Install.ps1','Install-Camera.ps1','Setup-Network.ps1','Setup-PhoneNetwork.ps1','Start-AppUpdate.ps1','Configure-Firewall.ps1','Setup-VBCable.ps1','Get-VBCable.ps1','Get-VideoDecoder.ps1','Import-Sermon.ps1','Play-PowerPoint.ps1')){Include-File ('scripts\'+$name)}
     foreach($file in Get-ChildItem -LiteralPath (Join-Path $root 'web') -Recurse -File){
-        if($file.Extension -in @('.js','.html','.css','.png','.jpg','.jpeg','.webp','.ico','.svg','.woff','.woff2') -or $file.FullName -eq (Join-Path $root 'web\background-catalog.json')){Include-File ($file.FullName.Substring($root.Length+1))}
+        if($file.Extension -in @('.js','.html','.css','.png','.jpg','.jpeg','.webp','.ico','.svg','.woff','.woff2','.wav') -or $file.FullName -eq (Join-Path $root 'web\background-catalog.json')){Include-File ($file.FullName.Substring($root.Length+1))}
     }
     if(!$UpdateOnly){Include-File 'offline-bible\bible.db' $BibleDatabase}
     foreach($name in @('LICENSE.txt','LICENSE','ThirdPartyNotices.txt','ThirdPartyNotices','NOTICE.txt')){foreach($dir in @('vendor\webview2','vendor\naudio\NAudio.Core','vendor\naudio\NAudio.Asio','vendor\naudio\NAudio.Wasapi','vendor\naudio\Microsoft.Win32.Registry')){$file=Join-Path $root (Join-Path $dir $name);if(Test-Path -LiteralPath $file -PathType Leaf){Include-File (Join-Path 'licenses' (Join-Path (Split-Path -Leaf $dir) $name)) $file}}}

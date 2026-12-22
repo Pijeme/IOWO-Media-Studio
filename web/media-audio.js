@@ -17,5 +17,5 @@ window.iowoMediaAudio=(()=>{
   if(!dialog.open)L.open(dialog);return true;
  }
  function reset(){gate(false,true);signature='';}
- return {prepare,sync,reset,warnIfUnavailable,attached:video=>nodes.has(video)};
+ return {prepare,sync,reset,warnIfUnavailable,connect:attached,attached:video=>nodes.has(video)};
 })();

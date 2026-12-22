@@ -7,6 +7,20 @@ Sermon retains its reserved extension point.
 
 ## Quick changes during a service
 
+The top **Live** toolbar follows Program rather than the prepared Preview.
+Phone & Tablet Control, Same/Separate output and the output target remain available.
+The adjacent controls change for cameras, video/music, images, colors, scenes,
+presentations, Scripture, lyrics, announcements or standby. In a mixed scene,
+choose a live source from the selector. With Both targeted, each output's sources
+are labeled separately. Capture changes affect the selected physical camera;
+music routing and shared lyric/Scripture progression retain their existing behavior.
+
+**Backgrounds → Images → Add image** opens a multi-file picker for PNG, JPG/JPEG
+and WebP. Only selected files are indexed under Imported images. Refresh reuses
+their cached copies; removing the Imported images registration leaves originals
+and already-live scene media intact. Selecting a new image still prepares Preview;
+Take Live publishes it.
+
 1. Select a saved scene or background to prepare it in Preview. Cameras can
    continue switching immediately, or use the **Instant camera switching** checkbox
    to require Take Live for them too.

@@ -59,7 +59,18 @@ The display output is labelled **Second Screen** for TVs, projectors and LED
 walls. Use **Show screen / Stop screen** and the existing output target controls.
 Saved scenes, remote pairing and output settings retain their existing IDs.
 
-## Scene camera modes
+## Live controls and scenes
+
+The top **Live** toolbar follows the published source, independently of the item
+prepared in Preview or the open workspace. Camera sources show capture settings;
+videos/music show transport, seek, Loop, Mute and audio routing. Images, colors,
+scenes, presentations, Scripture, lyrics, announcements and standby expose their
+own controls. Use the Live selector for sources in mixed scenes or separate outputs.
+Phone & Tablet Control and the output mode/target selectors remain visible.
+
+In **Backgrounds → Images → Add image**, select individual PNG, JPG/JPEG or WebP
+files. They appear in the background library without importing their entire folder
+or changing Live. Originals and the separate Media library are preserved.
 
 In **Scenes → New scene / Edit**, camera layers now use **Camera mode →
 Landscape / Portrait**, with borders that follow the panel shape. For a prepared
@@ -67,6 +78,17 @@ two-panel layout, choose **Main + portrait camera · Torn Paper** under **Layout
 then choose a source for each panel. Save the scene and Take Live when ready.
 
 ## Media playback
+
+Videos keep their audio and timeline running when a camera, image or scene goes
+live. Selecting and taking the same video live again returns to its current position.
+Pause, Stop and Restart remain explicit. Media numpad 1–9 follows the first nine
+visible thumbnails in the arranged/filtered order, shown as N1–N9.
+
+Twelve sound pads below Media volume trigger effects alongside music/video. Pads
+1 and 2 contain Door knock and Telephone ring. Right-click to load a file, rename,
+adjust volume/loop, stop, delete or restore a sample. Stop all stops only effects.
+Assignments and imported offline copies are retained. Original synthesized samples
+ship with Studio; individual Mixcraft library recordings are excluded.
 
 **Media**, between **Sermon** and **Live**, has a dedicated video, music and image
 library. Add files or folders. Select a video or image, then **Take live**.

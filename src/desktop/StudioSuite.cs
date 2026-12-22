@@ -121,6 +121,13 @@ namespace Iowo {
             if(type=="backgroundDownload"){try{await DownloadBackgrounds(m);}catch(Exception error){Post(new{type="backgroundDownloadProgress",running=false,message=error.Message,percent=0});}return true;}
             if(type!=null&&type.StartsWith("sermonMedia",StringComparison.Ordinal))return await HandleSermonMedia(type,m);
             if(type=="mediaConverter"){if(mediaImport!=null)throw new InvalidOperationException("Finish or cancel the current scan first.");SelectVideoConverter(false);return true;}
+            if(type=="backgroundImages"){
+                if(mediaImport!=null){Post(new{type="mediaImport",running=!sermonMediaBusy,message="Finish or cancel the current media import first."});return true;}
+                string[] images;if(SelectBackgroundImages!=null)images=SelectBackgroundImages();else using(var picker=new OpenFileDialog{Title="Add background images",Filter="Images|*.png;*.jpg;*.jpeg;*.webp",Multiselect=true,CheckFileExists=true}){if(picker.ShowDialog(this)!=DialogResult.OK)return true;images=picker.FileNames;}
+                if(images==null||images.Length==0)return true;
+                if(images.Length>2000||images.Any(file=>!new[]{".png",".jpg",".jpeg",".webp"}.Contains(Path.GetExtension(file).ToLowerInvariant())))throw new IOException("Choose up to 2,000 PNG, JPG or WebP images.");
+                await ImportFolders(null,images.Select(Path.GetFullPath).ToArray());return true;
+            }
             if(type=="suiteMediaFolder"||type=="mediaRefresh"){
                 if(mediaImport!=null){Post(new{type="mediaImport",running=!sermonMediaBusy,message="A media scan is already running."});return true;}
                 string folder=null;
@@ -178,6 +185,17 @@ namespace Iowo {
         // Dedicated media index; content-addressed playback copies are shared only at filesystem level.
         private async Task<bool> HandleSermonMedia(string type,Dictionary<string,object> m){
             var library=Songs();
+            if(type=="sermonMediaPadFile"){
+                int pad=Convert.ToInt32(m["pad"]);if(pad<0||pad>=12)throw new ArgumentException("Choose a sound pad.");
+                string source=null;
+                if(SelectSoundPadFile!=null)source=SelectSoundPadFile();else using(var picker=new OpenFileDialog{Title="Choose sound effect",Filter="Audio files|*.wav;*.mp3;*.ogg;*.m4a;*.aac;*.flac",CheckFileExists=true})if(picker.ShowDialog(this)==DialogResult.OK)source=picker.FileName;
+                if(source==null)return true;
+                string extension=Path.GetExtension(source).ToLowerInvariant();if(!new[]{".wav",".mp3",".ogg",".m4a",".aac",".flac"}.Contains(extension))throw new IOException("Choose a supported audio file.");
+                if(new FileInfo(source).Length>100L*1024*1024)throw new IOException("Sound effects must be smaller than 100 MB.");
+                string folder=Path.Combine(root,".state","render","sound-pads");Directory.CreateDirectory(folder);
+                string input=source,filename=await Task.Run(()=>{string key;using(var hash=System.Security.Cryptography.SHA256.Create())using(var file=File.OpenRead(input))key=BitConverter.ToString(hash.ComputeHash(file)).Replace("-","").ToLowerInvariant();string name=key+extension,destination=Path.Combine(folder,name);if(!File.Exists(destination))File.Copy(input,destination);return name;});
+                Post(new{type="soundPadFile",pad,name=Path.GetFileNameWithoutExtension(source),url="https://studio.iowo.local/sound-pads/"+filename});return true;
+            }
             if(mediaImport!=null){Post(new{type="sermonMediaImport",running=sermonMediaBusy,message="Wait for the current media scan, or cancel it first."});return true;}
             if(type=="sermonMediaConverter"){
                 SelectVideoConverter(true);return true;
@@ -301,6 +319,8 @@ namespace Iowo {
         }
         private System.Threading.CancellationTokenSource mediaImport;
         internal Func<string> SelectMediaFolder=null;
+        internal Func<string> SelectSoundPadFile=null;
+        internal Func<string[]> SelectBackgroundImages=null;
         private static Dictionary<string,object>[] SettingArray(SongLibrary library,string id){var json=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=8*1024*1024};foreach(var raw in library.Records("settings")){var record=json.Deserialize<Dictionary<string,object>>(json.Serialize(raw));if(Convert.ToString(record["id"])!=id)continue;var values=record["value"] as IList;if(values==null)return new Dictionary<string,object>[0];return values.Cast<object>().Select(x=>(Dictionary<string,object>)x).ToArray();}return new Dictionary<string,object>[0];}
         private object[] IndexMedia(string folder){return MediaCatalog.Scan(folder,Path.Combine(root,".state","render","media")).Items;}
         private string VideoConverter(SongLibrary library){
@@ -318,9 +338,10 @@ namespace Iowo {
         private void PostMediaConversion(System.Threading.CancellationTokenSource current,string text){
             if(!closing&&IsHandleCreated)try{BeginInvoke((Action)(()=>{if(ReferenceEquals(mediaImport,current))Post(new{type="mediaImport",running=true,message=text});}));}catch(InvalidOperationException){}
         }
-        private async Task ImportFolders(string added){
+        private async Task ImportFolders(string added,string[] imageFiles=null){
             var library=Songs();var folders=SettingArray(library,"media-folders").ToList();
             if(added!=null){string path=Path.GetFullPath(added),id=MediaCatalog.Hash(path.ToUpperInvariant());if(!folders.Any(x=>Convert.ToString(x["id"])==id))folders.Add(new Dictionary<string,object>{{"id",id},{"path",path},{"name",Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar))}});}
+            if(imageFiles!=null){var images=folders.FirstOrDefault(f=>Convert.ToString(f["id"])=="background-image-files");if(images==null){images=new Dictionary<string,object>{{"id","background-image-files"},{"path",""},{"name","Imported images"},{"paths",new string[0]}};folders.Add(images);}var paths=((IList)images["paths"]).Cast<object>().Select(Convert.ToString).Concat(imageFiles).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(paths.Length>2000)throw new IOException("The background image list supports up to 2,000 files.");images["paths"]=paths;}
             if(folders.Count==0){Post(new{type="mediaImport",running=false,message="Add a background folder first."});return;}
             string converter=VideoConverter(library),destination=Path.Combine(root,".state","render","media");
             mediaImport=new System.Threading.CancellationTokenSource();var currentImport=mediaImport;var cancellation=mediaImport.Token;
@@ -330,12 +351,18 @@ namespace Iowo {
                 int found=0,skipped=0,needs=0,failed=0;DateTime last=DateTime.MinValue;
                 foreach(var folder in folders){
                     if(added!=null&&!String.Equals(Path.GetFullPath(added),Convert.ToString(folder["path"]),StringComparison.OrdinalIgnoreCase))continue;
-                    var scan=await Task.Run(()=>MediaCatalog.Scan(Convert.ToString(folder["path"]),destination,(examined,indexed)=>{if((DateTime.UtcNow-last).TotalMilliseconds<400)return;last=DateTime.UtcNow;PostMediaConversion(currentImport,"Scanning: "+examined+" files checked, "+indexed+" backgrounds ready.");},cancellation,false,converter,null,text=>PostMediaConversion(currentImport,text)));
+                    if(imageFiles!=null&&Convert.ToString(folder["id"])!="background-image-files")continue;
+                    var groups=new List<Tuple<string,string[]>>();object explicitPaths;
+                    if(folder.TryGetValue("paths",out explicitPaths)&&explicitPaths is IList){var all=((IList)explicitPaths).Cast<object>().Select(Convert.ToString).ToArray();skipped+=all.Count(path=>!File.Exists(path));foreach(var group in all.Where(File.Exists).GroupBy(Path.GetDirectoryName,StringComparer.OrdinalIgnoreCase))groups.Add(Tuple.Create(group.Key,group.ToArray()));}
+                    else groups.Add(Tuple.Create(Convert.ToString(folder["path"]),(string[])null));
+                    foreach(var group in groups){
+                    var scan=await Task.Run(()=>MediaCatalog.Scan(group.Item1,destination,(examined,indexed)=>{if((DateTime.UtcNow-last).TotalMilliseconds<400)return;last=DateTime.UtcNow;PostMediaConversion(currentImport,"Scanning: "+examined+" files checked, "+indexed+" backgrounds ready.");},cancellation,false,converter,group.Item2,text=>PostMediaConversion(currentImport,text)));
                     found+=scan.Items.Length;skipped+=scan.Skipped;needs+=scan.NeedsConverter;failed+=scan.ConversionFailures;
                     foreach(var item in scan.Items){
                         var value=json.Deserialize<Dictionary<string,object>>(json.Serialize(item));string assetId=Convert.ToString(value["id"]);Dictionary<string,object> old;var roots=new HashSet<string>();
                         if(merged.TryGetValue(assetId,out old)){object prior;if(old.TryGetValue("folders",out prior)&&prior is IList)foreach(var rootId in (IList)prior)roots.Add(Convert.ToString(rootId));else if(old.ContainsKey("folder"))roots.Add(Convert.ToString(old["folder"]));if(old.ContainsKey("cloudId")){value["cloudId"]=old["cloudId"];value["name"]=old["name"];}}
-                        roots.Add(Convert.ToString(value["folder"]));value["folders"]=roots.ToArray();merged[assetId]=value;
+                        roots.Add(Convert.ToString(folder["id"]));value["folder"]=Convert.ToString(folder["id"]);value["folders"]=roots.ToArray();merged[assetId]=value;
+                    }
                     }
                 }
                 cancellation.ThrowIfCancellationRequested();if(merged.Count>2000)throw new IOException("This workspace supports up to 2,000 indexed backgrounds.");

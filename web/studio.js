@@ -101,7 +101,7 @@ function refreshViewControls(){const view=activeView();
 }
 function endViewInteraction(){if(sliderView)sliderView.interacting=false;if(dragView)dragView.view.interacting=false;sliderView=null;dragView=null;$('programWrap').classList.remove('dragging');}
 function refreshQuickCapture(){
-  const available=devices.filter(d=>d.paired||!!sources.get(d.id)?.pc).sort((a,b)=>a.slot-b.slot);
+  const liveIds=window.iowoLiveContext?.cameraIds();const available=devices.filter(d=>(d.paired||!!sources.get(d.id)?.pc)&&(!liveIds||liveIds.includes(d.id))).sort((a,b)=>a.slot-b.slot);
   if(!available.some(d=>d.id===quickDeviceId))quickDeviceId=available[0]?.id||null;
   const picker=$('quickCamera');picker.replaceChildren();
   if(!available.length)picker.appendChild(option('','No phone'));

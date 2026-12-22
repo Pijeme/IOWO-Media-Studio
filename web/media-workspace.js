@@ -20,6 +20,7 @@
  <div class="sermon-row"><label class="media-volume">Volume <input id="sermonMediaVolume" type="range" min="-90" max="10" step=".1" value="0" aria-label="Media volume in dB"><output id="sermonMediaDb">0.0 dB</output></label><button id="sermonMediaUnity" title="Set media volume to 0 dB">0 dB</button></div>
  <p id="sermonMediaAudioStatus" class="sermon-note" role="status">Preview is silent. Live media follows the selected audio output.</p></section></div>`;
  $('sermonWorkspace').after(panel);
+ const now=document.createElement('div');now.className='media-now';$('mediaSelectedName').before(now);now.append($('mediaSelectedName'),$('sermonMediaTake'));
  const sizes=['large','medium','small','list'];
  function size(value){if(!sizes.includes(value))value='medium';$('mediaThumbnailSize').value=value;$('sermonMediaList').dataset.size=value;}
  $('mediaThumbnailSize').onchange=()=>{size($('mediaThumbnailSize').value);host.postMessage({type:'suiteSave',table:'settings',id:'mediaThumbnailSize',value:$('mediaThumbnailSize').value});};
