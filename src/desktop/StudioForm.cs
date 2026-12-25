@@ -81,7 +81,7 @@ namespace Iowo {
         public StudioForm(string folder,bool smokeTest=false,bool captureSong=false,SplashForm startupSplash=null,bool isolatedMailbox=false) {
             isolatedRuntime=isolatedMailbox;
             smoke=smokeTest;songScreenshot=captureSong;splash=startupSplash;if(smoke||songScreenshot||splash!=null){Opacity=0;if(smoke||songScreenshot)ShowInTaskbar=false;}
-            FormClosing+=(s,e)=>{if(mediaImport!=null)mediaImport.Cancel();if(nativeSlideTimer!=null||nativeRetiring.Count>0)StopNativePowerPoint(true);if(sermonCancelFile!=null)File.WriteAllText(sermonCancelFile,"cancel");};root=folder;Text="IOWO Media Studio — Prototype";
+            FormClosing+=(s,e)=>{DisposeVoice();if(mediaImport!=null)mediaImport.Cancel();if(nativeSlideTimer!=null||nativeRetiring.Count>0)StopNativePowerPoint(true);if(sermonCancelFile!=null)File.WriteAllText(sermonCancelFile,"cancel");};root=folder;Text="IOWO Media Studio — Prototype";
             try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
             var workingArea=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1240,workingArea.Width);Height=Math.Min(860,workingArea.Height);
@@ -226,6 +226,7 @@ namespace Iowo {
                 if(type=="wifiProfile"){string requestId=Json.Text(message,"requestId");try{string id=Json.Text(message,"id");var wifi=await Task.Run(()=>wifiProfile(id));Post(new{type="wifiProfile",requestId,details=wifi});}catch(Exception){Post(new{type="wifiError",requestId,message="Windows could not provide this network's details. Enter its Wi-Fi name and password manually."});}return;}
                 if(await HandleUpdateMessage(message))return;
                 if(HandleBibleMessage(message))return;
+                if(await HandleVoiceMessage(message))return;
                 if(await HandleSermonMessage(message))return;if(await HandleFacebookMessage(message))return;if(await HandleAudioMessage(message))return;
                 if(await HandleSuiteMessage(message))return;
                 if(songSyncRunning&&type.StartsWith("account",StringComparison.Ordinal)){Post(new{type="accountBusy",message="Song download is running…"});return;}
