@@ -182,6 +182,45 @@ namespace Iowo {
                         if (!closing) Post(new { type = "voiceDownload", requestId, ok = true, data = updated });
                         return true;
                     }
+                    case "voiceDownloadPackages": {
+                        var list = new List<string>();
+                        if (message.ContainsKey("files")) {
+                            var arr = message["files"] as System.Collections.IEnumerable;
+                            if (arr != null) {
+                                foreach (var item in arr) {
+                                    string name = Convert.ToString(item ?? "").Trim();
+                                    if (!String.IsNullOrEmpty(name)) list.Add(name);
+                                }
+                            }
+                        }
+                        if (voiceDownloadCts != null) { try { voiceDownloadCts.Cancel(); } catch { } }
+                        voiceDownloadCts = new CancellationTokenSource();
+                        var token = voiceDownloadCts.Token;
+
+                        await Task.Run(() => {
+                            int idx = 0;
+                            foreach (string fileName in list) {
+                                idx++;
+                                bool already =
+                                    (fileName.Equals("whisper-bin-x64.zip", StringComparison.OrdinalIgnoreCase) && voiceWhisper.IsCpuInstalled) ||
+                                    (fileName.Equals("whisper-bin-win-cuda-12.4.0-x64.zip", StringComparison.OrdinalIgnoreCase) && voiceWhisper.IsCudaInstalled) ||
+                                    (fileName.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(voiceWhisper.ModelsDir, fileName)));
+                                if (already) continue;
+                                int curIdx = idx, totalCount = list.Count;
+                                voiceWhisper.DownloadAsset(fileName, (pct, msg) => {
+                                    PostVoice(new {
+                                        type = "voiceDownloadProgress",
+                                        percent = pct,
+                                        message = String.Format("[{0}/{1}] {2}", curIdx, totalCount, msg)
+                                    });
+                                }, token);
+                            }
+                        }, token);
+
+                        var updated = await Task.Run(() => VoiceStatusPayload());
+                        if (!closing) Post(new { type = "voiceDownloadPackages", requestId, ok = true, data = updated });
+                        return true;
+                    }
                     case "voiceBenchmark": {
                         string engine = Json.Text(message, "engine");
                         string model = Json.Text(message, "model");

@@ -291,3 +291,44 @@
   flex-wrap: wrap;
   margin-top: 6px;
 }
+.voice-pkg-box {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(11, 18, 30, 0.8);
+  border: 1px solid rgba(114, 152, 206, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.voice-pkg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.voice-pkg-head button {
+  font-size: 11px;
+  padding: 3px 7px;
+}
+.voice-pkg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.voice-pkg-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.voice-pkg-row input {
+  margin: 0;
+  accent-color: #2dd4bf;
+}
+.voice-pkg-row small {
+  color: #94a3b8;
+}

@@ -251,6 +251,17 @@
           <div class="sermon-voice-meter"><div id="voiceSetupMeterFill" class="sermon-voice-meter-fill"></div></div>
           <button id="voiceRefreshMicsBtn" type="button">Refresh mics</button>
         </div>
+        <div class="voice-pkg-box">
+          <div class="voice-pkg-head">
+            <strong>Downloadable Voice Packages</strong>
+            <div style="display:flex;gap:5px;">
+              <button id="voicePkgRecBtn" type="button">Recommended</button>
+              <button id="voicePkgAllBtn" type="button">Select All</button>
+              <button id="voicePkgDownloadBtn" type="button" class="primary">Download Selected</button>
+            </div>
+          </div>
+          <div id="voicePkgList" class="voice-pkg-list"></div>
+        </div>
         <div id="voiceDownloadBox" hidden>
           <div id="voiceDownloadText" style="font-size:12px;margin-bottom:4px;">Preparing download…</div>
           <div class="voice-progress"><div id="voiceDownloadFill" class="voice-progress-fill"></div></div>
@@ -354,6 +365,51 @@
     hostInfo = res.data;
     box.hidden = true;
     return true;
+  }
+
+  const VOICE_PACKAGES = [
+    { file: 'whisper-bin-x64.zip', label: 'CPU Engine', size: '8.5 MB', kind: 'engine', engine: 'cpu' },
+    { file: 'whisper-bin-win-cuda-12.4.0-x64.zip', label: 'RTX CUDA GPU Engine', size: '729 MB', kind: 'engine', engine: 'cuda' },
+    { file: 'ggml-base-q5_1.bin', label: 'base-q5_1 (Light CPU)', size: '57 MB', kind: 'model' },
+    { file: 'ggml-small-q5_1.bin', label: 'small-q5_1 (Balanced)', size: '181 MB', kind: 'model' },
+    { file: 'ggml-large-v3-turbo-q5_0.bin', label: 'large-v3-turbo (Best GPU)', size: '547 MB', kind: 'model' }
+  ];
+
+  function isPkgInstalled(pkg) {
+    if (!hostInfo) return false;
+    if (pkg.engine === 'cpu') return !!hostInfo.cpuInstalled;
+    if (pkg.engine === 'cuda') return !!hostInfo.cudaInstalled;
+    return (hostInfo.models || []).some(m => m.file.toLowerCase() === pkg.file.toLowerCase());
+  }
+
+  function renderPackagePicker(preselectRecommended = false) {
+    const list = $('voicePkgList');
+    if (!list) return;
+    const hw = hostInfo?.hardware;
+    const recEngineFile = (hw?.RecommendedEngine === 'cuda') ? 'whisper-bin-win-cuda-12.4.0-x64.zip' : 'whisper-bin-x64.zip';
+    const recModelFile = hw?.RecommendedModel || 'ggml-small-q5_1.bin';
+
+    list.replaceChildren();
+    for (const pkg of VOICE_PACKAGES) {
+      const installed = isPkgInstalled(pkg);
+      const isRec = pkg.file === recEngineFile || pkg.file === recModelFile;
+      const row = document.createElement('label');
+      row.className = 'voice-pkg-row';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.dataset.pkgFile = pkg.file;
+      chk.disabled = installed;
+      chk.checked = !installed && preselectRecommended && isRec;
+      const text = document.createElement('span');
+      text.innerHTML = `<strong>${escapeHtml(pkg.label)}</strong> <small>(${escapeHtml(pkg.size)})</small>` +
+        (isRec ? ' <span class="voice-guide-badge">Recommended</span>' : '') +
+        (installed ? ' <span class="voice-guide-badge">✓ Installed</span>' : '');
+      row.append(chk, text);
+      list.appendChild(row);
+    }
+    const anyMissing = VOICE_PACKAGES.some(p => !isPkgInstalled(p));
+    $('voicePkgDownloadBtn').disabled = !anyMissing;
+    $('voicePkgDownloadBtn').textContent = anyMissing ? 'Download Selected' : 'All Installed ✓';
   }
 
   function updateSelectionGuide() {
@@ -461,6 +517,7 @@
       $('voiceSensLabel').textContent = Number(cfg.vadThreshold).toFixed(3);
       if ($('voiceBetaIncludeTextChk')) $('voiceBetaIncludeTextChk').checked = cfg.betaIncludeText !== false;
       populateMicSelect($('voiceSettingsMicSelect'), hostInfo.mics, cfg.lastDeviceId);
+      renderPackagePicker(true);
       updateSelectionGuide();
       updateBetaSummary();
 
@@ -987,6 +1044,36 @@
   $('voiceRefreshMicsBtn').onclick = async () => {
     const r = await rpc('voiceMics');
     if (r.ok) populateMicSelect($('voiceSettingsMicSelect'), r.mics, $('voiceSettingsMicSelect').value || cfg.lastDeviceId);
+  };
+  $('voicePkgRecBtn').onclick = () => renderPackagePicker(true);
+  $('voicePkgAllBtn').onclick = () => {
+    $('voicePkgList').querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach(c => { c.checked = true; });
+  };
+  $('voicePkgDownloadBtn').onclick = async () => {
+    const files = [...$('voicePkgList').querySelectorAll('input[type="checkbox"]:checked:not(:disabled)')].map(c => c.dataset.pkgFile);
+    if (!files.length) {
+      S.status('Select at least one uninstalled package to download.');
+      return;
+    }
+    const btn = $('voicePkgDownloadBtn');
+    btn.disabled = true;
+    btn.textContent = 'Downloading…';
+    $('voiceDownloadBox').hidden = false;
+    $('voiceDownloadFill').style.width = '2%';
+    $('voiceDownloadText').textContent = `Downloading ${files.length} selected package(s)…`;
+    try {
+      const res = await rpc('voiceDownloadPackages', { files });
+      if (!res.ok) throw new Error(res.error || 'Download failed.');
+      hostInfo = res.data;
+      $('voiceDownloadBox').hidden = true;
+      renderPackagePicker(false);
+      updateSelectionGuide();
+      S.status('Selected voice packages downloaded and installed.');
+    } catch (err) {
+      $('voiceDownloadText').textContent = 'Download error: ' + err.message;
+      btn.disabled = false;
+      btn.textContent = 'Download Selected';
+    }
   };
   $('voiceConfirmRefreshBtn').onclick = async () => {
     const r = await rpc('voiceMics');
