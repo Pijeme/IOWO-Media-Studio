@@ -3,6 +3,57 @@
 This guide describes the integrated desktop build, not a list of future phases.
 Use the desktop **IOWO Media Studio** shortcut after restarting the application.
 
+## Notes: type a sermon into slides
+
+Open **Sermon → Notes** to type or paste notes as the preacher speaks. A blank
+line (Enter twice) starts a new slide. Slides build immediately in Preview and
+the notes save locally in the Sermon database. Create, rename, search, duplicate
+or delete saved notes from the library. An unrenamed deck uses its detected theme
+as its title.
+
+Recognition works offline from the outline structure and pasted Markdown. A short
+opening heading, `#`, or `Theme:` / `Title:` becomes the theme. `1.`, `II.`,
+`Main point:` and `##` identify main points; lower-level numbering, indentation,
+bullets after a main point, `a)` and `###` identify subpoints. Formatting markers
+such as `#`, `**bold**`, `*italic*` and `---` dividers are stripped from display
+while preserving inline bold/italic emphasis. Other lines remain body text.
+
+```text
+Theme: Living by faith
+
+1. Trust God
+  - Pray each day
+  - Listen to His Word
+
+2. Put faith into action
+Take the next faithful step.
+```
+
+Click a slide thumbnail or **Show live** to publish it immediately. Previous/Next
+or Page Up/Page Down advances the Notes deck. Typing in an editing field suspends
+shortcuts. Merely opening Notes or typing prepares Preview. Turn on **Update the
+on-air slide while typing** if live text editing is wanted.
+
+Notes use your existing **Cameras**, **Scenes**, and **Backgrounds** panel just
+like Song Lyrics (defaulting to plain black when no Camera, Scene, or Background
+is active). Paste directly from Microsoft Word or ChatGPT to keep bold, italic,
+underline, font styles, colors and highlights while hiding raw `#` and `**` signs
+inside **Write Notes**. **Text style…** sets the font (from all installed Windows
+and Office fonts), heading/main-point/subpoint/body sizes, colors, bold, italic,
+alignment, backdrop dim %, text outline, text shadow, spacing and margins, and
+includes **Clear pasted formatting** and **Use for new notes**.
+
+The main Live toolbar also offers Notes navigation, Clear and Text style. Its
+controls follow the published sermon while another draft is prepared. **Clear**
+restores the previous picture, or clears just the assigned presentation panel.
+An existing scene's PowerPoint/presentation panel can show Notes while retaining
+the other layers. Facebook and Second Screen keep their selected output targets.
+Bible passages and **Return to slide** also work with Notes slides.
+
+Verify local text, styles and selection after restarting Studio, and include Notes
+when checking the existing Sermon database backup. Notes need no Office PowerPoint
+installation. They are presented directly by Studio.
+
 ## Bible presentation
 
 1. Open **Sermon → Bible**. Select NIV, Cebuano (CEBOCB), or Tagalog (TCB).

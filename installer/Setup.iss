@@ -1,6 +1,6 @@
 ; Single-file delivery wrapper. Install.ps1 owns installation and local state.
 #ifndef StudioVersion
-  #define StudioVersion "0.2.13"
+  #define StudioVersion "0.2.14"
 #endif
 [Setup]
 AppId=IOWO-Media-Studio-Package

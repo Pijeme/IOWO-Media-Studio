@@ -37,7 +37,7 @@ namespace Iowo {
             if(!File.Exists(destination)&&File.Exists(legacy)&&File.Exists(owner)&&File.ReadAllText(owner).Trim()==key)new SermonLibrary(legacy).Backup(destination);
             return new SermonLibrary(destination);
         }
-        private void PostSermon(){var db=Sermons();Post(new{type="sermonData",lists=db.Records("verse_lists"),presets=db.Records("presets"),presentations=db.Records("presentations"),settings=db.Records("settings")});}
+        private void PostSermon(){var db=Sermons();Post(new{type="sermonData",lists=db.Records("verse_lists"),presets=db.Records("presets"),presentations=db.Records("presentations"),notes=db.Records("notes"),settings=db.Records("settings")});}
         private async Task<bool> HandleSermonMessage(Dictionary<string,object> m){
             string type=Json.Text(m,"type");if(type=="nativeSlideAck"){if(Json.Text(m,"session")==nativeSessionId)nativeBusy=false;return true;}
             if(type=="nativeSlideRelease"){string released=Json.Text(m,"session");CoreWebView2SharedBuffer old;if(nativeBufferSessions.TryGetValue(released,out old)){nativeBufferSessions.Remove(released);nativeBuffers.Remove(old);old.Dispose();}return true;}

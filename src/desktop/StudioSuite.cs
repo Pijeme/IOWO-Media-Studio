@@ -28,7 +28,14 @@ namespace Iowo {
         private object HardwareSnapshot(){var m=new MemoryStatus();bool ok=GlobalMemoryStatusEx(m);double disk=-1;try{disk=Math.Round(new DriveInfo(Path.GetPathRoot(root)).AvailableFreeSpace/1073741824.0,1);}catch{}return new{type="hardwareAssessment",cpu=CpuName(),cores=Environment.ProcessorCount,totalRam=ok?Math.Round(m.total/1048576.0):0,availableRam=ok?Math.Round(m.available/1048576.0):0,freeDisk=disk,os=WindowsVersion(),build=WindowsBuild(),x64=Environment.Is64BitOperatingSystem};}
         private static double TotalMemory(){var status=new MemoryStatus();return GlobalMemoryStatusEx(status)?Math.Round(status.total/1048576.0):0;}
         private static string WindowsVersion(){try{using(var key=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")){int build=Int32.Parse(Convert.ToString(key.GetValue("CurrentBuildNumber","0")));return (build>=22000?"11":"10")+" "+Convert.ToString(key.GetValue("DisplayVersion",""))+" (build "+build+")";}}catch{return Environment.OSVersion.Version.ToString();}}
-        private void PostSuite(){Post(new{type="suiteData",settings=Songs().Records("settings"),presets=Songs().Records("lyrics_presets"),scenes=Songs().Records("scenes"),account=Songs().WorkAccount,conflicts=Songs().WorkAccount.Length==0?new object[0]:Songs().SetlistConflicts(Songs().WorkAccount)});}
+        private static readonly string[] installedFonts=LoadInstalledFonts();
+        private static string[] LoadInstalledFonts(){
+            var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try{using(var col=new System.Drawing.Text.InstalledFontCollection())foreach(var f in col.Families){string n=(f.Name??"").Trim();if(n.Length>0&&n.Length<=120&&!n.StartsWith("@"))names.Add(n);}}catch{}
+            foreach(string core in new[]{"Segoe UI","Arial","Calibri","Cambria","Candara","Century Gothic","Comic Sans MS","Consolas","Constantia","Corbel","Courier New","Franklin Gothic Medium","Garamond","Georgia","Impact","Lucida Sans Unicode","Microsoft Sans Serif","Palatino Linotype","Rockwell","Sylfaen","Tahoma","Times New Roman","Trebuchet MS","Verdana"})names.Add(core);
+            return names.OrderBy(n=>n,StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+        private void PostSuite(){Post(new{type="suiteData",fonts=installedFonts,settings=Songs().Records("settings"),presets=Songs().Records("lyrics_presets"),scenes=Songs().Records("scenes"),account=Songs().WorkAccount,conflicts=Songs().WorkAccount.Length==0?new object[0]:Songs().SetlistConflicts(Songs().WorkAccount)});}
         // Explicit portable sync, separate from the live render path and media folders.
         private static readonly string[] portableCategories={"scenes","lyrics_presets","settings","verse_lists","scripture_presets","scripture_settings","personal_songs","announcements","audio_mixes"};
         private static readonly HashSet<string> portableSettings=new HashSet<string>{"style-facebook","style-led","quickTransition","standby-screen","mediaFavorites","defaultCameraFrameStyle","instantCameraSwitch","shortcut-bank","startupWorkspace"};

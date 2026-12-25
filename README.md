@@ -110,6 +110,14 @@ Sermon and are excluded from Backgrounds. See the
 
 ## Song Mode
 
+**Sermon → Notes** turns typed or pasted notes into a saved slide deck. A blank
+line starts a new slide. Short headings, `Theme:`, numbered main points and
+indented/bulleted subpoints receive automatic formatting. Click a slide or use
+Previous/Next to show it live. **Text style…** applies fonts, sizes, colors and
+other text settings immediately to live Notes slides. Optional live text editing,
+scene presentation panels and local Sermon backups are supported. See the
+[Notes workflow](SERMON_MODE_TEST_GUIDE.md).
+
 The upper workspace has **Preview** on the left and **Live** on the right.
 **Cameras / Scenes / Backgrounds** fill the right side in Song and Sermon modes.
 The Size control offers Large (the original two columns), Medium, Small and List;
