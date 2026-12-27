@@ -1,0 +1,103 @@
+/* Song Mode — Voice Lyrics Auto-Follow Bar & Compact Song Library */
+body[data-workspace="song"] #songWorkspace {
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  gap: 6px !important;
+}
+.song-voice-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 8px;
+  border: 1px solid rgba(114, 152, 206, 0.28);
+  border-radius: 7px;
+  background: rgba(16, 25, 39, 0.85);
+}
+.song-voice-bar button,
+.song-voice-bar select {
+  font-size: 11px;
+  padding: 2px 7px;
+  margin: 0;
+}
+.song-voice-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.song-voice-tempo {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.4);
+  color: #99f6e4;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.song-voice-tempo[hidden] { display: none; }
+
+/* Reclaim vertical space in SONG LIBRARY cleanly with zero overflow */
+#songWorkspace > div.song-column:first-of-type {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  overflow: hidden !important;
+}
+#songWorkspace > div.song-column:first-of-type > * {
+  flex-shrink: 0;
+}
+#songWorkspace #songList {
+  min-height: 0 !important;
+  height: auto !important;
+  flex: 1 1 0 !important;
+  overflow-y: auto !important;
+}
+#songWorkspace > div.song-column:first-of-type .song-actions {
+  gap: 4px !important;
+}
+#songWorkspace > div.song-column:first-of-type .song-actions select,
+#songWorkspace > div.song-column:first-of-type .song-actions button {
+  padding: 3px 7px !important;
+  font-size: 11px !important;
+}
+#songWorkspace .song-library-bottom {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+#songWorkspace .song-footer-row,
+#songWorkspace .song-details {
+  display: none !important;
+}
+#songWorkspace .song-details > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+}
+#songWorkspace .song-edit-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+#songWorkspace .song-edit-actions button {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  padding: 3px 6px !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#songWorkspace .song-status {
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  flex-shrink: 0 !important;
+}

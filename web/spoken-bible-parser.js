@@ -58,7 +58,7 @@
     35: ['habakkuk', 'habakuk', 'habacuc', 'hab'],
     36: ['zephaniah', 'sofonias', 'zeph'],
     37: ['haggai', 'hageo', 'hag'],
-    38: ['zechariah', 'zacarias', 'sakarias', 'zech'],
+    38: ['zechariah', 'zacarias', 'sakarias', 'zakaria', 'sakaria', 'zacharia', 'zachariah', 'zacariah', 'zech'],
     39: ['malachi', 'malakias', 'malaquias', 'mal'],
     40: ['matthew', 'mateo', 'mathew', 'matyu', 'matkyu', 'matt', 'mt'],
     41: ['mark', 'marcos', 'markos', 'mrk', 'mk'],

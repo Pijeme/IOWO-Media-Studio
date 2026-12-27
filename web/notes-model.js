@@ -99,8 +99,19 @@ window.IOWONotesModel=(()=>{
  }
 
  // Shared outline classifier used by both plain/Markdown text and rich-text lines.
+ function boldLeadingLabel(spans,labelLen){
+  if(!spans.length||labelLen<=0||spans[0].bold)return spans;
+  const out=[];let rem=labelLen;
+  for(const sp of spans){
+   if(rem<=0){out.push(sp);continue;}
+   if(sp.text.length<=rem){out.push({...sp,bold:true});rem-=sp.text.length;}
+   else{out.push({...sp,text:sp.text.slice(0,rem),bold:true},{...sp,text:sp.text.slice(rem)});rem=0;}
+  }
+  return mergeSpans(out);
+ }
  function classifyLines(slideChunks){
-  const slides=[];let theme='';
+  const slides=[],lineRoles=new Map();let theme='';
+  const setRole=(item,role,kind='')=>{if(item.el)lineRoles.set(item.el,{role,kind});};
   for(const chunk of slideChunks){
    let blocks=[],hasPoint=false,slideRank=0,hasAlpha=false;
    const flushSlide=()=>{if(blocks.length){slides.push({index:slides.length,start:chunk.start||0,end:chunk.end||0,blocks});blocks=[];hasPoint=false;slideRank=0;hasAlpha=false;}};
@@ -110,45 +121,62 @@ window.IOWONotesModel=(()=>{
     if(/^(?:-\s*-\s*-[-\s]*|\*\s*\*\s*\*[\*\s]*|_\s*_\s*_[_\s]*)$/.test(trimmed)){flushSlide();continue;}
     const indented=!!item.indented||/^[\t ]+/.test(rawText);
     let work=trimmed.replace(/^>+\s*/,'').trim();if(!work)continue;
-    let headingRole=item.hintRole||'',match;
-    if((match=/^(#{1,6})(?:\s+|(?=[*_`~]))(.+?)(?:\s+#+)?\s*$/.exec(work))){headingRole=match[1].length===1?'theme':match[1].length===2?'main':'sub';work=match[2].trim();}
+    const pastedRole=['theme','main','sub'].includes(item.hintRole)?item.hintRole:'';
+    let mdRole='',match;
+    if((match=/^(#{1,6})(?:\s+|(?=[*_`~]))(.+?)(?:\s+#+)?\s*$/.exec(work))){mdRole=match[1].length===1?'theme':match[1].length===2?'main':'sub';work=match[2].trim();}
+    else if((match=/^(#{1,6})\s*$/.exec(work))){setRole(item,match[1].length===1?'theme':match[1].length===2?'main':'sub');continue;}
     const unwrapped=unwrapLine(work);work=unwrapped.text;const lineBold=unwrapped.bold,lineItalic=unwrapped.italic;
-    work=work.replace(/^(?:\*{1,3}|_{1,3})\s*((?:theme|title|tema|paksa|pamagat|main\s*point|point|pangunahing\s*punto|punto|sub\s*point|subpoint)(?:\s+\d+)?\s*:?)\s*(?:\*{1,3}|_{1,3})\s*:?\s*/iu,(_,label)=>label.endsWith(':')?label+' ':label+': ');
-    work=work.replace(/^(?:\*{1,3}|_{1,3})\s*((?:\d+(?:\.\d+)*|[IVXLCDM]+|[A-Za-z])[.)])\s*(?:\*{1,3}|_{1,3})\s+/u,'$1 ');
-    let role='body',content=work,prefix='',dropPrefixLen=0;
-    if((match=/^(?:theme|title|tema|paksa|pamagat)\s*:\s*(.+)$/iu.exec(work))){role='theme';content=match[1];dropPrefixLen=work.length-match[1].length;}
-    else if((match=/^(?:main\s*point|point|pangunahing\s*punto|punto)(?:\s+(\d+))?\s*:\s*(.+)$/iu.exec(work))){role=headingRole||'main';content=match[2];prefix=match[1]?match[1]+'. ':'';dropPrefixLen=work.length-match[2].length;if(role==='main')slideRank=Math.max(slideRank,4);}
-    else if((match=/^(?:sub\s*point|subpoint)\s*:\s*(.+)$/iu.exec(work))){role='sub';content=match[1];dropPrefixLen=work.length-match[1].length;}
-    else if((match=/^(\d+(?:\.\d+)+)[.)]?\s+(.+)$/.exec(work))){role=headingRole==='theme'?'theme':'sub';content=match[2];prefix=match[1]+' ';dropPrefixLen=work.length-match[2].length;}
-    else if((match=/^((?:\d+|[IVXLCDM]+|[A-Z])[.)])\s+(.+)$/.exec(work))){
-     const token=match[1].slice(0,-1),itemRank=/^\d+$/.test(token)?2:!hasAlpha&&/^(?:X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|V?I{1,3})$/.test(token)?3:/^[A-Z]$/.test(token)?(hasAlpha=true,1):3;
-     if(headingRole){role=headingRole;if(role==='main')slideRank=Math.max(slideRank,itemRank,3);}
+    work=work.replace(/^(?:\*{1,3}|_{1,3})\s*((?:theme|title|tema|paksa|pamagat|main\s*point|point|pangunahing\s*punto|punto|sub\s*point|subpoint)(?:\s+\d+)?\s*(?::|[-–—])?)\s*(?:\*{1,3}|_{1,3})\s*(?::|[-–—])?\s*/iu,(_,label)=>/[:\-–—]$/.test(label)?label+' ':label+': ');
+    work=work.replace(/^(?:\*{1,3}|_{1,3})\s*((?:\d+(?:\.\d+)*|(?:X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|V?I{1,3})|[A-Za-z])(?:[.):]|\s*[-–—]))\s*(?:\*{1,3}|_{1,3})\s+/u,'$1 ');
+    let role='body',kind='',content=work,prefix='',dropPrefixLen=0,textLabelLen=0;
+    if((match=/^(?:theme|title|tema|paksa|pamagat)\s*(?::\s*|[-–—]\s+)(.+)$/iu.exec(work))){role='theme';content=match[1];dropPrefixLen=work.length-match[1].length;}
+    else if(/^(?:theme|title|tema|paksa|pamagat)\s*(?::|[-–—])\s*$/iu.test(work)){setRole(item,'theme');continue;}
+    else if((match=/^(?:text|scripture|passage|verse|teksto)(\s*:\s*|\s*[-–—]\s+)(.+)$/iu.exec(work))){role='body';kind='text';content=work;textLabelLen=match[0].length-match[2].length;if(/\s$/.test(match[1]))textLabelLen=match[0].slice(0,textLabelLen).trimEnd().length;}
+    else if(/^(?:text|scripture|passage|verse|teksto)\s*(?::|[-–—])\s*$/iu.test(work)){setRole(item,'body','text');continue;}
+    else if((match=/^(?:main\s*point|point|pangunahing\s*punto|punto)(?:\s+(\d+))?\s*(?::\s*|[-–—]\s+)(.+)$/iu.exec(work))){role=mdRole||'main';content=match[2];prefix=match[1]?match[1]+'. ':'';dropPrefixLen=work.length-match[2].length;if(role==='main')slideRank=Math.max(slideRank,4);}
+    else if(/^(?:main\s*point|point|pangunahing\s*punto|punto)(?:\s+\d+)?\s*(?::|[-–—])\s*$/iu.test(work)){setRole(item,mdRole||'main');continue;}
+    else if((match=/^(?:sub\s*point|subpoint)\s*(?::\s*|[-–—]\s+)(.+)$/iu.exec(work))){role='sub';content=match[1];dropPrefixLen=work.length-match[1].length;}
+    else if(/^(?:sub\s*point|subpoint)\s*(?::|[-–—])\s*$/iu.test(work)){setRole(item,'sub');continue;}
+    else if((match=/^(\d+(?:\.\d+)+)([.):]|\s*[-–—])?\s+(.+)$/.exec(work))){role=mdRole==='theme'?'theme':'sub';content=match[3];prefix=match[1]+(match[2]||'')+' ';dropPrefixLen=work.length-match[3].length;}
+    else if((match=/^(\d+|(?:X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|V?I{1,3})|[A-Z])([.):]|\s*[-–—])\s+(.+)$/.exec(work))){
+     const token=match[1],delim=match[2],itemRank=/^\d+$/.test(token)?2:!hasAlpha&&/^(?:X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|V?I{1,3})$/.test(token)?3:/^[A-Z]$/.test(token)?(hasAlpha=true,1):3;
+     if(mdRole){role=mdRole;if(role==='main')slideRank=Math.max(slideRank,itemRank,3);}
      else if(indented)role='sub';
      else if(!slideRank){role='main';slideRank=itemRank;}
      else{role=itemRank<slideRank?'sub':'main';if(role==='main'&&itemRank>slideRank)slideRank=itemRank;}
-     content=match[2];prefix=match[1]+' ';dropPrefixLen=work.length-match[2].length;
-    }else if((match=/^((?:x{0,2}(?:ix|iv|v?i{1,3})|[a-z])[.)])\s+(.+)$/.exec(work))){role=headingRole==='theme'?'theme':'sub';content=match[2];prefix=match[1]+' ';dropPrefixLen=work.length-match[2].length;}
-    else if((match=/^[-*+•–—▪▸◦]\s+(?:\[[ xX]\]\s+)?(.+)$/.exec(work))){role=headingRole||(hasPoint||indented?'sub':'main');content=match[1];prefix='• ';dropPrefixLen=work.length-match[1].length;}
-    else if(headingRole){role=headingRole;content=work;if(role==='main')slideRank=Math.max(slideRank,4);}
+     content=match[3];prefix=token+delim+' ';dropPrefixLen=work.length-match[3].length;
+    }else if((match=/^(\d+|(?:X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|V?I{1,3})|[A-Z])([.):]|\s*[-–—])\s*$/.exec(work))){
+     const token=match[1],itemRank=/^\d+$/.test(token)?2:!hasAlpha&&/^(?:X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|V?I{1,3})$/.test(token)?3:/^[A-Z]$/.test(token)?1:3;
+     setRole(item,mdRole||(indented?'sub':!slideRank?'main':itemRank<slideRank?'sub':'main'));continue;
+    }else if((match=/^((?:x{0,2}(?:ix|iv|v?i{1,3})|[a-z]))([.):]|\s*[-–—])\s+(.+)$/.exec(work))){role=mdRole==='theme'?'theme':'sub';content=match[3];prefix=match[1]+match[2]+' ';dropPrefixLen=work.length-match[3].length;}
+    else if((match=/^[-*+•–—▪▸◦]\s+(?:\[[ xX]\]\s+)?(.+)$/.exec(work))){role=mdRole||(hasPoint||indented?'sub':'main');content=match[1];prefix='• ';dropPrefixLen=work.length-match[1].length;}
+    else if(/^[-*+•–—▪▸◦]\s*$/.test(work)){setRole(item,mdRole||(hasPoint||indented?'sub':'main'));continue;}
+    else if(mdRole){role=mdRole;content=work;if(role==='main')slideRank=Math.max(slideRank,4);}
     else if(indented){role='sub';content=work;}
+    else if(pastedRole){role=pastedRole;content=work;if(role==='main')slideRank=Math.max(slideRank,4);}
     else{const plainProbe=parseInline(work).text.trim();if(!blocks.length&&plainProbe.length<=100&&!/[.!?;]$/.test(plainProbe)){role=!slides.length?'theme':'main';if(role==='main')slideRank=Math.max(slideRank,4);}}
 
     let finalSpans;
-    if(item.spans?.length){
+    if(item.spans?.length&&hasRichFormatting(item.spans)){
      const rawJoined=item.spans.map(s=>s.text).join(''),leadTrim=rawJoined.length-rawJoined.trimStart().length;
-     const trimmedSpans=sliceSpans(item.spans,leadTrim+dropPrefixLen);
+     const contentIdx=dropPrefixLen>0?rawJoined.indexOf(content,leadTrim):leadTrim;
+     const trimmedSpans=sliceSpans(item.spans,contentIdx>=0?contentIdx:leadTrim+dropPrefixLen);
      finalSpans=mergeSpans(trimmedSpans.flatMap(sp=>parseInline(sp.text,sp).spans));
     }else{
      finalSpans=parseInline(content,{...(lineBold?{bold:true}:{}),...(lineItalic?{italic:true}:{})}).spans;
     }
-    const cleanText=finalSpans.map(s=>s.text).join('').trim();if(!cleanText)continue;
+    if(textLabelLen>0)finalSpans=boldLeadingLabel(finalSpans,textLabelLen);
+    const cleanText=finalSpans.map(s=>s.text).join('').trim();
+    if(!kind&&/^(?:text|scripture|passage|verse|teksto)\s*(?::|[-–—])/iu.test(cleanText))kind='text';
+    setRole(item,role,kind);
+    if(!cleanText)continue;
     if(role==='theme'&&!theme)theme=cleanText;
     if((role==='main'||role==='theme')&&prefix!=='• ')hasPoint=true;
     blocks.push({role,text:cleanText,prefix,...(hasRichFormatting(finalSpans)?{spans:finalSpans}:{})});
    }
    flushSlide();
   }
-  return {theme,slides};
+  return {theme,slides,lineRoles};
  }
 
  function parse(value){
@@ -265,7 +293,9 @@ window.IOWONotesModel=(()=>{
      if(sp.bold)h='<strong>'+h+'</strong>';
      return styles.length?'<span style="'+styles.join(';')+'">'+h+'</span>':h;
     }).join('');
-    rows.push('<div class="notes-line" data-role="'+esc(block.role)+'">'+prefixHtml+bodyHtml+'</div>');
+    const pastedAttr=['theme','main','sub'].includes(block.role)?' data-pasted="'+esc(block.role)+'"':'';
+    const kindAttr=/^(?:text|scripture|passage|verse|teksto)\s*(?::|[-–—])/iu.test(block.text)?' data-kind="text"':'';
+    rows.push('<div class="notes-line" data-role="'+esc(block.role)+'"'+pastedAttr+kindAttr+'>'+prefixHtml+bodyHtml+'</div>');
    }
   }
   return rows.join('');
@@ -273,7 +303,7 @@ window.IOWONotesModel=(()=>{
 
  // Read the live contenteditable WRITE NOTES DOM back into structured slides + plain text.
  function parseElement(el){
-  if(!el)return {theme:'',slides:[],plainText:''};
+  if(!el)return {theme:'',slides:[],plainText:'',lineRoles:new Map()};
   const chunks=[];let currentLines=[];const plainSlides=[];let currentPlain=[];
   const breakSlide=()=>{if(currentLines.length){chunks.push({lines:currentLines});currentLines=[];}if(currentPlain.length){plainSlides.push(currentPlain.join('\n'));currentPlain=[];}};
   function readInline(node,fmt,out){
@@ -294,26 +324,27 @@ window.IOWONotesModel=(()=>{
    for(const child of node.childNodes)readInline(child,next,out);
   }
   const blockTags=new Set(['DIV','P','H1','H2','H3','H4','H5','H6','LI','BLOCKQUOTE']);
-  function emitTokens(tokens,hintRole=''){
+  function emitTokens(tokens,hintRole='',lineEl=null){
    let buf=[];
    const flush=()=>{
+    const rawText=buf.map(s=>s.text).join('');
     const spans=trimSpans(buf);buf=[];
     if(!spans.length)return false;
     const text=spans.map(s=>s.text).join('');
-    currentLines.push({text,spans,hintRole});currentPlain.push(text);return true;
+    currentLines.push({text:rawText,spans,hintRole,indented:/^[\t ]+/.test(rawText),el:lineEl});currentPlain.push(text);return true;
    };
    for(const tok of tokens){if(tok.br){if(!flush())breakSlide();}else buf.push(tok);}
    flush();
   }
   let loose=[];
-  const flushLoose=()=>{if(loose.length){emitTokens(loose,'');loose=[];}};
+  const flushLoose=()=>{if(loose.length){emitTokens(loose,'',null);loose=[];}};
   for(const node of el.childNodes){
    if(node.nodeType===1&&blockTags.has(node.tagName)){
     flushLoose();
     const tokens=[];readInline(node,{},tokens);
     const hasText=tokens.some(t=>!t.br&&/\S/.test(t.text||''));
     if(!hasText)breakSlide();
-    else emitTokens(tokens,node.dataset?.role||'');
+    else emitTokens(tokens,node.dataset?.pasted||'',node);
    }else if(node.nodeType===1&&node.tagName==='BR'){
     if(loose.length)flushLoose();else breakSlide();
    }else{

@@ -24,11 +24,38 @@ namespace Iowo {
     internal sealed class AudioEngine : IDisposable {
         private readonly BlockingCollection<Action> jobs=new BlockingCollection<Action>(128);private readonly Thread owner;private readonly AudioStore store;private readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=8*1024*1024};
         private readonly MediaPcmBuffer mediaInput=new MediaPcmBuffer();private float[] mediaScratch;
+        public volatile string VoiceTapTarget="";public Action<float[],int> VoiceAudioTap;private volatile int[] voiceGroupInputs=new int[0];
+        private void RefreshVoiceGroupInputs(){
+            string target=VoiceTapTarget??"";
+            if(!target.StartsWith("group:",StringComparison.Ordinal)){voiceGroupInputs=new int[0];return;}
+            string gid=target.Substring(6);
+            var working=workspace!=null?workspace.working:null;
+            var mix=working!=null?working.mix:null;
+            if(mix==null||mix.groups==null||mix.channels==null){voiceGroupInputs=new int[0];return;}
+            var grp=mix.groups.FirstOrDefault(g=>g!=null&&g.id==gid);
+            if(grp==null||grp.members==null){voiceGroupInputs=new int[0];return;}
+            var memberSet=new HashSet<string>(grp.members);
+            voiceGroupInputs=mix.channels.Where(c=>c!=null&&c.enabled&&!c.mute&&memberSet.Contains(c.id)&&c.input>=0).Select(c=>c.input).Distinct().ToArray();
+        }
+        public void SetVoiceTap(string target,Action<float[],int> tap){VoiceAudioTap=tap;VoiceTapTarget=target??"";RefreshVoiceGroupInputs();}
+        public object VoiceMixerSources(){
+            var working=workspace!=null?workspace.working:null;
+            var mix=working!=null?working.mix:null;
+            var rawGroups=mix!=null&&mix.groups!=null?mix.groups:new AudioGroup[0];
+            var groups=rawGroups.Where(g=>g!=null).Select(g=>(object)new{id=g.id,name=g.name,members=(g.members??new string[0]).Length}).ToArray();
+            return new{running=state=="running",device=working!=null&&working.device!=null?working.device:"",mode=working!=null&&working.mode!=null?working.mode:"",inputName=inputName??"",groups=groups};
+        }
         private volatile AudioOutput mediaOutput;private readonly object mediaLocalGate=new object();private readonly float[] localMediaBlock=new float[1920];private double localMediaGain,localMediaLeft,localMediaRight;private string mediaOutputError="";
         private static bool SendsBroadcast(string route){return route=="broadcast"||route=="both"||String.IsNullOrEmpty(route);}
         private static bool SendsLocal(string route){return route=="local"||route=="both";}
         public void FeedMediaAudio(byte[] pcm){
             if(pcm==null||pcm.Length!=3840)return;var profile=workspace.working;var master=profile.mix.master;
+            var vtap=VoiceAudioTap;
+            if(vtap!=null&&VoiceTapTarget=="media"){
+                var mono=new float[960];
+                for(int i=0;i<960;i++){int pos=i*4;mono[i]=(BitConverter.ToInt16(pcm,pos)+BitConverter.ToInt16(pcm,pos+2))/65536f;}
+                try{vtap(mono,48000);}catch{}
+            }
             // Phone monitoring taps the software broadcast mix even without a virtual output device.
             if(SendsBroadcast(profile.mediaRoute)&&dsp!=null&&!simulate&&!master.mute&&!master.mediaMute)mediaInput.Push(pcm);
             lock(mediaLocalGate){var local=mediaOutput;if(local==null||!SendsLocal(profile.mediaRoute)||master.mediaMute)return;
@@ -76,7 +103,7 @@ namespace Iowo {
             NormalizeGroups(profile.mix);
             if(profile.mix.channels.Length==workspace.working.mix.channels.Length){for(int i=0;i<profile.mix.channels.Length;i++){var a=profile.mix.channels[i];int j=a.link;if(j<=i||j>=profile.mix.channels.Length||profile.mix.channels[j].link!=i)continue;var b=profile.mix.channels[j];var old=workspace.working.mix.channels[j];bool rightChanged=b.faderDb!=old.faderDb||b.trimDb!=old.trimDb||b.mute!=old.mute||b.enabled!=old.enabled||json.Serialize(b.eq)!=json.Serialize(old.eq)||json.Serialize(b.compressor)!=json.Serialize(old.compressor)||json.Serialize(b.gate)!=json.Serialize(old.gate)||b.reverbSendDb!=old.reverbSendDb||b.delaySendDb!=old.delaySendDb||b.effectsPresetName!=old.effectsPresetName||b.effectsPresetSignature!=old.effectsPresetSignature;var source=rightChanged?b:a;var dest=rightChanged?a:b;dest.faderDb=source.faderDb;dest.trimDb=source.trimDb;dest.mute=source.mute;dest.enabled=source.enabled;dest.eq=store.Copy(source.eq);dest.compressor=store.Copy(source.compressor);dest.gate=store.Copy(source.gate);dest.reverbSendDb=source.reverbSendDb;dest.delaySendDb=source.delaySendDb;dest.effectsPresetName=source.effectsPresetName;dest.effectsPresetSignature=source.effectsPresetSignature;}}
             if(profile.mediaRoute!="broadcast"&&profile.mediaRoute!="local"&&profile.mediaRoute!="both"&&profile.mediaRoute!="off")profile.mediaRoute="broadcast";if(profile.mediaRoute!=workspace.working.mediaRoute||profile.mediaOutput!=workspace.working.mediaOutput){CloseMediaOutput();mediaInput.Reset();}if(profile.broadcastOutput!=workspace.working.broadcastOutput)CloseBroadcast();if(profile.monitorOutput!=workspace.working.monitorOutput){CloseMonitor();profile.mix.master.monitorMute=true;}
-            if(dsp!=null)dsp.Configure(profile.mix);workspace.working=store.Copy(profile);if(broadcast!=null)broadcast.Bus.Mute(profile.mix.master.mute);if(monitor!=null)monitor.Bus.Mute(profile.mix.master.monitorMute);lock(mediaLocalGate){if(mediaOutput!=null)mediaOutput.Bus.Mute(profile.mix.master.mediaMute);if(profile.mix.master.mediaMute){localMediaLeft=localMediaRight=0;localMediaGain=0;}}if(persist)store.Save(workspace);
+            if(dsp!=null)dsp.Configure(profile.mix);workspace.working=store.Copy(profile);RefreshVoiceGroupInputs();if(broadcast!=null)broadcast.Bus.Mute(profile.mix.master.mute);if(monitor!=null)monitor.Bus.Mute(profile.mix.master.monitorMute);lock(mediaLocalGate){if(mediaOutput!=null)mediaOutput.Bus.Mute(profile.mix.master.mediaMute);if(profile.mix.master.mediaMute){localMediaLeft=localMediaRight=0;localMediaGain=0;}}if(persist)store.Save(workspace);
         }
         public void Select(string device,string mode){if(state=="running")throw new InvalidOperationException("Stop the engine before selecting another input.");if(device=="media"||device.StartsWith("phone:",StringComparison.Ordinal))mode="multitrack";if(mode!="multitrack"&&mode!="master"&&mode!="stereo")throw new ArgumentException("Unsupported input mode.");var profile=new AudioProfile{id="working",name="Working mix",device=device,mode=mode};
             if(!String.IsNullOrEmpty(workspace.working.device))workspace.deviceProfiles[workspace.working.device+"|"+workspace.working.mode]=store.Copy(workspace.working);var preferred=workspace.PreferredProfile(device,mode);if(preferred!=null){var next=store.Copy(preferred);next.mix.master.mute=true;next.mix.master.monitorMute=true;Apply(next);return;}AudioProfile remembered;if(workspace.deviceProfiles.TryGetValue(device+"|"+mode,out remembered)&&(remembered.mix.channels.Length>0||device=="media")){remembered=store.Copy(remembered);remembered.id="working";remembered.name="Working mix";remembered.mix.master.mute=true;remembered.mix.master.monitorMute=true;Apply(remembered);return;}
@@ -101,7 +128,24 @@ namespace Iowo {
                 message=phoneInput!=null?"On the selected phone, tap Enable microphone for Studio and allow microphone access. Camera changes keep this microphone selected.":p.device=="simulation"?"SIMULATED audio — hardware capture and playback are not started.":"Input is running. Master and headphone outputs remain muted until explicitly enabled.";store.Save(workspace);
             }catch{StopCore();throw;}
         }
-        private void Process(float[] samples,int count){var current=dsp;if(current==null)return;var extra=mediaScratch;if(extra!=null)mediaInput.Read(extra,count,rate);current.Process(samples,count,extra);var tap=listenBuffer;if(tap!=null)tap.Push(current.Broadcast,count);Volatile.Write(ref lastProcessFrames,count);Interlocked.Exchange(ref lastBlock,Stopwatch.GetTimestamp());var bus=broadcast;if(bus!=null)bus.Bus.Push(current.Broadcast,count);var phones=monitor;if(phones!=null)phones.Bus.Push(current.Monitor,count);}
+        private void Process(float[] samples,int count){var current=dsp;if(current==null)return;var extra=mediaScratch;if(extra!=null)mediaInput.Read(extra,count,rate);current.Process(samples,count,extra);var tap=listenBuffer;if(tap!=null)tap.Push(current.Broadcast,count);
+            var vtap=VoiceAudioTap;string vtarget=VoiceTapTarget??"";
+            if(vtap!=null&&count>0&&vtarget.Length>0&&vtarget!="media"){
+                try{
+                    if(vtarget=="master"&&current.Broadcast!=null&&current.Broadcast.Length>=count*2){
+                        var mono=new float[count];for(int f=0;f<count;f++)mono[f]=(current.Broadcast[f*2]+current.Broadcast[f*2+1])*0.5f;
+                        vtap(mono,rate);
+                    }else if(vtarget.StartsWith("group:",StringComparison.Ordinal)&&inputs>0&&samples.Length>=count*inputs){
+                        var idxs=voiceGroupInputs;
+                        if(idxs!=null&&idxs.Length>0){
+                            var mono=new float[count];float inv=1f/idxs.Length;
+                            for(int f=0;f<count;f++){float sum=0f;int baseIdx=f*inputs;for(int k=0;k<idxs.Length;k++){int ch=idxs[k];if(ch<inputs)sum+=samples[baseIdx+ch];}mono[f]=sum*inv;}
+                            vtap(mono,rate);
+                        }
+                    }
+                }catch{}
+            }
+            Volatile.Write(ref lastProcessFrames,count);Interlocked.Exchange(ref lastBlock,Stopwatch.GetTimestamp());var bus=broadcast;if(bus!=null)bus.Bus.Push(current.Broadcast,count);var phones=monitor;if(phones!=null)phones.Bus.Push(current.Monitor,count);}
         private void SendListen(){while(listenAlive){try{var tap=listenBuffer;if(tap!=null){bool wanted=WantsListen!=null&&WantsListen();tap.Enabled=wanted;if(wanted){for(int i=0;i<4;i++){var packet=tap.Packet();if(packet==null)break;if(ListenPacket!=null)ListenPacket(packet);}}else tap.Clear();}}catch(Exception ex){Debug.WriteLine(ex.Message);}Thread.Sleep(4);}}
         private void ProcessMediaClock(){try{var empty=new float[0];long next=Stopwatch.GetTimestamp(),period=Stopwatch.Frequency*frames/rate;while(mediaClockRunning){Process(empty,frames);next+=period;long now=Stopwatch.GetTimestamp();if(now-next>period*2)next=now;int wait=(int)((next-now)*1000/Stopwatch.Frequency);if(wait>0)Thread.Sleep(wait);}}catch(Exception error){captureFailure=error.Message;}}
         private void Simulate(){var data=new float[frames*inputs];long sample=0;var clock=Stopwatch.StartNew();while(simulate){for(int f=0;f<frames;f++,sample++)for(int c=0;c<inputs;c++)data[f*inputs+c]=(float)(.125*Math.Sin(2*Math.PI*(180+c*63)*sample/rate));Process(data,frames);double remaining=sample*1000.0/rate-clock.Elapsed.TotalMilliseconds;if(remaining>1)Thread.Sleep((int)remaining);}}

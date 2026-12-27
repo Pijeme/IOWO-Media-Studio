@@ -118,9 +118,53 @@
   }
   return slideIdx;
  }
+ const blockTags=new Set(['DIV','P','H1','H2','H3','H4','H5','H6','LI','BLOCKQUOTE']);
+ let knownLines=null;
+ function wrapLooseEditorNodes(){
+  const hasLoose=[...editor.childNodes].some(n=>n.nodeType===3?n.nodeValue.length>0:(n.nodeType===1&&!blockTags.has(n.tagName)&&n.tagName!=='BR'));
+  if(!hasLoose)return;
+  const sel=window.getSelection();
+  const saved=sel&&sel.rangeCount&&editor.contains(sel.anchorNode)?{an:sel.anchorNode,ao:sel.anchorOffset,fn:sel.focusNode,fo:sel.focusOffset}:null;
+  let node=editor.firstChild;
+  while(node){
+   if(node.nodeType===1&&blockTags.has(node.tagName)){node=node.nextSibling;continue;}
+   if(node.nodeType===1&&node.tagName==='BR'){const next=node.nextSibling,div=document.createElement('div');div.className='notes-line notes-break';editor.insertBefore(div,node);div.appendChild(node);node=next;continue;}
+   const div=document.createElement('div');div.className='notes-line';editor.insertBefore(div,node);
+   while(node&&!(node.nodeType===1&&(blockTags.has(node.tagName)||node.tagName==='BR'))){const next=node.nextSibling;div.appendChild(node);node=next;}
+   if(node&&node.nodeType===1&&node.tagName==='BR'){const next=node.nextSibling;node.remove();node=next;}
+  }
+  if(saved&&editor.contains(saved.an)&&editor.contains(saved.fn)){try{sel.setBaseAndExtent(saved.an,saved.ao,saved.fn,saved.fo);}catch{}}
+ }
+ function activeLineFromCaret(){
+  const sel=window.getSelection();if(!sel||!sel.rangeCount||!editor.contains(sel.anchorNode))return null;
+  let node=sel.anchorNode;while(node&&node.parentNode!==editor)node=node.parentNode;
+  return node&&node.nodeType===1?node:null;
+ }
  function syncFromEditor(fromCaret=true){
   if(!doc)return;
+  if(fromCaret){
+   wrapLooseEditorNodes();
+   const activeLine=activeLineFromCaret();
+   if(activeLine)delete activeLine.dataset.pasted;
+  }
+  if(knownLines){
+   for(const child of editor.children){if(!knownLines.has(child))delete child.dataset.pasted;}
+   knownLines=null;
+  }
   const parsed=N.parseElement(editor);
+  for(const child of editor.children){
+   if(!blockTags.has(child.tagName))continue;
+   const info=parsed.lineRoles?.get(child);
+   child.classList.add('notes-line');
+   if(info){
+    child.classList.remove('notes-break');
+    if(child.dataset.role!==info.role)child.dataset.role=info.role;
+    if(info.kind)child.dataset.kind=info.kind;else delete child.dataset.kind;
+   }else{
+    child.classList.add('notes-break');
+    delete child.dataset.role;delete child.dataset.kind;delete child.dataset.pasted;
+   }
+  }
   outline={theme:parsed.theme,slides:parsed.slides};
   doc.text=parsed.plainText;doc.rich=copy(parsed.slides);
   if(fromCaret){const caretSlide=activeSlideIndexFromCaret();if(caretSlide!==null)index=caretSlide;}
@@ -231,6 +275,7 @@
   }else{editor.insertAdjacentHTML('beforeend','<div class="notes-line notes-break"><br></div>'+cleanHtml);}
   syncFromEditor(false);
  });
+ editor.addEventListener('keydown',e=>{if(e.key==='Enter')knownLines=new Set(editor.children);});
  editor.addEventListener('input',()=>syncFromEditor(true));
  editor.addEventListener('click',()=>{const s=activeSlideIndexFromCaret();if(s!==null&&s!==index&&s<outline.slides.length){index=s;drawSlides();changed();}});
  editor.addEventListener('keyup',()=>{const s=activeSlideIndexFromCaret();if(s!==null&&s!==index&&s<outline.slides.length){index=s;drawSlides();changed();}});

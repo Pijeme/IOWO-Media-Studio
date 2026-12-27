@@ -187,6 +187,14 @@
     return mixerBadge;
   }
 
+  function shortSourceName(name) {
+    const raw = String(name || '').replace(/^★\s*/, '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('Studio')) return raw.replace(/^Studio\s+Mixer\s*·\s*/i, 'Mixer · ').replace(/^Studio\s*·\s*/i, '');
+    const stripped = raw.replace(/\s*\([^)]{8,}\)\s*$/, '').trim();
+    return stripped.length > 26 ? stripped.slice(0, 25) + '…' : stripped;
+  }
+
   function updateIndicators() {
     const dot = $('voiceDot');
     const btn = $('voiceToggleBtn');
@@ -197,10 +205,11 @@
     dot.className = 'sermon-voice-dot' + (listening ? ' live' : '');
     if (listening) {
       const eng = cfg.engine === 'cuda' ? 'GPU' : 'CPU';
-      info.textContent = `Input: ${activeDeviceName || 'Active mic'} · ${eng} (${cfg.model.replace('ggml-', '').replace('.bin', '')})`;
-      info.title = info.textContent;
+      info.textContent = `Input: ${shortSourceName(activeDeviceName) || 'Active mic'} · ${eng} (${cfg.model.replace('ggml-', '').replace('.bin', '')})`;
+      info.title = `${activeDeviceName || 'Active mic'} · ${eng} (${cfg.model.replace('ggml-', '').replace('.bin', '')})`;
     } else {
-      info.textContent = cfg.lastDeviceName ? `Last input: ${cfg.lastDeviceName} (Off)` : 'Audio input: Not active';
+      info.textContent = cfg.lastDeviceName ? `Last input: ${shortSourceName(cfg.lastDeviceName)} (Off)` : 'Audio input: Not active';
+      info.title = cfg.lastDeviceName || '';
       $('voiceBarMeterFill').style.width = '0%';
     }
     const badge = ensureMixerBadge();
@@ -323,20 +332,39 @@
     </div>
   `);
 
-  function populateMicSelect(selectEl, mics, preferredId) {
+  function populateMicSelect(selectEl, mics, preferredId, mixerSources) {
     selectEl.replaceChildren();
+    const ms = mixerSources || hostInfo?.mixerSources;
+    if (ms) {
+      const studioGrp = document.createElement('optgroup');
+      studioGrp.label = 'Studio Audio (Active Mixer / Media)';
+      const mediaOpt = new Option('Studio · Media Playback Only', 'studio:media');
+      if (preferredId === 'studio:media') mediaOpt.selected = true;
+      studioGrp.appendChild(mediaOpt);
+      for (const g of (ms.groups || [])) {
+        const val = 'studio:group:' + g.id;
+        const opt = new Option(`Studio Mixer · Group: ${g.name} (${g.members} ch)`, val);
+        if (preferredId === val) opt.selected = true;
+        studioGrp.appendChild(opt);
+      }
+      const masterOpt = new Option('Studio Mixer · Active Master Mix', 'studio:master');
+      if (preferredId === 'studio:master') masterOpt.selected = true;
+      studioGrp.appendChild(masterOpt);
+      selectEl.appendChild(studioGrp);
+    }
+    const micGrp = document.createElement('optgroup');
+    micGrp.label = 'Windows Microphones';
     if (!mics || !mics.length) {
-      selectEl.add(new Option('No active microphone found', ''));
-      return;
+      micGrp.appendChild(new Option('No active microphone found', ''));
+    } else {
+      for (const m of mics) {
+        const opt = new Option((m.IsDefault ? '★ ' : '') + m.Name, m.Id);
+        if (preferredId && (m.Id === preferredId || ('mic:' + m.Id) === preferredId)) opt.selected = true;
+        micGrp.appendChild(opt);
+      }
     }
-    for (const m of mics) {
-      const opt = new Option((m.IsDefault ? '★ ' : '') + m.Name, m.Id);
-      if (preferredId && m.Id === preferredId) opt.selected = true;
-      selectEl.add(opt);
-    }
-    if (preferredId && ![...selectEl.options].some(o => o.value === preferredId)) {
-      selectEl.selectedIndex = 0;
-    }
+    selectEl.appendChild(micGrp);
+    if (!selectEl.value && mics && mics.length) selectEl.value = mics[0].Id;
   }
 
   async function refreshStatus() {
@@ -644,7 +672,10 @@
   function renderCapturedVerses() {
     const row = $('voiceCapturedRow');
     const chips = $('voiceCapturedChips');
-    row.hidden = capturedVerses.length === 0;
+    // Only show the extra chip bar in 1-Click Suggest mode so it never crowds PowerPoint/Sermon layout;
+    // in Instant / Delay mode, captured verses go straight into the VERSE LIST panel automatically.
+    row.hidden = cfg.mode !== 'suggest' || capturedVerses.length === 0;
+    if (row.hidden) return;
     chips.replaceChildren();
     for (const item of capturedVerses) {
       const b = document.createElement('button');
@@ -706,8 +737,8 @@
         });
         list.modified = new Date().toISOString();
         S.save('verse_lists', autoListId, JSON.parse(JSON.stringify(list)));
-        // If no prepared Verse List is currently selected, select today's auto-captured list for quick worker access
-        if (!S.listId()) S.selectList(autoListId);
+        // Automatically open today's Voice Captured verse list in the VERSE LIST panel
+        if (S.listId() !== autoListId) S.selectList(autoListId);
         else S.drawLists();
       }
     } catch { }
@@ -751,16 +782,16 @@
     const words = clean.split(' ');
     // Only trigger on short command utterances (<= 4 words) so normal preaching ("next week...", "go back to Egypt...") never false-triggers
     if (words.length > 4) return null;
-    if (/^(?:please\s+|ok(?:ay)?\s+|sige\s+)?(?:next(?:\s+(?:page|slide|verse|line))?|sunod(?:\s+(?:na|po|palihug))?|susunod|padayon|tuloy|ituloy)$/.test(clean)) {
+    if (/^(?:please\s+|ok(?:ay)?\s+|sige\s+|go\s+)?(?:next(?:\s+(?:page|slide|verse|line|one|po))?|sun[ou]d(?:\s+(?:na|po|palihug|nga\s+bersikulo))?|susun[ou]d(?:\s+(?:na|po))?|padayon|tuloy|ituloy)$/.test(clean)) {
       return 'next';
     }
-    if (/^(?:please\s+|ok(?:ay)?\s+|sige\s+)?(?:go\s+back|back(?:\s+(?:page|slide|verse))?|previous(?:\s+(?:page|slide|verse))?|balik(?:\s+(?:sa|ta|po|palihug))?|balika|ibalik|atras)$/.test(clean)) {
+    if (/^(?:please\s+|ok(?:ay)?\s+|sige\s+)?(?:go\s+back|back(?:\s+(?:page|slide|verse|one|po))?|previous(?:\s+(?:page|slide|verse))?|balik(?:\s+(?:sa|ta|po|palihug))?|balika|ibalik|atras)$/.test(clean)) {
       return 'back';
     }
     return null;
   }
 
-  function executeVoiceNav(cmd) {
+  async function executeVoiceNav(cmd) {
     const P = window.iowoScripture;
     if (!P || typeof P.state !== 'function') return false;
     const st = P.state();
@@ -768,26 +799,69 @@
     if (cmd === 'next') {
       if (st.nextPage) {
         if (P.movePage(1)) { lastAutoAdvanceAt = Date.now(); return true; }
-      } else if ($('sermonNextVerse') && !$('sermonNextVerse').disabled) {
-        $('sermonNextVerse').click();
+      }
+      if (typeof S.moveVerse === 'function') {
+        await S.moveVerse(1);
         lastAutoAdvanceAt = Date.now();
         return true;
+      }
+      if (st.draft && st.draft.book && st.draft.chapter) {
+        const nextV = (Number(st.draft.end || st.draft.start) || 1) + 1;
+        try {
+          const nextPassage = await S.resolveReference({ book: st.draft.book, chapter: st.draft.chapter, start: nextV, endChapter: st.draft.chapter, end: nextV }, st.draft.translation || S.translation());
+          if (nextPassage) { S.showReference(nextPassage, nextPassage.translation); lastAutoAdvanceAt = Date.now(); return true; }
+        } catch { }
       }
     } else if (cmd === 'back') {
       if (st.previousPage) {
         if (P.movePage(-1)) { lastAutoAdvanceAt = Date.now(); return true; }
-      } else if ($('sermonPreviousVerse') && !$('sermonPreviousVerse').disabled) {
-        $('sermonPreviousVerse').click();
+      }
+      if (typeof S.moveVerse === 'function') {
+        await S.moveVerse(-1);
         lastAutoAdvanceAt = Date.now();
         return true;
+      }
+      if (st.draft && st.draft.book && st.draft.chapter) {
+        const prevV = Math.max(1, (Number(st.draft.start) || 1) - 1);
+        if (prevV < (Number(st.draft.start) || 1)) {
+          try {
+            const prevPassage = await S.resolveReference({ book: st.draft.book, chapter: st.draft.chapter, start: prevV, endChapter: st.draft.chapter, end: prevV }, st.draft.translation || S.translation());
+            if (prevPassage) { S.showReference(prevPassage, prevPassage.translation); lastAutoAdvanceAt = Date.now(); return true; }
+          } catch { }
+        }
       }
     }
     return false;
   }
 
+  function phoneticNorm(text) {
+    return String(text || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .replace(/ph/g, 'p').replace(/h/g, '')
+      .replace(/[ou]/g, 'u').replace(/[ei]/g, 'i')
+      .replace(/[cq]/g, 'k').replace(/f/g, 'p').replace(/v/g, 'b').replace(/z/g, 's')
+      .replace(/(.)\1+/g, '$1');
+  }
+
+  function phraseOverlap(spokenRaw, targetRaw) {
+    const a = phoneticNorm(spokenRaw), b = phoneticNorm(targetRaw);
+    if (a.length < 5 || b.length < 5) return 0;
+    if (b.includes(a) && a.length >= 6) return 0.9;
+    if (a.includes(b) && b.length >= 6) return 0.9;
+    const ta = new Set(), tb = new Set();
+    for (let i = 0; i <= a.length - 3; i++) ta.add(a.slice(i, i + 3));
+    for (let i = 0; i <= b.length - 3; i++) tb.add(b.slice(i, i + 3));
+    if (!ta.size || !tb.size) return 0;
+    let hits = 0;
+    for (const g of ta) if (tb.has(g)) hits++;
+    return (hits / Math.min(ta.size, tb.size)) * 0.7 + ((2 * hits) / (ta.size + tb.size)) * 0.3;
+  }
+
   function shouldAdvanceReadingPage(spokenText, pageText, nextPageText) {
     const spoken = normWords(spokenText);
-    if (spoken.length < 1) return false;
+    if (spoken.length < 1 && phoneticNorm(spokenText).length < 5) return false;
 
     // 1. Early-advance zone: up to the 2nd-to-last content word (do NOT wait for the final word!)
     const pageWords = normWords(pageText);
@@ -817,6 +891,10 @@
         }
       }
       if (zoneHits >= 2) return true;
+
+      // Phonetic trigram fallback for Cebuano/Tagalog merged or split words (e.g. "ka mo" vs "kamo", "lami ang" vs "lamiang")
+      const tailText = pageText.slice(Math.floor(pageText.length * 0.42));
+      if (phraseOverlap(spokenText, tailText) >= 0.48) return true;
     }
 
     // 2. Or check head (first 8 words) of the next page (speaker already started reading page 2)
@@ -830,13 +908,15 @@
         }
       }
       if (nextHits >= 2) return true;
+      const nextHead = String(nextPageText || '').slice(0, 80);
+      if (phraseOverlap(spokenText, nextHead) >= 0.50) return true;
     }
     return false;
   }
 
   function tryAutoAdvancePage(spokenText) {
     if (cfg.autoAdvance === false || cfg.mode === 'suggest') return false;
-    if (Date.now() < manualOverrideUntil || Date.now() - lastAutoAdvanceAt < 1000) return false;
+    if (Date.now() < manualOverrideUntil || Date.now() - lastAutoAdvanceAt < 700) return false;
     const P = window.iowoScripture;
     if (!P || typeof P.state !== 'function') return false;
     const st = P.state();
@@ -903,10 +983,15 @@
       if (parserState.expecting) lastExpectingAt = Date.now();
       // Check short spoken navigation commands ("next", "back", "sunod", "balik", etc.)
       const navCmd = detectVoiceNavCommand(msg.text);
-      if (navCmd && Date.now() >= manualOverrideUntil) {
-        const ok = executeVoiceNav(navCmd);
+      if (navCmd) {
+        if (Date.now() < manualOverrideUntil) {
+          recordBeta('chunk', { audioSec: msg.audioSec, elapsedMs: msg.elapsedMs, text: msg.text, matched: [], action: `Nav(${navCmd}) skipped: manual override` });
+          return;
+        }
+        const stDbg = window.iowoScripture?.state?.();
+        const ok = await executeVoiceNav(navCmd);
         if (ok) betaStats.navs++;
-        recordBeta('chunk', { audioSec: msg.audioSec, elapsedMs: msg.elapsedMs, text: msg.text, matched: [], action: ok ? ('Nav: ' + navCmd) : '' });
+        recordBeta('chunk', { audioSec: msg.audioSec, elapsedMs: msg.elapsedMs, text: msg.text, matched: [], action: ok ? ('Nav: ' + navCmd) : `Nav(${navCmd}) failed (live=${!!stDbg?.live}, draft=${!!stDbg?.draft}, nextPage=${!!stDbg?.nextPage})` });
         return;
       }
       // While a multi-page (e.g. 2-line lower) verse is live, auto-advance early (~2nd-to-last word)
@@ -956,7 +1041,8 @@
       if (Date.now() < manualOverrideUntil) continue;
       if (cfg.mode === 'instant') {
         cancelPendingAutoShow();
-        S.showReference(passage, passage.translation);
+        if (typeof S.display === 'function') S.display(passage);
+        else S.showReference(passage, passage.translation);
       } else if (cfg.mode === 'delay') {
         cancelPendingAutoShow();
         $('voicePendingText').textContent = `Auto-showing ${passage.reference} (${passage.translation}) in 1.5s…`;
@@ -966,7 +1052,8 @@
           $('voicePendingBanner').hidden = true;
           pendingTimer = null;
           if (listening && Date.now() >= manualOverrideUntil) {
-            S.showReference(pCopy, pCopy.translation);
+            if (typeof S.display === 'function') S.display(pCopy);
+            else S.showReference(pCopy, pCopy.translation);
           }
         }, 1500);
       }
@@ -1175,19 +1262,46 @@
 
   // User override hooks: manual clicks in Bible / Verse List / Page / Clear always win immediately
   for (const id of ['sermonBiblePanel', 'verseListItems', 'sermonPreviousVerse', 'sermonNextVerse', 'sermonPreviousPage', 'sermonNextPage', 'sermonClearScripture']) {
-    $(id)?.addEventListener('click', () => {
+    $(id)?.addEventListener('click', e => {
+      if (!e.isTrusted) return;
       cancelPendingAutoShow();
       manualOverrideUntil = Date.now() + 4000;
     }, true);
   }
 
-  // Auto-pause Voice Detection when leaving Sermon Mode (e.g., switching to Song / Worship)
-  new MutationObserver(() => {
-    if (listening && document.body.dataset.workspace !== 'sermon') {
-      stopVoice(true);
-      S.status('Voice Bible Detection paused automatically when leaving Sermon mode.');
+  // Keep Voice Bible Detection running when switching to Media, Live, or Song tabs.
+  // It only stops when the user clicks Voice Bible: ON or starts Song Voice Lyrics.
+
+  // Step 1: Move Transition (Crossfade, ms) + Enable test sources to top-left of PROGRAM OUTPUT bar
+  // Step 2: Move all status notes, messages & warnings (#studioFooterStatus) to top <header> beside IOWO MEDIA STUDIO
+  function dockTransitionTopLeft() {
+    const header = document.querySelector('body.studio > header');
+    const anchor = header?.querySelector('.workspace-tabs, nav, .header-actions');
+    const footerStatus = $('studioFooterStatus');
+    if (header && footerStatus && footerStatus.parentElement !== header) {
+      footerStatus.classList.add('header-docked-status');
+      if (anchor) header.insertBefore(footerStatus, anchor);
+      else header.appendChild(footerStatus);
     }
-  }).observe(document.body, { attributes: true, attributeFilter: ['data-workspace'] });
+
+    const programTools = document.querySelector('.program-heading .program-tools');
+    if (!programTools) return;
+    let transDock = $('topTransitionDock');
+    if (!transDock) {
+      transDock = document.createElement('div');
+      transDock.id = 'topTransitionDock';
+      transDock.className = 'top-transition-dock';
+      // Replace/prepend right at the left edge where "PROGRAM OUTPUT · 1280 × 720" was
+      const titleSpan = programTools.querySelector('span[title*="Program output"]');
+      if (titleSpan) titleSpan.hidden = true;
+      programTools.prepend(transDock);
+    }
+    for (const el of [$('quickTransitions'), $('demoButton')]) {
+      if (el && el.parentElement !== transDock) transDock.appendChild(el);
+    }
+  }
+  setTimeout(dockTransitionTopLeft, 0);
+  window.addEventListener('load', dockTransitionTopLeft);
 
   // Host messages
   h.addEventListener('message', e => {
@@ -1213,7 +1327,7 @@
       $('voiceDownloadText').textContent = m.message || 'Downloading…';
       $('voiceDownloadFill').style.width = Math.max(2, m.percent || 0) + '%';
     } else if (m.type === 'voiceUtterance') {
-      handleUtterance(m);
+      if (m.scope !== 'song') handleUtterance(m);
     } else if (m.type === 'voiceDropped') {
       betaStats.dropped++;
       recordBeta('dropped', { message: `Dropped ${m.droppedSec}s chunk` });

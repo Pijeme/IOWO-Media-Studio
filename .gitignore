@@ -1,5 +1,6 @@
 .tools/
 .state/
+/backups/
 build/
 *.user
 *.pfx

@@ -1,6 +1,216 @@
+/* Global compact studio spacing across ALL modes (Song, Sermon, Media, Live) */
+body.studio {
+  grid-template-rows: 46px minmax(0, 1fr) !important;
+}
+body.studio > header {
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 4px 14px !important;
+}
+body.studio > main {
+  padding: 6px 12px 4px !important;
+  gap: 6px 10px !important;
+  grid-template-rows: minmax(0, 1fr) minmax(220px, 44%) 62px !important;
+}
+body.studio .program-section {
+  gap: 4px !important;
+}
+body.studio .output-toolbar {
+  padding: 2px 0 !important;
+  min-height: 0 !important;
+}
+body.studio .output-toolbar button,
+body.studio .output-toolbar select {
+  padding: 4px 8px !important;
+  line-height: 16px !important;
+}
+body.studio[data-workspace="song"] > main > #songWorkspace,
+body.studio[data-workspace="sermon"] > main > #sermonWorkspace,
+body.studio[data-workspace="media"] > main > #mediaWorkspace,
+body.studio[data-workspace="live"] > main > #liveWorkspace {
+  grid-column: 1 !important;
+  grid-row: 2 / 4 !important;
+}
+body.studio > main > footer {
+  grid-column: 2 !important;
+  grid-row: 3 !important;
+  justify-content: stretch !important;
+  align-items: stretch !important;
+  padding: 5px 0 2px !important;
+  margin-top: 0 !important;
+  min-height: 54px !important;
+  height: auto !important;
+  gap: 4px !important;
+  overflow: visible !important;
+}
+body.studio > main > footer #switchControls {
+  display: grid !important;
+  grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+  width: 100% !important;
+  align-items: stretch !important;
+}
+body.studio > main > footer #switchControls #standby {
+  grid-column: 1 / span 4 !important;
+  grid-row: 1 !important;
+  justify-content: center !important;
+}
+body.studio > main > footer #switchControls #announcementsButton,
+body.studio > main > footer #switchControls > button:not(#standby):not([id^="switch"]) {
+  grid-column: 5 / span 5 !important;
+  grid-row: 1 !important;
+  justify-content: center !important;
+}
+body.studio > main > footer #switchControls > button[id^="switch"] {
+  grid-row: 2 !important;
+  justify-content: center !important;
+  padding: 4px 2px !important;
+}
+body.studio > main > footer button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 4px 6px !important;
+  font-size: 11px !important;
+  line-height: 16px !important;
+  min-height: 24px !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+body.studio > main > footer .switch-controls kbd {
+  font-size: 10px !important;
+  padding: 1px 4px !important;
+}
+body.studio .program-heading {
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+}
+body.studio .program-heading::-webkit-scrollbar {
+  display: none;
+}
+body.studio .program-heading > * {
+  flex-shrink: 0 !important;
+}
+body.studio > header #studioFooterStatus.header-docked-status {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 8px;
+  gap: 1px;
+  overflow: hidden;
+}
+body.studio > header #studioFooterStatus.header-docked-status #studioStatusSummary {
+  font-size: 11px !important;
+  padding: 1px 6px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+body.studio > header #studioFooterStatus.header-docked-status #liveNotice,
+body.studio > header #studioFooterStatus.header-docked-status #notice {
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+  padding: 1px 6px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+}
+body.studio > header #studioFooterStatus.header-docked-status #notice:not(.error) {
+  border: 0 !important;
+  background: transparent !important;
+}
+.top-transition-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.top-transition-dock button,
+.top-transition-dock select,
+.top-transition-dock input {
+  font-size: 11px !important;
+  padding: 3px 7px !important;
+  line-height: 15px !important;
+  margin: 0 !important;
+}
+.top-transition-dock .quick-transitions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.top-transition-dock .quick-transitions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 !important;
+  font-size: 11px !important;
+  letter-spacing: 0;
+}
+.top-transition-dock #quickTransitionDuration {
+  width: 50px !important;
+}
+
+.presentation-thumb-size {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 auto !important;
+  font-size: 11px !important;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.presentation-thumb-size select {
+  font-size: 11px !important;
+  padding: 2px 6px !important;
+  margin: 0 !important;
+  width: auto !important;
+}
+#sermonSlidesGrid[data-thumb-size="small"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+#sermonSlidesGrid[data-thumb-size="medium"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+#sermonSlidesGrid[data-thumb-size="large"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+#sermonSlidesGrid[data-thumb-size="small"] button,
+#sermonSlidesGrid[data-thumb-size="medium"] button {
+  padding: 3px !important;
+  font-size: 10px !important;
+}
+
+#sermonPowerPointPanel > p.sermon-note,
+#shortcutContext {
+  display: none !important;
+}
+
 /* Sermon Mode — Voice Bible Detection Bar, Modals & Live Mixer Badge */
 #sermonWorkspace {
   grid-template-rows: auto minmax(0, 1fr) !important;
+  gap: 6px !important;
 }
 #sermonWorkspace .sermon-workspace-heading {
   display: none !important;
@@ -8,9 +218,9 @@
 .sermon-voice-bar {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   margin: 0;
-  padding: 5px 10px;
+  padding: 3px 8px;
   border: 1px solid rgba(114, 152, 206, 0.28);
   border-radius: 7px;
   background: rgba(16, 25, 39, 0.85);
@@ -18,7 +228,7 @@
 .sermon-voice-bar button,
 .sermon-voice-bar select {
   font-size: 11px;
-  padding: 3px 8px;
+  padding: 2px 7px;
   margin: 0;
 }
 #voiceModeSelect {

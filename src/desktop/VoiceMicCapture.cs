@@ -48,6 +48,7 @@ namespace Iowo {
         private string activeDeviceName;
         private bool isRunning;
         private bool previewOnly;
+        private bool externalMode;
         private bool lostRaised;
 
         private readonly float[] preRoll = new float[PreRollSamples];
@@ -61,6 +62,7 @@ namespace Iowo {
         private DateTime lastLevelEmit = DateTime.MinValue;
 
         public float VadThreshold { get; set; }
+        public int MaxChunkMs { get; set; }
         public string ActiveDeviceId { get { lock (sync) { return activeDeviceId ?? ""; } } }
         public string ActiveDeviceName { get { lock (sync) { return activeDeviceName ?? ""; } } }
         public bool IsRunning { get { lock (sync) { return isRunning; } } }
@@ -71,6 +73,7 @@ namespace Iowo {
 
         public VoiceMicCapture() {
             VadThreshold = 0.012f;
+            MaxChunkMs = 5500;
         }
 
         public static VoiceMicDeviceInfo[] ListDevices() {
@@ -124,6 +127,7 @@ namespace Iowo {
                 activeDeviceId = chosen.ID;
                 activeDeviceName = chosen.FriendlyName;
                 previewOnly = meterPreviewOnly;
+                externalMode = false;
                 lostRaised = false;
 
                 capture = new WasapiCapture(chosen);
@@ -197,21 +201,45 @@ namespace Iowo {
             }
         }
 
+        public void StartExternal(string sourceId, string sourceName, bool meterPreviewOnly = false) {
+            lock (sync) {
+                StopLocked();
+                activeDeviceId = sourceId ?? "studio:media";
+                activeDeviceName = sourceName ?? "Studio Audio";
+                previewOnly = meterPreviewOnly;
+                externalMode = true;
+                lostRaised = false;
+                ResetBuffersLocked();
+                isRunning = true;
+            }
+        }
+
+        public void FeedExternalMono(float[] monoSource, int sampleRate) {
+            if (monoSource == null || monoSource.Length == 0 || sampleRate <= 0) return;
+            ProcessMonoBlock(monoSource, sampleRate);
+        }
+
         private void OnDataAvailable(object sender, WaveInEventArgs e) {
             if (e.BytesRecorded <= 0) return;
+            WaveFormat fmt;
+            lock (sync) {
+                if (!isRunning || externalMode || sourceFormat == null) return;
+                fmt = sourceFormat;
+            }
+            float[] monoSource = DecodeToMonoFloat(e.Buffer, e.BytesRecorded, fmt);
+            if (monoSource.Length == 0) return;
+            ProcessMonoBlock(monoSource, fmt.SampleRate);
+        }
 
+        private void ProcessMonoBlock(float[] monoSource, int srcRate) {
             VoiceSpeechChunkEventArgs readyChunk = null;
             float rms = 0f;
             bool speakingNow = false;
             bool emitLevel = false;
 
             lock (sync) {
-                if (!isRunning || sourceFormat == null) return;
-
-                float[] monoSource = DecodeToMonoFloat(e.Buffer, e.BytesRecorded, sourceFormat);
-                if (monoSource.Length == 0) return;
-
-                float[] samples16k = ResampleTo16k(monoSource, sourceFormat.SampleRate);
+                if (!isRunning) return;
+                float[] samples16k = ResampleTo16k(monoSource, srcRate);
                 if (samples16k.Length == 0) return;
 
                 double sumSq = 0;
@@ -244,8 +272,9 @@ namespace Iowo {
                         else silenceCount += samples16k.Length;
 
                         int neededSilence = speechBuf.Count < PreferredMinSamples ? ShortSilenceEndSamples : SilenceEndSamples;
+                        int maxSamples = (int)(TargetRate * (Math.Max(1500, Math.Min(6000, MaxChunkMs)) / 1000.0));
                         bool endedBySilence = silenceCount >= neededSilence;
-                        bool reachedMax = speechBuf.Count >= MaxChunkSamples;
+                        bool reachedMax = speechBuf.Count >= maxSamples;
 
                         if (endedBySilence || reachedMax) {
                             if (speechBuf.Count >= MinSpeechSamples) {

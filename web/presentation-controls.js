@@ -12,6 +12,12 @@
  // Keep the established commands for remotes and shortcuts, with one visible transport.
  for(const id of ['sermonPreviousSlide','sermonTakeSlide','sermonNativeStart'])$(id).parentElement.classList.add('presentation-legacy-transport');
  transport.querySelectorAll('.sermon-row')[1].appendChild($('sermonReturnSlide'));
+ const sizeWrap=document.createElement('label');sizeWrap.className='presentation-thumb-size';sizeWrap.innerHTML='Size <select id="presentationThumbSize" aria-label="PowerPoint thumbnail size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select>';
+ transport.querySelectorAll('.sermon-row')[1].appendChild(sizeWrap);
+ const thumbSel=$('presentationThumbSize'),slidesGrid=$('sermonSlidesGrid');
+ const applyThumbSize=sz=>{const v=['small','medium','large'].includes(sz)?sz:'medium';thumbSel.value=v;if(slidesGrid)slidesGrid.dataset.thumbSize=v;try{localStorage.setItem('iowoSlideThumbSize',v);}catch{}};
+ applyThumbSize((()=>{try{return localStorage.getItem('iowoSlideThumbSize')||'medium';}catch{return 'medium';}})());
+ thumbSel.onchange=()=>applyThumbSize(thumbSel.value);
  const options=document.createElement('dialog');options.className='sermon-dialog';options.id='presentationOptionsDialog';
  options.innerHTML='<div class="dialog-heading"><h2>Presentation options</h2><button id="closePresentationOptions">Close</button></div><p>Click a slide or use Previous / Next to show it live immediately. Start PowerPoint for original animations, transitions and embedded videos. Take Live is for background and scene changes.</p><div id="presentationAdvanced" class="presentation-options"></div>';
  document.body.appendChild(options);

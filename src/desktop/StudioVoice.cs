@@ -17,6 +17,8 @@ namespace Iowo {
         private string voiceLanguage = "auto";
         private string voiceActiveModel = "";
         private string voiceActiveEngine = "cpu";
+        private string voiceActiveScope = "sermon"; // "sermon" | "song"
+        private volatile string voiceCustomPrompt = "";
         private readonly object voiceInitLock = new object();
 
         private void PostVoice(object value) {
@@ -73,11 +75,15 @@ namespace Iowo {
                             // Auto-restart watchdog if whisper-server hiccupped mid-sermon
                             voiceWhisper.EnsureStarted(voiceActiveModel, voiceActiveEngine == "cuda");
                         }
-                        var res = voiceWhisper.TranscribeWav(chunk.WavBytes, voiceLanguage, VoiceWhisperHost.DefaultBiblePrompt);
+                        string prompt = !String.IsNullOrWhiteSpace(voiceCustomPrompt)
+                            ? voiceCustomPrompt
+                            : VoiceWhisperHost.DefaultBiblePrompt;
+                        var res = voiceWhisper.TranscribeWav(chunk.WavBytes, voiceLanguage, prompt);
                         if (!String.IsNullOrWhiteSpace(res.Text)) {
-                            // Only emit ephemeral text for in-memory Bible reference parsing; never persisted.
+                            // Only emit ephemeral text for in-memory Bible/Lyrics matching; never persisted.
                             PostVoice(new {
                                 type = "voiceUtterance",
+                                scope = voiceActiveScope,
                                 text = res.Text,
                                 elapsedMs = res.ElapsedMs,
                                 audioSec = Math.Round(chunk.DurationSeconds, 2)
@@ -92,6 +98,7 @@ namespace Iowo {
 
         private void DisposeVoice() {
             voiceListening = false;
+            try { if (audioEngine != null) audioEngine.SetVoiceTap("", null); } catch { }
             try { if (voiceDownloadCts != null) voiceDownloadCts.Cancel(); } catch { }
             try { if (voiceWorkerCts != null) voiceWorkerCts.Cancel(); } catch { }
             try { if (voiceMic != null) voiceMic.Dispose(); } catch { }
@@ -113,13 +120,31 @@ namespace Iowo {
                 cudaInstalled = voiceWhisper.IsCudaInstalled,
                 models,
                 mics = VoiceMicCapture.ListDevices(),
+                mixerSources = audioEngine != null ? audioEngine.VoiceMixerSources() : null,
                 hardware = VoiceWhisperHost.ProbeHardware(),
                 listening = voiceListening,
+                scope = voiceActiveScope,
                 deviceId = voiceMic.ActiveDeviceId,
                 deviceName = voiceMic.ActiveDeviceName,
                 engine = voiceActiveEngine,
                 model = Path.GetFileName(voiceActiveModel ?? "")
             };
+        }
+
+        private void StartVoiceInputSource(string deviceId, string deviceLabel, bool previewOnly) {
+            if (audioEngine != null) audioEngine.SetVoiceTap("", null);
+            if (!String.IsNullOrEmpty(deviceId) && deviceId.StartsWith("studio:", StringComparison.OrdinalIgnoreCase)) {
+                var eng = Audio();
+                string tapTarget = deviceId.Substring(7); // "media" | "master" | "group:<id>"
+                string label = !String.IsNullOrWhiteSpace(deviceLabel) ? deviceLabel : ("Studio · " + tapTarget);
+                voiceMic.StartExternal(deviceId, label, previewOnly);
+                eng.SetVoiceTap(tapTarget, (mono, sr) => voiceMic.FeedExternalMono(mono, sr));
+            } else {
+                string realId = (!String.IsNullOrEmpty(deviceId) && deviceId.StartsWith("mic:", StringComparison.OrdinalIgnoreCase))
+                    ? deviceId.Substring(4)
+                    : deviceId;
+                voiceMic.Start(realId, previewOnly);
+            }
         }
 
         private async Task<bool> HandleVoiceMessage(Dictionary<string, object> message) {
@@ -137,17 +162,47 @@ namespace Iowo {
                     }
                     case "voiceMics": {
                         var mics = await Task.Run(() => VoiceMicCapture.ListDevices());
-                        if (!closing) Post(new { type = "voiceMics", requestId, ok = true, mics });
+                        var mixerSources = audioEngine != null ? audioEngine.VoiceMixerSources() : null;
+                        if (!closing) Post(new { type = "voiceMics", requestId, ok = true, mics, mixerSources });
+                        return true;
+                    }
+                    case "voiceGetSetlistSongs": {
+                        var rawIds = message.ContainsKey("ids") ? message["ids"] as System.Collections.IEnumerable : null;
+                        var ids = new List<string>();
+                        if (rawIds != null) {
+                            foreach (var item in rawIds) {
+                                string sid = item != null ? item.ToString().Trim() : "";
+                                if (!String.IsNullOrEmpty(sid) && !ids.Contains(sid) && ids.Count < 40) ids.Add(sid);
+                            }
+                        }
+                        var loaded = await Task.Run(() => {
+                            var lib = Songs();
+                            var list = new List<object>();
+                            foreach (var sid in ids) {
+                                try {
+                                    var s = lib.Get(sid);
+                                    if (s != null) list.Add(s);
+                                } catch { }
+                            }
+                            return list.ToArray();
+                        });
+                        if (!closing) Post(new { type = "voiceGetSetlistSongs", requestId, ok = true, songs = loaded });
                         return true;
                     }
                     case "voicePreviewMic": {
                         string deviceId = Json.Text(message, "deviceId");
-                        await Task.Run(() => { if (!voiceListening) voiceMic.Start(deviceId, true); });
+                        string deviceLabel = Json.Text(message, "deviceLabel");
+                        await Task.Run(() => { if (!voiceListening) StartVoiceInputSource(deviceId, deviceLabel, true); });
                         if (!closing) Post(new { type = "voicePreviewMic", requestId, ok = true });
                         return true;
                     }
                     case "voiceStopPreview": {
-                        await Task.Run(() => { if (!voiceListening) voiceMic.Stop(); });
+                        await Task.Run(() => {
+                            if (!voiceListening) {
+                                if (audioEngine != null) audioEngine.SetVoiceTap("", null);
+                                voiceMic.Stop();
+                            }
+                        });
                         if (!closing) Post(new { type = "voiceStopPreview", requestId, ok = true });
                         return true;
                     }
@@ -251,9 +306,12 @@ namespace Iowo {
                     }
                     case "voiceStart": {
                         string deviceId = Json.Text(message, "deviceId");
+                        string deviceLabel = Json.Text(message, "deviceLabel");
                         string engine = Json.Text(message, "engine");
                         string model = Json.Text(message, "model");
                         string lang = Json.Text(message, "language");
+                        string scope = Json.Text(message, "scope");
+                        string prompt = Json.Text(message, "prompt");
                         double vad = message.ContainsKey("vadThreshold") ? Convert.ToDouble(message["vadThreshold"]) : 0.012;
                         bool useGpu = String.Equals(engine, "cuda", StringComparison.OrdinalIgnoreCase);
                         string modelPath = Path.Combine(voiceWhisper.ModelsDir, model);
@@ -261,14 +319,17 @@ namespace Iowo {
                         voiceLanguage = String.IsNullOrWhiteSpace(lang) ? "auto" : lang;
                         voiceActiveEngine = useGpu ? "cuda" : "cpu";
                         voiceActiveModel = modelPath;
+                        voiceActiveScope = String.Equals(scope, "song", StringComparison.OrdinalIgnoreCase) ? "song" : "sermon";
+                        voiceCustomPrompt = prompt ?? "";
                         voiceMic.VadThreshold = (float)vad;
+                        voiceMic.MaxChunkMs = voiceActiveScope == "song" ? 1800 : 5500;
 
                         await Task.Run(() => {
                             voiceWhisper.EnsureStarted(modelPath, useGpu);
                             VoiceSpeechChunkEventArgs junk;
                             while (voiceQueue.TryTake(out junk)) { }
                             voiceListening = true;
-                            voiceMic.Start(deviceId, false);
+                            StartVoiceInputSource(deviceId, deviceLabel, false);
                         });
 
                         if (!closing) {
@@ -278,6 +339,7 @@ namespace Iowo {
                                 type = "voiceStart",
                                 requestId,
                                 ok = true,
+                                scope = voiceActiveScope,
                                 deviceId = voiceMic.ActiveDeviceId,
                                 deviceName = voiceMic.ActiveDeviceName,
                                 engine = voiceActiveEngine,
@@ -286,9 +348,17 @@ namespace Iowo {
                         }
                         return true;
                     }
+                    case "voiceSetPrompt": {
+                        voiceCustomPrompt = Json.Text(message, "prompt") ?? "";
+                        if (!closing) Post(new { type = "voiceSetPrompt", requestId, ok = true });
+                        return true;
+                    }
                     case "voiceStop": {
                         voiceListening = false;
-                        await Task.Run(() => voiceMic.Stop());
+                        await Task.Run(() => {
+                            if (audioEngine != null) audioEngine.SetVoiceTap("", null);
+                            voiceMic.Stop();
+                        });
                         if (!closing) Post(new { type = "voiceStop", requestId, ok = true });
                         return true;
                     }
