@@ -101,7 +101,7 @@ namespace Iowo {
             try{Songs();if(Account().AccountName()!=null)Songs().UseAccount(Account().AccountId());}catch(Exception error){libraryStartupError=error.Message;}
             StartupStep(4,String.IsNullOrEmpty(libraryStartupError)?"Song library prepared":"Song library needs attention");
             startupTimeout.Interval=30000;startupTimeout.Tick+=(s,e)=>{startupTimeout.Stop();FinishStartup();MessageBox.Show("The studio interface is taking longer than expected. Check WebView2 and reopen the application if it remains blank.","IOWO Media Studio");};
-            Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();await InitializeBrowser();};
+            Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();splashLyricsSyncTask=RunSplashLyricsSyncAsync();await InitializeBrowser();};
         }
         private string InitialCameraProfile(){
             string state=Path.Combine(root,".state"),marker=Path.Combine(state,"camera-profile.txt");
@@ -239,7 +239,11 @@ namespace Iowo {
                     ConfigureShortcuts(devices.Snapshot().ShortcutsEnabled);
                     PostDisplays();
                     BeginAutomaticUpdates();
-                    StartupStep(6,"Studio ready");startupTimeout.Stop();
+                    startupTimeout.Stop();
+                    if(splashLyricsSyncTask!=null&&!splashLyricsSyncTask.IsCompleted){
+                        try{await splashLyricsSyncTask;}catch{}
+                    }
+                    StartupStep(6,String.IsNullOrEmpty(splashSyncSummary)?"Studio ready":splashSyncSummary);
                     Action enterStudio=()=>{if(closing)return;FinishStartup();if(!String.IsNullOrEmpty(libraryStartupError))Post(new{type="error",message="Song library could not be opened: "+libraryStartupError});if(songScreenshot)CaptureSongScreenshot();else PostOnboarding();};
                     if(splash!=null&&!splash.IsDisposed&&!smoke&&!songScreenshot)splash.ContinueWhenReady(enterStudio);else enterStudio();
                 }else if(type=="frame") {

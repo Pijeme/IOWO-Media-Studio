@@ -7,7 +7,7 @@ using System.Linq;
 namespace Iowo {
     internal sealed partial class SongLibrary {
         public string WorkAccount="";
-        private static string Table(string table){if(table!="settings"&&table!="lyrics_presets"&&table!="scenes"&&table!="pending_submissions")throw new ArgumentException("Unsupported store.");return table;}
+        private static string Table(string table){if(table!="settings"&&table!="lyrics_presets"&&table!="scenes"&&table!="pending_submissions"&&table!="sync_queue")throw new ArgumentException("Unsupported store.");return table;}
         public object[] Records(string table){using(var db=Open())return db.Query("SELECT id,payload FROM "+Table(table)).Select(r=>(object)new{id=r[0],value=Serializer().DeserializeObject(r[1])}).ToArray();}
         public void PutRecord(string table,string id,object value){if(String.IsNullOrWhiteSpace(id)||id.Length>180)throw new ArgumentException("Invalid record ID.");string json=Serializer().Serialize(value);if(json.Length>8*1024*1024)throw new ArgumentException("Record is too large.");using(var db=Open())db.Execute("INSERT OR REPLACE INTO "+Table(table)+"(id,payload) VALUES(?,?)",id,json);}
         public void RemoveRecord(string table,string id){using(var db=Open())db.Execute("DELETE FROM "+Table(table)+" WHERE id=?",id);}

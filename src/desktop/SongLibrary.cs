@@ -122,14 +122,24 @@ namespace Iowo {
             if(snapshot==null||snapshot.Catalog==null||String.IsNullOrWhiteSpace(snapshot.AccountId))throw new ArgumentException("Invalid cloud snapshot.");
             string stage=Path.Combine(Path.GetDirectoryName(path),"cloud-stage-"+Guid.NewGuid().ToString("N")+".db");
             try{var validation=new SongLibrary(stage);var groups=Languages.ToDictionary(language=>language,language=>(object)snapshot.Downloaded.Where(song=>Required(song,"language")==language).ToArray());if(snapshot.Downloaded.Length>0)validation.ImportJson(Serializer().Serialize(new{schemaVersion=1,songsByLanguage=groups}),"",true);
-                using(var source=new SqliteDatabase(stage))using(var db=Open()){int applied=0,preserved=0;var catalog=snapshot.Catalog.Songs.ToDictionary(song=>song.Id);db.Execute("BEGIN IMMEDIATE");try{
+                using(var source=new SqliteDatabase(stage))using(var db=Open()){int applied=0,preserved=0,removed=0;var catalog=snapshot.Catalog.Songs.ToDictionary(song=>song.Id);db.Execute("BEGIN IMMEDIATE");try{
                     db.Execute("UPDATE cloud_master SET missing=1 WHERE account_id=?",snapshot.AccountId);
                     foreach(var entry in snapshot.Catalog.Songs)db.Execute("UPDATE cloud_master SET missing=0 WHERE account_id=? AND song_id=?",snapshot.AccountId,entry.Id);
+                    foreach(var gone in db.Query("SELECT song_id,payload FROM cloud_master WHERE account_id=? AND missing=1",snapshot.AccountId)){
+                        var cur=db.Query("SELECT source_json FROM songs WHERE id=?",gone[0]);
+                        if(cur.Count>0&&SameJson(cur[0][0],gone[1])){
+                            db.Execute("DELETE FROM setlist_items WHERE song_id=?",gone[0]);
+                            RemoveScopedSongReferences(db,gone[0]);
+                            db.Execute("DELETE FROM songs WHERE id=?",gone[0]);
+                            removed++;
+                        }
+                        db.Execute("DELETE FROM cloud_master WHERE account_id=? AND song_id=?",snapshot.AccountId,gone[0]);
+                    }
                     foreach(var row in source.Query("SELECT id,title,artist,language,source_json FROM songs")){CloudCatalog.Entry entry;if(!catalog.TryGetValue(row[0],out entry)||entry.Language!=row[3])throw new ArgumentException("Downloaded song does not match the verified catalog.");var current=db.Query("SELECT source_json FROM songs WHERE id=?",row[0]);var baseline=db.Query("SELECT payload FROM cloud_master WHERE account_id=? AND song_id=?",snapshot.AccountId,row[0]);bool edited=current.Count>0&&!SameJson(current[0][0],row[4])&&(baseline.Count==0||!SameJson(current[0][0],baseline[0][0]));
                         if(edited&&!useOnline)preserved++;else{if(edited)db.Execute("INSERT INTO cloud_local_history(id,song_id,payload) VALUES(?,?,?)",Guid.NewGuid().ToString("N"),row[0],current[0][0]);if(!String.IsNullOrWhiteSpace(row[2]))db.Execute("INSERT OR IGNORE INTO artists(name) VALUES(?)",row[2]);db.Execute("INSERT OR IGNORE INTO songs(id,title,artist,language,source_json) VALUES(?,?,?,?,?)",row[0],row[1],row[2],row[3],row[4]);db.Execute("UPDATE songs SET title=?,artist=?,language=?,source_json=? WHERE id=?",row[1],row[2],row[3],row[4],row[0]);db.Execute("DELETE FROM song_sections WHERE song_id=?",row[0]);db.Execute("DELETE FROM song_arrangements WHERE song_id=?",row[0]);foreach(var section in source.Query("SELECT section_id,position,payload FROM song_sections WHERE song_id=?",row[0]))db.Execute("INSERT INTO song_sections(song_id,section_id,position,payload) VALUES(?,?,?,?)",row[0],section[0],section[1],section[2]);foreach(var arrangement in source.Query("SELECT position,section_id FROM song_arrangements WHERE song_id=?",row[0]))db.Execute("INSERT INTO song_arrangements(song_id,position,section_id) VALUES(?,?,?)",row[0],arrangement[0],arrangement[1]);applied++;}
                         db.Execute("INSERT OR REPLACE INTO cloud_master(account_id,song_id,revision,payload,missing) VALUES(?,?,?,?,0)",snapshot.AccountId,row[0],entry.Revision,row[4]);
                     }
-                    db.Execute("INSERT INTO sync_history(id,payload) VALUES(?,?)",Guid.NewGuid().ToString("N"),Serializer().Serialize(new{account=snapshot.AccountId,revision=snapshot.Catalog.Revision,completed=DateTime.UtcNow.ToString("o"),applied,preserved}));db.Execute("COMMIT");return "Online library checked: "+snapshot.Catalog.Songs.Length+" songs; "+applied+" updated, "+preserved+" local edits preserved.";
+                    db.Execute("INSERT INTO sync_history(id,payload) VALUES(?,?)",Guid.NewGuid().ToString("N"),Serializer().Serialize(new{account=snapshot.AccountId,revision=snapshot.Catalog.Revision,completed=DateTime.UtcNow.ToString("o"),applied,preserved,removed}));db.Execute("COMMIT");return "Online library checked: "+snapshot.Catalog.Songs.Length+" songs; "+applied+" updated, "+removed+" removed, "+preserved+" local edits preserved.";
                 }catch{db.Execute("ROLLBACK");throw;}}
             }finally{if(File.Exists(stage))File.Delete(stage);}
         }

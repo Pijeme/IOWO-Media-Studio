@@ -205,7 +205,131 @@ namespace Iowo {
             if(type=="suiteRemoteRevoke"){string id=Json.Text(m,"id");if(id.Length==0){if(server!=null)server.RevokeRemotes();}else if(server!=null)server.RevokeRemote(id);Post(new{type="remoteDevices",devices=server==null?new object[0]:server.RemoteDevices()});Post(new{type="suiteStatus",message=id.Length==0?"All device access removed. Pair again to reconnect.":"Device access removed. Other paired devices are unchanged."});return true;}
             return false;
         }
-        private async void BeginStartupSync(){try{await Task.Delay(2500);if(closing||songSyncRunning)return;setlistSyncRunning=true;songSyncRunning=true;var library=Songs();string account=library.WorkAccount;await Task.Run(()=>SyncSetlists(library,account));if(!closing){PostSongs();PostSuite();Post(new{type="suiteStatus",message="Account setlists are ready for offline use."});}}catch(Exception){if(!closing)Post(new{type="suiteStatus",message="Working offline. Saved songs and queued setlist edits remain available; sync when connected."});}finally{setlistSyncRunning=false;songSyncRunning=false;}}
+        private Task splashLyricsSyncTask;
+        private string splashSyncSummary="";
+        private void ReportSplashStatus(string message){
+            if(closing||splash==null||splash.IsDisposed)return;
+            try{
+                Action apply=()=>{if(!closing&&splash!=null&&!splash.IsDisposed)splash.Report(splash.Stage,message);};
+                if(InvokeRequired)BeginInvoke(apply);else apply();
+            }catch{}
+        }
+        private async Task RunSplashLyricsSyncAsync(){
+            if(closing||smoke||songScreenshot)return;
+            try{
+                if(Account().AccountName()==null)return;
+                if(!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()){
+                    splashSyncSummary="Offline mode · Proceeding with local library";
+                    ReportSplashStatus(splashSyncSummary);
+                    return;
+                }
+                if(songSyncRunning)return;
+                songSyncRunning=true;
+                ReportSplashStatus("Checking internet & syncing new lyrics…");
+                var library=Songs();
+                string accountId=Account().AccountId();
+                int uploadedCount=0,queuedReview=0,downloadedCount=0;
+                bool offline=false;
+                string syncNote="";
+                await Task.Run(()=>{
+                    // Fast connectivity check first (5s) so truly offline PCs proceed immediately.
+                    try{
+                        var st=Account().RequestFast("status",new{},5000);
+                        if(!st.ContainsKey("ok")||!Convert.ToBoolean(st["ok"])){offline=true;return;}
+                    }catch(Exception ex){
+                        AppLog.Write(Path.Combine(root,".state","startup.log"),"SplashLyricsSync connectivity check: "+ex.Message);
+                        offline=true;
+                        return;
+                    }
+                    // Step 1: Auto-pull newly pushed Master Lyrics first (preserving local edits) so known master songs aren't re-uploaded.
+                    try{
+                        if(closing||Account().AccountId()!=accountId)return;
+                        ReportSplashStatus("Checking Master Lyrics updates…");
+                        var known=library.CloudRevisions(accountId);
+                        var snapshot=Account().DownloadSongsFast(known,15000,(done,total)=>{
+                            if(total>0)ReportSplashStatus("Downloading Master Lyrics ("+done+" / "+total+")…");
+                        });
+                        if(snapshot!=null&&((snapshot.Downloaded!=null&&snapshot.Downloaded.Length>0)||(snapshot.Catalog!=null&&snapshot.Catalog.Songs.Length<known.Count))){
+                            library.ApplyCloud(snapshot,false);
+                            downloadedCount=snapshot.Downloaded!=null?snapshot.Downloaded.Length:0;
+                        }
+                    }catch(Exception ex){
+                        AppLog.Write(Path.Combine(root,".state","startup.log"),"SplashLyricsSync download: "+ex.Message);
+                        syncNote="Master check skipped";
+                    }
+                    // Step 2: Auto-upload locally added or edited songs to the user's personal DB + owner review queue.
+                    try{
+                        if(closing||Account().AccountId()!=accountId)return;
+                        var personal=library.PersonalSongRecords().Select(PortableObject).ToArray();
+                        var ledger=new Dictionary<string,string>(StringComparer.Ordinal);
+                        foreach(var rec in library.Records("sync_queue").Select(PortableObject)){
+                            string rid=Convert.ToString(rec["id"]);
+                            if(!rid.StartsWith("autoupload:",StringComparison.Ordinal))continue;
+                            var val=rec["value"] as Dictionary<string,object>;
+                            if(val!=null&&val.ContainsKey("hash"))ledger[rid.Substring("autoupload:".Length)]=Convert.ToString(val["hash"]);
+                        }
+                        var toUpload=new List<Tuple<string,string,object>>();
+                        foreach(var row in personal){
+                            string sid=Convert.ToString(row["id"]);
+                            object songObj=row["value"];
+                            if(String.IsNullOrWhiteSpace(sid)||songObj==null)continue;
+                            string hash=PortableFingerprint(songObj);
+                            string prev;
+                            if(ledger.TryGetValue(sid,out prev)&&prev==hash)continue;
+                            toUpload.Add(Tuple.Create(sid,hash,songObj));
+                        }
+                        for(int i=0;i<toUpload.Count;i+=10){
+                            if(closing||Account().AccountId()!=accountId)return;
+                            var chunk=toUpload.Skip(i).Take(10).ToList();
+                            ReportSplashStatus("Uploading new lyrics ("+Math.Min(i+chunk.Count,toUpload.Count)+" / "+toUpload.Count+")…");
+                            var payload=chunk.Select(x=>new{song_id=x.Item1,song=x.Item3}).ToArray();
+                            var resp=Account().RequestFast("lyrics/auto-upload",new{songs=payload},15000);
+                            if(resp.ContainsKey("ok")&&Convert.ToBoolean(resp["ok"])){
+                                if(resp.ContainsKey("saved_personal"))uploadedCount+=Convert.ToInt32(resp["saved_personal"]);
+                                if(resp.ContainsKey("queued_review"))queuedReview+=Convert.ToInt32(resp["queued_review"]);
+                                HashSet<string> savedSet=null;
+                                object rawSaved;
+                                if(resp.TryGetValue("saved_ids",out rawSaved)&&rawSaved is IList){
+                                    savedSet=new HashSet<string>(((IList)rawSaved).Cast<object>().Select(Convert.ToString),StringComparer.Ordinal);
+                                }
+                                string stamp=DateTime.UtcNow.ToString("o");
+                                foreach(var item in chunk){
+                                    if(savedSet!=null&&!savedSet.Contains(item.Item1))continue;
+                                    library.PutRecord("sync_queue","autoupload:"+item.Item1,new{hash=item.Item2,uploadedAt=stamp});
+                                }
+                            }
+                        }
+                    }catch(Exception ex){
+                        AppLog.Write(Path.Combine(root,".state","startup.log"),"SplashLyricsSync upload: "+ex.Message);
+                        syncNote=syncNote.Length>0?syncNote+" · Upload retry next launch":"Upload retry next launch";
+                    }
+                });
+                if(closing)return;
+                if(offline){
+                    splashSyncSummary="Offline mode · Proceeding with local library";
+                    ReportSplashStatus(splashSyncSummary);
+                    return;
+                }
+                string summary="";
+                if(uploadedCount>0&&downloadedCount>0)summary="Lyrics synced · Uploaded "+uploadedCount+" personal, downloaded "+downloadedCount+" Master songs";
+                else if(uploadedCount>0)summary="Lyrics synced · Uploaded "+uploadedCount+" new song(s) to Personal DB"+(queuedReview>0?" ("+queuedReview+" for review)":"");
+                else if(downloadedCount>0)summary="Lyrics synced · Downloaded "+downloadedCount+" new Master song(s)";
+                else if(syncNote.Length>0)summary="Online · "+syncNote;
+                else summary="Lyrics up to date · Enjoy a few tips, or continue now.";
+                splashSyncSummary=summary;
+                ReportSplashStatus(summary);
+                if(rendererReady){
+                    if(downloadedCount>0)PostSongs();
+                    if(uploadedCount>0||downloadedCount>0)Post(new{type="suiteStatus",message=summary});
+                }
+            }catch(Exception){
+                splashSyncSummary="Offline mode · Proceeding with local library";
+                ReportSplashStatus(splashSyncSummary);
+            }finally{
+                songSyncRunning=false;
+            }
+        }
+        private async void BeginStartupSync(){try{for(int wait=0;wait<8&&songSyncRunning;wait++)await Task.Delay(1500);await Task.Delay(1500);if(closing||songSyncRunning)return;setlistSyncRunning=true;songSyncRunning=true;var library=Songs();string account=library.WorkAccount;await Task.Run(()=>SyncSetlists(library,account));if(!closing){PostSongs();PostSuite();Post(new{type="suiteStatus",message="Account setlists are ready for offline use."});}}catch(Exception){if(!closing)Post(new{type="suiteStatus",message="Working offline. Saved songs and queued setlist edits remain available; sync when connected."});}finally{setlistSyncRunning=false;songSyncRunning=false;}}
         private void SyncSetlists(SongLibrary library,string account){Account().Check();if(Account().AccountId()!=account)throw new InvalidOperationException("Account changed.");var incoming=new List<Dictionary<string,object>>();string cursor="";var seen=new HashSet<string>();do{var result=Account().Request("setlists/list",new{after=cursor});if(!result.ContainsKey("ok")||!Convert.ToBoolean(result["ok"]))throw new IOException("Setlist list failed.");foreach(var item in (IList)result["setlists"])incoming.Add((Dictionary<string,object>)item);object next;cursor=result.TryGetValue("next_cursor",out next)&&next!=null?Convert.ToString(next):"";if(cursor.Length>0&&!seen.Add(cursor))throw new IOException("Repeated cursor.");if(incoming.Count>2500)throw new IOException("Too many setlists.");}while(cursor.Length>0);
 
             var json=new System.Web.Script.Serialization.JavaScriptSerializer();foreach(var pending in library.SetlistOutbox(account)){var sent=json.Deserialize<Dictionary<string,object>>(json.Serialize(pending));var response=Account().Request("setlists/save",pending);if(response.ContainsKey("ok")&&Convert.ToBoolean(response["ok"]))library.ReceiveSetlist(account,(Dictionary<string,object>)response["setlist"],Convert.ToString(sent["mutation_id"]));else if(response.ContainsKey("current")&&response["current"] is Dictionary<string,object>)library.ReceiveSetlist(account,(Dictionary<string,object>)response["current"],"conflict");else throw new IOException("Setlist was not accepted.");}foreach(var remote in incoming)library.ReceiveSetlist(account,remote);
