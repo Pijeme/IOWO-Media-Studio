@@ -1,0 +1,72 @@
+[
+  {
+    "style": "flip",
+    "name": "Classic Flip",
+    "kind": "digits",
+    "target": "web/announcement-art/flip-digits.png",
+    "prompt": "Use case: stylized-concept. Asset type: production countdown digit sprite sheet, transparent PNG. Create a perfectly regular 5-column by 2-row sprite atlas of ten individual artistic numeral images in this exact reading order: top row \"0 1 2 3 4\", bottom row \"5 6 7 8 9\". Elegant ivory-white tall condensed mechanical split-flap numerals, softly bevelled matte porcelain with subtle graphite edge shadows, a hairline horizontal split exactly halfway through each glyph, crisp near-white face. No panels or tiles behind the numerals. Mandatory layout: each digit centered inside its own equal rectangular cell, identical visible height and baseline, generous transparent spacing within every cell so bevels and highlights do not touch any cell boundary. Each digit appears exactly once, no duplicates or omissions. Digits are upright front-facing and camera orthographic. All ten numerals must have consistent materials and lighting. Canvas aspect ratio 5:2. Digits occupy approximately 65% of each cell's width and 76% of its height. Transparent background throughout and inside numeral holes. No background, no rectangle, no cards, no labels, no captions, no grid lines, no watermark. This is a directly reusable runtime atlas, so strict uniform grid placement and correct digits are essential."
+  },
+  {
+    "style": "flip",
+    "name": "Classic Flip",
+    "kind": "background",
+    "target": "web/announcement-art/flip-background.png",
+    "prompt": "Use case: stylized-concept. Asset type: finished 16:9 countdown background artwork. Create a premium Classic Flip matching background for a church livestream countdown. Premium black mechanical clock atmosphere, almost-black charcoal leather and slate material, subtle horizontal dividing seam through the middle, very soft graphite edge lighting and brushed-metal corner details. Empty center, clean black stage. Keep the middle 70% of the picture calm for large timer digits and a short label. Design the corners and edges artistically without distracting from the timer. No text, no letters, no numerals, no clocks, no logo, no watermark. High quality beautiful finished artwork, crisp and refined."
+  },
+  {
+    "style": "gold",
+    "name": "Royal Gold",
+    "kind": "digits",
+    "target": "web/announcement-art/gold-digits.png",
+    "prompt": "Use case: stylized-concept. Asset type: production countdown digit sprite sheet, transparent PNG. Create a perfectly regular 5-column by 2-row sprite atlas of ten individual artistic numeral images in this exact reading order: top row \"0 1 2 3 4\", bottom row \"5 6 7 8 9\". Opulent sculpted three-dimensional polished champagne-gold numerals, elegant sharp bevels, embossed ornamental fine-line filigree inside the strokes, warm luminous highlights, deep bronze edge shading, substantial readable classic serif numeral shapes. Mandatory layout: each digit centered inside its own equal rectangular cell, identical visible height and baseline, generous transparent spacing within every cell so bevels and highlights do not touch any cell boundary. Each digit appears exactly once, no duplicates or omissions. Digits are upright front-facing and camera orthographic. All ten numerals must have consistent materials and lighting. Canvas aspect ratio 5:2. Digits occupy approximately 65% of each cell's width and 76% of its height. Transparent background throughout and inside numeral holes. No background, no rectangle, no cards, no labels, no captions, no grid lines, no watermark. This is a directly reusable runtime atlas, so strict uniform grid placement and correct digits are essential."
+  },
+  {
+    "style": "gold",
+    "name": "Royal Gold",
+    "kind": "background",
+    "target": "web/announcement-art/gold-background.png",
+    "prompt": "Use case: stylized-concept. Asset type: finished 16:9 countdown background artwork. Create a premium Royal Gold matching background for a church livestream countdown. Luxury deep midnight navy and warm black velvet, delicate flowing champagne gold ribbons and luminous dust only near the outer edges, fine restrained art-deco corner ornaments. Keep center very dark and uncluttered. Keep the middle 70% of the picture calm for large timer digits and a short label. Design the corners and edges artistically without distracting from the timer. No text, no letters, no numerals, no clocks, no logo, no watermark. High quality beautiful finished artwork, crisp and refined."
+  },
+  {
+    "style": "sapphire",
+    "name": "Neon Sapphire",
+    "kind": "digits",
+    "target": "web/announcement-art/sapphire-digits.png",
+    "prompt": "Use case: stylized-concept. Asset type: production countdown digit sprite sheet, transparent PNG. Create a perfectly regular 5-column by 2-row sprite atlas of ten individual artistic numeral images in this exact reading order: top row \"0 1 2 3 4\", bottom row \"5 6 7 8 9\". Radiant futuristic electric-cyan and sapphire-blue glass numerals, bold clean geometric shapes, luminous beveled glass strokes with a tight neon cyan halo and subtle violet reflections, unmistakably readable digits. Mandatory layout: each digit centered inside its own equal rectangular cell, identical visible height and baseline, generous transparent spacing within every cell so bevels and highlights do not touch any cell boundary. Each digit appears exactly once, no duplicates or omissions. Digits are upright front-facing and camera orthographic. All ten numerals must have consistent materials and lighting. Canvas aspect ratio 5:2. Digits occupy approximately 65% of each cell's width and 76% of its height. Transparent background throughout and inside numeral holes. No background, no rectangle, no cards, no labels, no captions, no grid lines, no watermark. This is a directly reusable runtime atlas, so strict uniform grid placement and correct digits are essential."
+  },
+  {
+    "style": "sapphire",
+    "name": "Neon Sapphire",
+    "kind": "background",
+    "target": "web/announcement-art/sapphire-background.png",
+    "prompt": "Use case: stylized-concept. Asset type: finished 16:9 countdown background artwork. Create a premium Neon Sapphire matching background for a church livestream countdown. Cinematic deep midnight blue technological atmosphere, flowing electric cyan and violet light trails and very subtle luminous particles along the outer border, layered dark blue translucent glass. Quiet very dark central area. Keep the middle 70% of the picture calm for large timer digits and a short label. Design the corners and edges artistically without distracting from the timer. No text, no letters, no numerals, no clocks, no logo, no watermark. High quality beautiful finished artwork, crisp and refined."
+  },
+  {
+    "style": "rose",
+    "name": "Rose Marble",
+    "kind": "digits",
+    "target": "web/announcement-art/rose-digits.png",
+    "prompt": "Use case: stylized-concept. Asset type: production countdown digit sprite sheet, transparent PNG. Create a perfectly regular 5-column by 2-row sprite atlas of ten individual artistic numeral images in this exact reading order: top row \"0 1 2 3 4\", bottom row \"5 6 7 8 9\". Beautiful sculptural warm ivory marble numerals, subtle natural stone veins, refined rose-gold metallic bevels and delicate champagne rim highlights, elegant and substantial classic serif forms, sophisticated luxury stationery craftsmanship. Mandatory layout: each digit centered inside its own equal rectangular cell, identical visible height and baseline, generous transparent spacing within every cell so bevels and highlights do not touch any cell boundary. Each digit appears exactly once, no duplicates or omissions. Digits are upright front-facing and camera orthographic. All ten numerals must have consistent materials and lighting. Canvas aspect ratio 5:2. Digits occupy approximately 65% of each cell's width and 76% of its height. Transparent background throughout and inside numeral holes. No background, no rectangle, no cards, no labels, no captions, no grid lines, no watermark. This is a directly reusable runtime atlas, so strict uniform grid placement and correct digits are essential."
+  },
+  {
+    "style": "rose",
+    "name": "Rose Marble",
+    "kind": "background",
+    "target": "web/announcement-art/rose-background.png",
+    "prompt": "Use case: stylized-concept. Asset type: finished 16:9 countdown background artwork. Create a premium Rose Marble matching background for a church livestream countdown. Fine art warm pearl ivory and blush marble, delicate rose-gold metallic veins and restrained rose metallic corner ribbons, soft elegant lighting. Open clean warm ivory center with subtle low contrast texture, no objects. Keep the middle 70% of the picture calm for large timer digits and a short label. Design the corners and edges artistically without distracting from the timer. No text, no letters, no numerals, no clocks, no logo, no watermark. High quality beautiful finished artwork, crisp and refined."
+  },
+  {
+    "style": "emerald",
+    "name": "Living Emerald",
+    "kind": "digits",
+    "target": "web/announcement-art/emerald-digits.png",
+    "prompt": "Use case: stylized-concept. Asset type: production countdown digit sprite sheet, transparent PNG. Create a perfectly regular 5-column by 2-row sprite atlas of ten individual artistic numeral images in this exact reading order: top row \"0 1 2 3 4\", bottom row \"5 6 7 8 9\". Artistic sculpted deep emerald-green glass numerals, rich jade crystal depth with clean gold beveled edges, restrained etched botanical leaf patterns inside the thick strokes, tiny gold highlights, luminous premium jewel craftsmanship, clearly readable forms. Mandatory layout: each digit centered inside its own equal rectangular cell, identical visible height and baseline, generous transparent spacing within every cell so bevels and highlights do not touch any cell boundary. Each digit appears exactly once, no duplicates or omissions. Digits are upright front-facing and camera orthographic. All ten numerals must have consistent materials and lighting. Canvas aspect ratio 5:2. Digits occupy approximately 65% of each cell's width and 76% of its height. Transparent background throughout and inside numeral holes. No background, no rectangle, no cards, no labels, no captions, no grid lines, no watermark. This is a directly reusable runtime atlas, so strict uniform grid placement and correct digits are essential."
+  },
+  {
+    "style": "emerald",
+    "name": "Living Emerald",
+    "kind": "background",
+    "target": "web/announcement-art/emerald-background.png",
+    "prompt": "Use case: stylized-concept. Asset type: finished 16:9 countdown background artwork. Create a premium Living Emerald matching background for a church livestream countdown. Luxurious very dark forest-green stage, soft emerald silk waves, delicate gold botanical leaf tracery and faint luminous firefly-like particles restricted to the outer edges, lush elegant atmosphere. Dark empty calm center. Keep the middle 70% of the picture calm for large timer digits and a short label. Design the corners and edges artistically without distracting from the timer. No text, no letters, no numerals, no clocks, no logo, no watermark. High quality beautiful finished artwork, crisp and refined."
+  }
+]

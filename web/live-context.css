@@ -1,12 +1,12 @@
 body.studio.live-context-enabled .program-section{grid-template-rows:auto minmax(0,1fr) 40px}
-.live-context-enabled .program-heading{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;letter-spacing:normal;min-height:24px}
-.live-context-enabled .program-heading>.program-tools{flex:1 1 200px;min-width:140px;overflow:visible}
+body.studio.live-context-enabled .program-heading{display:grid!important;grid-template-columns:max-content max-content minmax(260px,1fr);align-items:center;gap:6px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin!important;white-space:nowrap;letter-spacing:normal;min-height:24px}
+body.studio.live-context-enabled .program-heading>.program-tools{grid-column:1;grid-row:1;min-width:0;overflow:visible;flex-wrap:nowrap;gap:4px}
 .live-context-enabled #quickOutputs{flex:none}
-#liveContext{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:100%;letter-spacing:normal}
+#liveContext{grid-column:3;grid-row:1;justify-self:stretch;display:flex;justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0;width:auto;max-width:100%;letter-spacing:normal;padding:0;border:0;background:none}
 #liveContext [hidden]{display:none!important}
-.live-context-choice{display:flex;align-items:center;gap:4px;flex:none;margin:0;font-size:10px;color:#8be6cf}
-#liveContextSource{width:150px;max-width:24vw}
-#liveContextControls{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.live-context-choice{display:flex;align-items:center;gap:4px;flex:0 1 220px;min-width:80px;margin:0;font-size:10px;color:#8be6cf}
+#liveContext #liveContextSource{width:200px;max-width:100%;min-width:60px;flex:1 1 auto}
+#liveContextControls{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;flex:0 0 auto}
 #liveContextControls:empty{display:none}
 #liveContext button,#liveContext select{height:23px;min-height:0;margin:0;padding:1px 5px;font-size:10px;white-space:nowrap;flex:none}
 #liveContext select{background:#0c1724;color:#e6f3ff;border:1px solid #35495f;border-radius:4px}
@@ -15,4 +15,8 @@ body.studio.live-context-enabled .program-section{grid-template-rows:auto minmax
 #liveMediaSeek{width:70px;min-width:40px;height:18px;margin:0;flex:0 0 70px}
 #liveMediaTime,#liveSlidePosition{font-size:10px;white-space:nowrap;flex:none}
 #liveBackgroundColor{width:38px;height:23px;padding:1px;margin:0}
-@media(max-width:1280px){#liveContext{flex-basis:100%;width:100%}#liveContextSource{width:130px;max-width:28vw}.live-context-enabled .program-tools>span{font-size:8px}#liveContext button,#liveContext select{font-size:9px}#liveContextControls{gap:4px}}
+.live-background-playback{font-size:10px;color:#9dddc5;padding:2px 5px;white-space:nowrap}#liveContext button[aria-pressed=true],.preview-actions button[id^=previewMedia][aria-pressed=true]{background:#20594c;border-color:#67d6ba;color:#eafff6}
+body.studio.live-context-enabled .live-output-controls{grid-column:2;grid-row:1;display:flex;align-items:center;flex-wrap:nowrap;gap:5px;min-width:0;justify-self:start;letter-spacing:normal}body.studio.live-context-enabled .live-output-controls>button{height:24px;margin:0;padding:2px 7px;font-size:10px;white-space:nowrap}#liveContext[data-background=true] #liveContextControls{flex:0 0 auto}#liveContext #quickCapture{flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:thin}.preview-actions button[id^=previewMedia][hidden]{display:none!important}body.studio.live-context-enabled .preview-actions{height:auto;min-height:30px;flex-wrap:wrap}body.studio.live-context-enabled .monitor-preview{grid-template-rows:25px minmax(0,1fr) auto}
+@media(max-width:1280px){#liveContext #liveContextSource{width:165px}.live-context-enabled .program-tools>span{font-size:8px}#liveContext button,#liveContext select{font-size:9px}#liveContextControls{gap:4px}}
+
+body.studio.live-context-enabled .program-heading::-webkit-scrollbar{display:block;height:4px}

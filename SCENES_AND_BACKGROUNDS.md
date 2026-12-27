@@ -7,6 +7,38 @@ Sermon retains its reserved extension point.
 
 ## Quick changes during a service
 
+The toolbar uses one compact row: transitions, phone/tablet and output controls,
+then Live source controls on the right. Background videos show **Fit**, **Fill screen** and **Always
+looping**, without Play/Pause/Stop/Restart or a seek bar. A video used inside a
+scene panel says **Fill frame** and keeps that panel's size and position.
+
+**Fit** shows the whole source and may leave bars. **Fill screen** preserves the
+video's proportions while cropping its edges to fill the output. These controls
+also appear beneath Preview for videos, allowing framing before Take Live. Live
+framing changes preserve the player/time and do not change a different prepared
+Preview. Video backgrounds default to **Fill screen**. The background library
+remembers an explicit framing choice for each file, including **Fit**.
+
+Video backgrounds play and loop automatically. Media-mode videos and music keep
+their normal playback, pause, seek, loop and audio controls.
+
+In **Backgrounds → Download**, every video shows either a green **✓ Downloaded**
+badge or **Not downloaded**. The footer counts both statuses. Completed downloads
+refresh automatically; **Check downloads** rechecks local availability. Videos
+already downloaded are excluded from selection.
+
+Run the isolated 4:3 video/framing and responsive-toolbar checks with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-Announcements.ps1 -VideoBackground
+```
+
+To check download indicators with a simulated catalogue and no actual downloads:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-Announcements.ps1 -DownloadIndicators
+```
+
 The top **Live** toolbar follows Program rather than the prepared Preview.
 Phone & Tablet Control, Same/Separate output and the output target remain available.
 The adjacent controls change for cameras, video/music, images, colors, scenes,

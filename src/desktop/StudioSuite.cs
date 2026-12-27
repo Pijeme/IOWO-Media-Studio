@@ -128,6 +128,27 @@ namespace Iowo {
             if(type=="backgroundDownload"){try{await DownloadBackgrounds(m);}catch(Exception error){Post(new{type="backgroundDownloadProgress",running=false,message=error.Message,percent=0});}return true;}
             if(type!=null&&type.StartsWith("sermonMedia",StringComparison.Ordinal))return await HandleSermonMedia(type,m);
             if(type=="mediaConverter"){if(mediaImport!=null)throw new InvalidOperationException("Finish or cancel the current scan first.");SelectVideoConverter(false);return true;}
+            if(type=="announcementMedia"){
+                string requestId=Json.Text(m,"requestId"),kind=Json.Text(m,"kind");
+                try{
+                    if(kind!="image"&&kind!="video")throw new ArgumentException("Choose an image or silent video announcement first.");
+                    if(mediaImport!=null)throw new InvalidOperationException("Finish or cancel the current media import first.");
+                    string path;using(var picker=new OpenFileDialog{Title=kind=="image"?"Choose announcement image / logo":"Choose silent announcement video",Filter=kind=="image"?"Images|*.png;*.jpg;*.jpeg;*.webp":"Videos|*.mp4;*.webm;*.avi;*.mpeg;*.mpg;*.m4v;*.mov;*.mkv;*.wmv;*.flv;*.ts;*.m2ts;*.mts;*.3gp;*.vob;*.asf",CheckFileExists=true}){
+                        if(picker.ShowDialog(this)!=DialogResult.OK){Post(new{type="announcementMediaImported",requestId,cancelled=true});return true;}path=Path.GetFullPath(picker.FileName);
+                    }
+                    var library=Songs();await ImportFolders(null,new[]{path});
+                    if(!ReferenceEquals(library,Songs()))return true;
+                    var asset=SettingArray(library,"media").FirstOrDefault(value=>String.Equals(Json.Text(value,"sourcePath"),path,StringComparison.OrdinalIgnoreCase)&&Json.Text(value,"kind")==kind);
+                    // Identical files share one library ID, even when imported from different paths.
+                    if(asset==null){
+                        string contentId=await Task.Run(()=>{using(var hash=SHA256.Create())using(var input=File.OpenRead(path))return BitConverter.ToString(hash.ComputeHash(input)).Replace("-","").ToLowerInvariant();});
+                        if(!ReferenceEquals(library,Songs()))return true;
+                        asset=SettingArray(library,"media").FirstOrDefault(value=>Json.Text(value,"id")==contentId&&Json.Text(value,"kind")==kind);
+                    }
+                    if(asset==null)throw new IOException("The selected file could not be imported. Check its format or install the video decoder from Backgrounds.");
+                    Post(new{type="announcementMediaImported",requestId,source=Json.Text(asset,"id"),kind});
+                }catch(Exception error){Post(new{type="announcementMediaImported",requestId,error=error.Message});}return true;
+            }
             if(type=="backgroundImages"){
                 if(mediaImport!=null){Post(new{type="mediaImport",running=!sermonMediaBusy,message="Finish or cancel the current media import first."});return true;}
                 string[] images;if(SelectBackgroundImages!=null)images=SelectBackgroundImages();else using(var picker=new OpenFileDialog{Title="Add background images",Filter="Images|*.png;*.jpg;*.jpeg;*.webp",Multiselect=true,CheckFileExists=true}){if(picker.ShowDialog(this)!=DialogResult.OK)return true;images=picker.FileNames;}

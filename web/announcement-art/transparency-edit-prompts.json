@@ -1,0 +1,14 @@
+[
+  {
+    "style": "flip",
+    "kind": "transparent-cutout",
+    "target": "web/announcement-art/flip-digits-clean.png",
+    "prompt": "Edit this production numeral sprite atlas only to clean its transparency. Preserve all ten existing ivory split-flap numeral designs, the exact 5-column 2-row grid, digit positions, scale, order 0 1 2 3 4 / 5 6 7 8 9, and the 5:2 canvas aspect ratio. Remove ALL diffuse white/gray fog, pale rectangular cell backgrounds, grid traces, broad shadows, particles and haze outside the actual ivory glyph silhouettes. Every area between digits and every numeral hole must be fully transparent (alpha zero). Keep only the crisp numeral shapes, their bevels, internal split lines, and extremely tight edge shadows. No new artwork or text. This will be composited over live camera video so clean fully transparent empty spaces are essential."
+  },
+  {
+    "style": "sapphire",
+    "kind": "transparent-cutout",
+    "target": "web/announcement-art/sapphire-digits-clean.png",
+    "prompt": "Edit this production numeral sprite atlas to clean its transparency. Preserve the exact ten blue glass numeral shapes and colors, exact 5-column 2-row grid, existing digit positions and scale, order 0 1 2 3 4 / 5 6 7 8 9, and 5:2 canvas aspect ratio. Remove the rectangular grid/cell lines and the enormous diffuse white/cyan haze between digits. Keep the blue glass digits and only a very tight 3-pixel cyan glow around their silhouettes. All remaining space and numeral holes must be fully transparent (alpha zero). No background, no panels, no grid, no new text. This is a sprite atlas for compositing over live camera video, so preserve layout exactly and make empty spaces completely transparent."
+  }
+]

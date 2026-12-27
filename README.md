@@ -63,7 +63,8 @@ Saved scenes, remote pairing and output settings retain their existing IDs.
 
 The top **Live** toolbar follows the published source, independently of the item
 prepared in Preview or the open workspace. Camera sources show capture settings;
-videos/music show transport, seek, Loop, Mute and audio routing. Images, colors,
+background videos show Fit/Fill and play continuously; Media videos/music show
+transport, seek, Loop, Mute and audio routing. Images, colors,
 scenes, presentations, Scripture, lyrics, announcements and standby expose their
 own controls. Use the Live selector for sources in mixed scenes or separate outputs.
 Phone & Tablet Control and the output mode/target selectors remain visible.
@@ -76,6 +77,18 @@ In **Scenes → New scene / Edit**, camera layers now use **Camera mode →
 Landscape / Portrait**, with borders that follow the panel shape. For a prepared
 two-panel layout, choose **Main + portrait camera · Torn Paper** under **Layout**,
 then choose a source for each panel. Save the scene and Take Live when ready.
+
+## Announcements
+
+Open **Announcements** in any workspace. Six type buttons provide scrolling text,
+speaker lower thirds, static messages, countdowns, images/logos and silent video.
+Configured types share a green highlight, with separate Playing/Paused labels and
+an outline for the editing selection. Each type remembers its own draft.
+Countdowns include timer presets, pause/reset and five animated artistic number
+styles with matching backgrounds or transparent numbers-only display.
+Images and silent videos can use Backgrounds or a local file picker. Each type's
+settings sit below its editor, with playback controls below the live monitor.
+See the [announcement controls and test guide](ANNOUNCEMENTS_TEST_GUIDE.md).
 
 ## Media playback
 
