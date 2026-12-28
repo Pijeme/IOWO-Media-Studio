@@ -439,13 +439,21 @@ namespace Iowo {
         }
         private bool sermonMediaBusy;
         private bool backgroundDownloadBusy;
-        private void PostBackgroundCatalogue(){
-            var catalog=BackgroundDownloads.Load(root);var library=Songs();var downloads=SettingArray(library,"background-downloads");var media=SettingArray(library,"media");
-            Post(new{type="backgroundCatalogue",updatedUtc=catalog.updatedUtc,items=catalog.items.Select(item=>new{id=item.id,name=item.name,size=item.size,kind=item.kind,downloaded=downloads.Any(d=>Convert.ToString(d["id"])==item.id&&Convert.ToString(d["modified"])==item.modified&&media.Any(asset=>Convert.ToString(asset["id"])==Convert.ToString(d["assetId"])&&File.Exists(Path.Combine(root,".state","render","media",Path.GetFileName(new Uri(Convert.ToString(asset["url"])).AbsolutePath)))))}).ToArray()});
+        private void PostBackgroundCatalogue(OnlineBackgroundCatalog catalog=null,bool refreshLive=true){
+            var current=catalog??BackgroundDownloads.Current(root);var library=Songs();var downloads=SettingArray(library,"background-downloads");var media=SettingArray(library,"media");
+            Post(new{type="backgroundCatalogue",updatedUtc=current.updatedUtc,items=current.items.Select(item=>new{id=item.id,name=item.name,size=item.size,kind=item.kind,downloaded=downloads.Any(d=>Convert.ToString(d["id"])==item.id&&Convert.ToString(d["modified"])==item.modified&&media.Any(asset=>Convert.ToString(asset["id"])==Convert.ToString(d["assetId"])&&File.Exists(Path.Combine(root,".state","render","media",Path.GetFileName(new Uri(Convert.ToString(asset["url"])).AbsolutePath)))))}).ToArray()});
+            if(refreshLive){
+                Task.Run(async()=>{
+                    try{
+                        var fresh=await BackgroundDownloads.RefreshLiveAsync(root).ConfigureAwait(false);
+                        if(!closing&&IsHandleCreated&&fresh!=null&&!ReferenceEquals(fresh,current))BeginInvoke((Action)(()=>PostBackgroundCatalogue(fresh,false)));
+                    }catch{}
+                });
+            }
         }
         private async Task DownloadBackgrounds(Dictionary<string,object> message){
             if(mediaImport!=null){Post(new{type="backgroundDownloadProgress",running=false,message="Finish or cancel the current media job first.",percent=0});return;}
-            var catalog=BackgroundDownloads.Load(root);object raw;if(!message.TryGetValue("ids",out raw)||!(raw is IList))throw new ArgumentException("Select backgrounds to download.");
+            var catalog=BackgroundDownloads.Current(root);object raw;if(!message.TryGetValue("ids",out raw)||!(raw is IList))throw new ArgumentException("Select backgrounds to download.");
             var ids=((IList)raw).Cast<object>().Select(Convert.ToString).Distinct().ToArray();if(ids.Length<1||ids.Length>2000||ids.Any(id=>!catalog.items.Any(item=>item.id==id)))throw new ArgumentException("Choose backgrounds from the library.");
             var library=Songs();var selected=catalog.items.Where(item=>ids.Contains(item.id)).ToArray();
             mediaImport=new System.Threading.CancellationTokenSource();var current=mediaImport;var cancellation=current.Token;backgroundDownloadBusy=true;int complete=0,failed=0;DateTime last=DateTime.MinValue;

@@ -101,6 +101,86 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 /* Keep the channel settings entry in the processor heading, independent of tabs. */
 .audio-processor-side .side-heading-row{display:flex;align-items:center;justify-content:space-between;gap:4px;flex:none;min-width:0}.side-heading-row .side-heading{font-size:9px;letter-spacing:0;min-width:0;line-height:12px}.side-heading-row .side-settings{flex:none;font-size:9px;line-height:12px;min-height:19px;padding:2px 5px;margin:0;border:1px solid #73648e;border-radius:4px;background:#35334f;color:#eee3ff;white-space:nowrap}.side-heading-row .side-settings[aria-pressed=true]{background:#645080;border-color:#b4a3ea}.side-heading-row .side-settings:hover{background:#51456c}
 
+/* Processor power button, active tab indicator, and stable side-panel layout. */
+.audio-processor-side{padding:5px;gap:3px;scrollbar-width:thin}
+.audio-processor-side.is-master{border-top-color:#e9ba58!important;border-color:#9e8348!important}
+.audio-processor-side.is-master .side-heading{color:#f3d382}
+.audio-processor-side>*{flex-shrink:0}
+.audio-processor-side .side-selected{font-size:10px;line-height:13px}
+.audio-processor-side .side-tabs button{padding:3px 2px;line-height:12px}
+.audio-processor-side .side-knobs{gap:2px 4px}
+.audio-processor-side .side-knobs label{font-size:8.5px;line-height:11px;gap:1px}
+.audio-processor-side .side-knobs .audio-knob-wrap{gap:1px}
+.audio-processor-side .side-knobs .audio-knob-dial{width:32px;height:32px;flex-shrink:0}
+.audio-processor-side .side-knobs .audio-knob-indicator{top:2px;height:6px;width:2px;left:calc(50% - 1px)}
+.audio-processor-side .side-knobs .audio-knob-value{font-size:8px;line-height:10px;padding:1px 2px;min-width:34px}
+.audio-processor-side .side-preset{font-size:9px;padding:2px 4px;height:22px;line-height:16px}
+.audio-processor-side .side-actions{gap:3px}
+.audio-processor-side .side-actions button{font-size:9px;padding:3px 4px;line-height:12px}
+.side-power{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;font-size:9px;font-weight:700;letter-spacing:.04em;padding:3px 6px;line-height:13px;border-radius:5px;border:1px solid #4a536b;background:#202738;color:#99a8be;transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
+.side-power .power-icon{width:11px;height:11px;flex:none}
+.side-power[aria-pressed=true],.audio-processor-side .side-power[aria-pressed=true]{background:#135c45!important;border-color:#4ae6b2!important;color:#e9fff7!important;box-shadow:0 0 8px #4ae6b244}
+.side-power[aria-pressed=false],.audio-processor-side .side-power[aria-pressed=false]{background:#202738!important;border-color:#4a536b!important;color:#99a8be!important;box-shadow:none}
+.side-knobs.is-off{opacity:.52}
+.side-tabs button{position:relative}
+.side-tabs button[data-active=true]::after{content:"";position:absolute;top:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#4ae6b2;box-shadow:0 0 4px #4ae6b2}
+.side-fx-warn{font-size:8.5px;padding:2px 5px;line-height:12px;border-radius:4px;background:#593b1a;border:1px solid #e0a44c;color:#ffe6bd;text-align:center}
+.dialog-power-bar{margin:6px 0 4px;gap:8px}
+.dialog-power{width:auto;min-width:128px;padding:6px 12px;font-size:11px}
+.audio-form>.dialog-power{grid-column:1/-1;justify-self:start}
+/* Master EQ / COMP / FX stack on the left of the Broadcast Master VU and fader. */
+.audio-console #audioMaster{flex:0 0 148px;min-width:148px}
+@media(max-width:1100px){.audio-console #audioMaster{flex-basis:134px;min-width:134px}}
+.master-fader-row{justify-content:space-between;align-items:stretch;gap:4px}
+.master-proc-stack{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:0 0 42px;min-width:42px}
+.master-proc-stack button{width:100%;min-height:22px;padding:3px 2px;font-size:9px;font-weight:700;letter-spacing:.03em;border-radius:4px;border:1px solid #485b70;background:#172330;color:#9eb3c8;transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
+.master-proc-stack button:hover{border-color:#7492b0;color:#e0eefc}
+.master-proc-stack button[data-active=true]{background:#135c45!important;border-color:#4ae6b2!important;color:#e9fff7!important;box-shadow:0 0 6px #4ae6b244}
+@media(max-height:650px){.master-proc-stack{gap:2px;flex-basis:36px;min-width:36px}.master-proc-stack button{min-height:17px;font-size:8px;padding:1px}}
+/* FabFilter Pro-style dark processing dialog & visualizers. */
+#audioProcessingDialog{background:linear-gradient(180deg,#0f1623 0%,#090e17 100%);border:1px solid #2b3a4f;box-shadow:0 16px 48px #000c}
+#audioProcessingDialog .audio-eq-canvas,#audioProcessingDialog .audio-comp-canvas{width:100%;height:auto;border:1px solid #26364a;border-radius:7px;margin-top:8px;box-shadow:inset 0 0 24px #000a;touch-action:none}
+#audioProcessingDialog .audio-comp-canvas{aspect-ratio:720/160}
+#audioProcessingDialog .audio-form .audio-knob-label{background:linear-gradient(180deg,#121b29,#0b111c);border-color:#233246;border-radius:8px;color:#cbd5e1}
+#audioProcessingDialog .audio-knob-dial{background:conic-gradient(from 225deg,#fbbf24 0deg var(--knob-fill,0deg),#263447 var(--knob-fill,0deg) 270deg,transparent 270deg 360deg)}
+#audioProcessingDialog .audio-knob-value{background:#070b12;border-color:#26364a;color:#fde68a}
+#audioProcessingDialog .audio-active-preset{background:#0f212b;border-color:#2d6a7a;color:#93e5f8!important}
+/* Live Broadcast Auto Mix button & wizard dialog. */
+.mixer-main-toolbar #openAutoMix{flex:none;background:linear-gradient(135deg,#1b4d5c,#313469);border:1px solid #68d8c8;color:#e6fff9;font-weight:700}
+.mixer-main-toolbar #openAutoMix:hover:not(:disabled){background:linear-gradient(135deg,#216274,#3e4185)}
+.mixer-main-toolbar #openAutoMix:disabled{opacity:.45}
+#audioAutoMixDialog{width:min(880px,calc(100vw - 28px));background:linear-gradient(180deg,#0f1623 0%,#090e17 100%);border:1px solid #2b3a4f;box-shadow:0 16px 48px #000c}
+.automix-body{display:flex;flex-direction:column;gap:10px}
+.automix-body h3{font-size:12px;color:#93e5f8;margin:4px 0 0}
+.automix-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.automix-grid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;margin:0}
+.automix-grid select{padding:6px;background:#0b1320;color:#e2e8f0;border:1px solid #32465e;border-radius:5px;font-size:11px}
+.automix-checks{display:flex;flex-wrap:wrap;gap:14px;padding:6px 10px;background:#0d1522;border:1px solid #223247;border-radius:6px}
+.automix-checks label{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;margin:0}
+.automix-checks input{width:auto;margin:0}
+.automix-channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:220px;overflow:auto;padding:6px;background:#0a111c;border:1px solid #233349;border-radius:6px}
+.automix-row{display:grid;grid-template-columns:minmax(0,1fr) 46px 175px;align-items:center;gap:6px;padding:5px 7px;background:#111b2b;border:1px solid #223147;border-radius:5px}
+.automix-ch-name{font-size:11px;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.automix-mini-vu{height:7px;background:#070c14;border:1px solid #27384e;border-radius:3px;overflow:hidden}
+.automix-mini-vu i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#eab308 80%,#ef4444)}
+.automix-row select{padding:4px 5px;background:#0a1220;color:#e2e8f0;border:1px solid #334862;border-radius:4px;font-size:10.5px;min-width:0}
+.automix-progress{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#112330;border:1px solid #38bdf8;border-radius:6px}
+.automix-progress p{margin:0;font-size:11px;color:#bae6fd;white-space:nowrap}
+.automix-progress-track{flex:1;height:8px;background:#08101a;border-radius:4px;overflow:hidden}
+.automix-progress-bar{height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#34d399);transition:width .1s linear}
+.automix-actions{flex-wrap:wrap;gap:8px}
+.automix-actions .automix-recheck{background:#184556;border-color:#53c6de;color:#dcf9ff}
+.automix-report{display:flex;flex-direction:column;gap:5px;padding:8px;background:#0b121e;border:1px solid #24354c;border-radius:6px;max-height:190px;overflow:auto}
+.automix-report-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.automix-report-row{display:grid;grid-template-columns:82px 135px minmax(0,1fr);align-items:center;gap:8px;padding:4px 6px;border-radius:4px;font-size:11px;background:#101927}
+.automix-badge{text-align:center;font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;letter-spacing:.03em}
+.status-ok .automix-badge{background:#134e3a;color:#6ee7b7}
+.status-quiet .automix-badge{background:#5c4314;color:#fde68a}
+.status-hot .automix-badge{background:#5f1b28;color:#fda4af}
+.status-silent .automix-badge{background:#243044;color:#94a3b8}
+.automix-note{color:#94a3b8;font-size:10.5px}
+@media(max-width:780px){.automix-grid,.automix-channels{grid-template-columns:1fr}}
+
 /* Save the active software mix without opening mixer settings. */
 .mixer-main-toolbar #audioQuickSave{flex:none;background:#1c5047;border:1px solid #60bca9;color:#e0fff5;font-weight:600}.mixer-main-toolbar #audioQuickSave:disabled{opacity:.45}
 
