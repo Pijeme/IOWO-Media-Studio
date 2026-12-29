@@ -73,7 +73,7 @@ namespace Iowo {
             var next=store.Copy(workspace.working);next.mediaRoute=route;next.mediaOutput=endpoint??"";AudioOutput opened=null;
             try{if(SendsLocal(route)){opened=new AudioOutput();opened.Open(endpoint,48000,false,"",true);}
                 CloseMediaOutput();Apply(next);mediaOutputError="";lock(mediaLocalGate){mediaOutput=opened;opened=null;if(mediaOutput!=null)mediaOutput.Bus.Mute(next.mix.master.mediaMute);}ResetMediaAudio();message=route=="off"?"Media output disabled.":route=="broadcast"?"Media routed to broadcast only.":route=="local"?"Media routed to "+mediaOutput.Name+" only.":"Media routed to broadcast and "+mediaOutput.Name+".";
-            }finally{if(opened!=null)Release(opened.Dispose);}
+            }catch(Exception ex){mediaOutputError=ex.Message;throw;}finally{if(opened!=null)Release(opened.Dispose);}
         }
         private AudioPhoneInput phoneInput;public Action<string> PhoneSourceRequested;public Func<string,string> PhoneName;
         public void FeedPhoneAudio(string id,byte[] pcm){var input=phoneInput;if(input!=null&&input.DeviceId==id)input.Push(pcm);}

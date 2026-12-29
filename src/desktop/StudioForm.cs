@@ -405,23 +405,38 @@ namespace Iowo {
         }
     }
     internal sealed class StudioActivationDialog : Form {
-        private readonly ChurchAccount account;private readonly ComboBox method=new ComboBox();private readonly TextBox username=new TextBox(),secret=new TextBox();private readonly Label userLabel=new Label(),secretLabel=new Label(),status=new Label();private readonly Button activate=new Button(),cancel=new Button();private bool busy;private readonly bool renewOnly;
+        private readonly ChurchAccount account;private readonly RadioButton iowoMethod=new RadioButton(),externalMethod=new RadioButton();private readonly TextBox username=new TextBox(),secret=new TextBox();private readonly Label userLabel=new Label(),secretLabel=new Label(),status=new Label();private readonly Button activate=new Button(),cancel=new Button();private bool busy;private readonly bool renewOnly;
         public StudioActivationDialog(ChurchAccount account,string reason,bool renewOnly=false){
-            this.account=account;this.renewOnly=renewOnly;Text="Worship Media Studio — Activation";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ClientSize=new Size(570,380);
-            var title=new Label{Text="Activate Worship Media Studio",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=20,Top=18,Width=530,Height=40};
-            var note=new Label{Text=reason,Left=20,Top=65,Width=530,Height=53};
-            method.SetBounds(20,120,530,30);method.DropDownStyle=ComboBoxStyle.DropDownList;method.Items.AddRange(new object[]{"IOWO church account (two computers)","External church activation / renewal code"});method.SelectedIndex=renewOnly?1:0;method.Enabled=!renewOnly;
-            userLabel.SetBounds(20,163,135,25);username.SetBounds(160,160,390,26);username.MaxLength=200;secretLabel.SetBounds(20,200,135,25);secret.SetBounds(160,197,390,26);secret.MaxLength=500;
-            var contact=new Label{Text="Need an activation code? Contact Pijeme Franco Walawala on Facebook Messenger. Internet is required for activation only; valid external licenses work offline until expiry.",Left=20,Top=235,Width=530,Height=60};
-            status.SetBounds(20,295,530,42);status.ForeColor=Color.DarkRed;
-            activate.Text="Activate";activate.SetBounds(360,340,90,30);cancel.Text="Exit";cancel.SetBounds(460,340,90,30);cancel.DialogResult=DialogResult.Cancel;
-            method.SelectedIndexChanged+=(s,e)=>RefreshMethod();activate.Click+=async(s,e)=>await ActivateAccount();FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
-            Controls.AddRange(new Control[]{title,note,method,userLabel,username,secretLabel,secret,contact,status,activate,cancel});AcceptButton=activate;CancelButton=cancel;RefreshMethod();
+            this.account=account;this.renewOnly=renewOnly;Text="Worship Media Studio — Activation";Font=new Font("Segoe UI",9.5f);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ClientSize=new Size(570,425);
+            var title=new Label{Text="Activate Worship Media Studio",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=20,Top=16,Width=530,Height=38};
+            var note=new Label{Text=reason,Left=20,Top=58,Width=530,Height=44};
+            var box=new GroupBox{Text="Choose activation method",Left=20,Top=106,Width=530,Height=80};
+            iowoMethod.Text="IOWO church account (two computers)";iowoMethod.SetBounds(16,24,498,24);
+            externalMethod.Text="External church activation / renewal code";externalMethod.SetBounds(16,50,498,24);
+            externalMethod.Checked=renewOnly;iowoMethod.Checked=!renewOnly;iowoMethod.Enabled=!renewOnly;
+            box.Controls.AddRange(new Control[]{iowoMethod,externalMethod});
+            userLabel.SetBounds(20,203,135,25);username.SetBounds(160,200,390,26);username.MaxLength=200;
+            secretLabel.SetBounds(20,240,135,25);secret.SetBounds(160,237,390,26);secret.MaxLength=500;
+            var contact=new Label{Text="Need an activation code? Contact Pijeme Franco Walawala on Facebook Messenger. Internet is required for activation only; valid external licenses work offline until expiry.",Left=20,Top=278,Width=530,Height=54};
+            status.SetBounds(20,334,530,40);status.ForeColor=Color.DarkRed;
+            activate.Text="Activate";activate.SetBounds(360,382,90,30);cancel.Text="Exit";cancel.SetBounds(460,382,90,30);cancel.DialogResult=DialogResult.Cancel;
+            iowoMethod.CheckedChanged+=(s,e)=>{if(iowoMethod.Checked)RefreshMethod();};
+            externalMethod.CheckedChanged+=(s,e)=>{if(externalMethod.Checked)RefreshMethod();};
+            activate.Click+=async(s,e)=>await ActivateAccount();FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
+            Controls.AddRange(new Control[]{title,note,box,userLabel,username,secretLabel,secret,contact,status,activate,cancel});AcceptButton=activate;CancelButton=cancel;RefreshMethod();
         }
-        private void RefreshMethod(){bool external=method.SelectedIndex==1;username.Enabled=!external;userLabel.Text=external?"Church (set by owner)":"Username";secretLabel.Text=external?"Activation code":"Password";secret.UseSystemPasswordChar=!external;secret.Clear();}
-        private async Task ActivateAccount(){if(busy)return;string user=username.Text,value=secret.Text;bool external=method.SelectedIndex==1;if(String.IsNullOrWhiteSpace(value)||(!external&&String.IsNullOrWhiteSpace(user))){status.Text="Enter the required credentials.";return;}busy=true;activate.Enabled=cancel.Enabled=method.Enabled=false;status.ForeColor=Color.DarkSlateGray;status.Text="Connecting securely to District 4 Tool…";
+        private void RefreshMethod(){
+            bool external=externalMethod.Checked;
+            userLabel.Visible=!external;username.Visible=!external;username.Enabled=!external;
+            userLabel.Text="Username";
+            secretLabel.Text=external?"Activation code":"Password";
+            secretLabel.Top=external?203:240;secret.Top=external?200:237;
+            secret.UseSystemPasswordChar=!external;secret.Clear();
+            status.Text="";
+        }
+        private async Task ActivateAccount(){if(busy)return;string user=username.Text,value=secret.Text;bool external=externalMethod.Checked;if(String.IsNullOrWhiteSpace(value)||(!external&&String.IsNullOrWhiteSpace(user))){status.Text=external?"Enter your activation code.":"Enter your username and password.";return;}busy=true;activate.Enabled=cancel.Enabled=iowoMethod.Enabled=externalMethod.Enabled=false;status.ForeColor=Color.DarkSlateGray;status.Text="Connecting securely to activation server…";
             try{await Task.Run(()=>{if(external)account.ActivateCode(value,Environment.MachineName);else account.Activate(user,value,Environment.MachineName,true);});string reason;long expires;if(!account.LocalAccess(out reason,out expires))throw new InvalidOperationException(reason);secret.Clear();busy=false;DialogResult=DialogResult.OK;Close();}
-            catch(Exception error){status.ForeColor=Color.DarkRed;status.Text=error is System.Net.WebException?"Could not activate. Check internet, credentials, device limit or code validity. Contact the developer if needed.":error.Message;busy=false;activate.Enabled=cancel.Enabled=true;method.Enabled=!renewOnly;}
+            catch(Exception error){status.ForeColor=Color.DarkRed;status.Text=error is System.Net.WebException?"Could not activate. Check internet, credentials, device limit or code validity. Contact the developer if needed.":error.Message;busy=false;activate.Enabled=cancel.Enabled=externalMethod.Enabled=true;iowoMethod.Enabled=!renewOnly;}
             finally{value=null;}
         }
     }
