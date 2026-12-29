@@ -32,12 +32,12 @@ try{
     }
     $progressFile=Join-Path $session 'progress.json'
     $form=New-Object Windows.Forms.Form
-    $form.Text='IOWO Media Studio - Installation'
+    $form.Text='Worship Media Studio - Installation'
     $form.ClientSize=New-Object Drawing.Size(720,590)
     $form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog';$form.MaximizeBox=$false
     $form.Font=New-Object Drawing.Font('Segoe UI',10)
     $title=New-Object Windows.Forms.Label
-    $title.SetBounds(22,16,675,36);$title.Font=New-Object Drawing.Font('Segoe UI',18,[Drawing.FontStyle]::Bold);$title.Text='Install IOWO Media Studio'
+    $title.SetBounds(22,16,675,36);$title.Font=New-Object Drawing.Font('Segoe UI',18,[Drawing.FontStyle]::Bold);$title.Text='Install Worship Media Studio'
     $description=New-Object Windows.Forms.Label
     $description.SetBounds(22,61,675,52);$description.Text='Install or update Studio. Your existing settings, songs, Bible libraries and presentations are preserved when updating.'
     $steps=New-Object Windows.Forms.ListBox
@@ -180,7 +180,7 @@ try{
     $script:exitCode=1
     $message='Setup could not start: '+$_.Exception.Message+"`r`nLogs: "+$session
     Write-Error $message -ErrorAction Continue
-    try{[void][Windows.Forms.MessageBox]::Show($message,'IOWO Media Studio installation')}catch{}
+    try{[void][Windows.Forms.MessageBox]::Show($message,'Worship Media Studio installation')}catch{}
 }finally{
     if($timer){$timer.Stop();$timer.Dispose()}
     if($form){$form.Dispose()}

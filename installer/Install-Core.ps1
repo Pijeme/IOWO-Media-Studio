@@ -63,9 +63,11 @@ try{
     }
     if(!$NoShortcuts){
         Report 'shortcuts' 93 'Creating desktop and Start menu shortcuts...'
-        $programs=Join-Path ([Environment]::GetFolderPath('Programs')) 'IOWO Media Studio';New-Item -ItemType Directory -Path $programs -Force | Out-Null
+        $programs=Join-Path ([Environment]::GetFolderPath('Programs')) 'Worship Media Studio';New-Item -ItemType Directory -Path $programs -Force | Out-Null
         $shell=New-Object -ComObject WScript.Shell
-        try{foreach($file in @((Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'IOWO Media Studio.lnk'),(Join-Path $programs 'IOWO Media Studio.lnk'))){$shortcut=$shell.CreateShortcut($file);$shortcut.TargetPath=Join-Path $Destination 'build\IOWOLiveStudio.exe';$shortcut.WorkingDirectory=$Destination;$shortcut.IconLocation=Join-Path $Destination 'web\studio.ico';$shortcut.Save()}
+        try{foreach($file in @((Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Worship Media Studio.lnk'),(Join-Path $programs 'Worship Media Studio.lnk'))){$shortcut=$shell.CreateShortcut($file);$shortcut.TargetPath=Join-Path $Destination 'build\IOWOLiveStudio.exe';$shortcut.WorkingDirectory=$Destination;$shortcut.IconLocation=Join-Path $Destination 'web\wms-studio.ico';$shortcut.Save()}
+            $oldDesktop=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'IOWO Media Studio.lnk';if(Test-Path -LiteralPath $oldDesktop){Remove-Item -LiteralPath $oldDesktop -Force -ErrorAction SilentlyContinue}
+            $oldPrograms=Join-Path ([Environment]::GetFolderPath('Programs')) 'IOWO Media Studio';if(Test-Path -LiteralPath $oldPrograms){Remove-Item -LiteralPath $oldPrograms -Recurse -Force -ErrorAction SilentlyContinue}
             $shortcut=$shell.CreateShortcut((Join-Path $programs 'Network Setup.lnk'));$shortcut.TargetPath=Join-Path $Destination 'Setup.cmd';$shortcut.WorkingDirectory=$Destination;$shortcut.Save()
             $shortcut=$shell.CreateShortcut((Join-Path $programs 'Virtual Audio Setup.lnk'));$shortcut.TargetPath=Join-Path $PSHOME 'powershell.exe';$shortcut.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+(Join-Path $Destination 'scripts\Setup-VBCable.ps1')+'" -SkipIfInstalled';$shortcut.WorkingDirectory=$Destination;$shortcut.Save()
         }finally{[void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)}

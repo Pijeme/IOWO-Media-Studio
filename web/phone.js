@@ -96,7 +96,7 @@ async function start(){if(running||starting)return;if(!/^[a-f0-9]{64}$/.test(tok
 function stop(){window.iowoPhoneAudio?.disconnect();running=false;clearTimeout(retry);restore();socket?.close();closePeer();stream?.getTracks().forEach(t=>t.stop());stream=null;$('localVideo').srcObject=null;wakeLock?.release();$('startGate').hidden=false;$('dimScreen').hidden=true;}
 $('startPhone').onclick=()=>{enterFullscreen();start();};$('localVideo').onclick=enterFullscreen;$('dimScreen').onclick=event=>{event.stopPropagation();enterFullscreen();dim();};$('dimOverlay').onclick=restore;
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible'){wake();checkConnection();if(pc?.connectionState==='failed')offer();}});window.addEventListener('online',checkConnection);window.addEventListener('pagehide',stop);window.addEventListener('pageshow',()=>{if(saved('remember')==='yes')start();});setInterval(checkConnection,10000);
-$('cameraName').textContent=camera?`Camera ${camera}`:'IOWO Camera';
+$('cameraName').textContent=camera?`Camera ${camera}`:'Studio Camera';
 window.iowoPhoneTest={start,dim,restore,identityKey:storeKey,checkConnection,state:()=>({running,dimmed,capture:{...capture},trackState:stream?.getVideoTracks()[0]?.readyState,connectionState:pc?.connectionState}),fullscreen:enterFullscreen};
 if(saved('remember')==='yes')start();
 else if(!token)requestPair();

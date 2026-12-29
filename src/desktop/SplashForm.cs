@@ -173,13 +173,13 @@ namespace Iowo {
         private int stage,tip,lastRotation;
         private bool continued;
         private Action continuation;
-        private string status="Starting IOWO Media Studio…";
+        private string status="Starting Worship Media Studio…";
         public int Stage{get{return stage;}}
         internal static int TipCount{get{return messages.Length;}}
         internal string CurrentTip{get{return messages[order[tip]];}}
         public SplashForm(string root,int introSeconds=30){
             this.introSeconds=Math.Max(0,introSeconds);
-            Text="IOWO Media Studio";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;ShowInTaskbar=true;DoubleBuffered=true;BackColor=Color.FromArgb(2,18,42);
+            Text="Worship Media Studio";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;ShowInTaskbar=true;DoubleBuffered=true;BackColor=Color.FromArgb(5,11,26);
             var area=Screen.PrimaryScreen.WorkingArea;int width=Math.Min(960,Math.Max(480,area.Width-60));int height=(int)(width*9.0/16);if(height>area.Height-50){height=area.Height-50;width=(int)(height*16.0/9);}ClientSize=new Size(width,height);
             string path=Path.Combine(root,"web","splash-reference.png");if(File.Exists(path))using(var file=Image.FromFile(path))artwork=new Bitmap(file);
             try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
@@ -193,7 +193,7 @@ namespace Iowo {
             tips.Interval=250;tips.Tick+=(s,e)=>{int second=(int)elapsed.Elapsed.TotalSeconds;if(second-lastRotation>=5)AdvanceTip();if(!TryContinue(false))Invalidate();};
         }
         private void ConfigureButton(Button button,string label,int w,int h,float x,float width){
-            button.Text=label;button.FlatStyle=FlatStyle.Flat;button.FlatAppearance.BorderColor=Color.FromArgb(76,143,168);button.BackColor=Color.FromArgb(15,52,72);button.ForeColor=Color.White;button.Font=new Font("Segoe UI",Math.Max(8,w/110f),FontStyle.Regular);
+            button.Text=label;button.FlatStyle=FlatStyle.Flat;button.FlatAppearance.BorderColor=Color.FromArgb(90,130,185);button.BackColor=Color.FromArgb(14,24,48);button.ForeColor=Color.White;button.Font=new Font("Segoe UI",Math.Max(8,w/110f),FontStyle.Regular);
             button.SetBounds((int)(w*x),(int)(h*.925f),(int)(w*width),Math.Max(21,(int)(h*.058f)));Controls.Add(button);
         }
         internal void AdvanceTip(){tip=(tip+1)%order.Length;lastRotation=(int)elapsed.Elapsed.TotalSeconds;Invalidate();}
@@ -207,15 +207,16 @@ namespace Iowo {
         }
         protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;int w=ClientSize.Width,h=ClientSize.Height;
             if(artwork!=null)g.DrawImage(artwork,new Rectangle(0,0,w,h));
-            using(var shade=new LinearGradientBrush(new Rectangle(0,(int)(h*.59),w,(int)(h*.41)+1),Color.FromArgb(255,2,20,45),Color.FromArgb(255,1,12,31),90f))g.FillRectangle(shade,0,(int)(h*.59),w,(int)(h*.41)+1);
-            using(var title=new Font("Segoe UI",Math.Max(12,w/49f),FontStyle.Bold,GraphicsUnit.Pixel))using(var text=new Font("Segoe UI",Math.Max(11,w/76f),FontStyle.Regular,GraphicsUnit.Pixel))using(var white=new SolidBrush(Color.White))using(var muted=new SolidBrush(Color.FromArgb(192,216,238)))using(var gold=new SolidBrush(Color.FromArgb(255,210,48)))using(var center=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})using(var left=new StringFormat{Alignment=StringAlignment.Near,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisWord}){
-                g.DrawString(stage==6?"IOWO Media Studio is ready":"Loading IOWO Media Studio",title,white,new RectangleF(0,h*.61f,w,h*.065f),center);
-                string subtitle=stage==6?(String.IsNullOrEmpty(status)||status=="Studio ready"?"Enjoy a few tips, or continue now.":status):status;
-                g.DrawString(subtitle,text,muted,new RectangleF(0,h*.675f,w,h*.05f),center);
-                float x=w*.20f,y=h*.735f,bw=w*.60f,bh=Math.Max(8,h*.023f);using(var outer=new SolidBrush(Color.FromArgb(38,71,106)))g.FillRectangle(outer,x,y,bw,bh);using(var progress=new LinearGradientBrush(new RectangleF(x,y,bw,bh),Color.FromArgb(0,100,220),Color.FromArgb(0,236,255),0f))g.FillRectangle(progress,x,y,bw*stage/6f,bh);
+            int fadeTop=(int)(h*.70),solidTop=(int)(h*.77);
+            using(var fade=new LinearGradientBrush(new Rectangle(0,fadeTop,w,Math.Max(1,solidTop-fadeTop)+1),Color.FromArgb(0,5,11,26),Color.FromArgb(250,5,11,26),90f))g.FillRectangle(fade,0,fadeTop,w,Math.Max(1,solidTop-fadeTop)+1);
+            using(var solid=new LinearGradientBrush(new Rectangle(0,solidTop,w,h-solidTop+1),Color.FromArgb(250,5,11,26),Color.FromArgb(255,4,8,20),90f))g.FillRectangle(solid,0,solidTop,w,h-solidTop+1);
+            using(var title=new Font("Segoe UI",Math.Max(11,w/64f),FontStyle.Bold,GraphicsUnit.Pixel))using(var text=new Font("Segoe UI",Math.Max(10,w/78f),FontStyle.Regular,GraphicsUnit.Pixel))using(var white=new SolidBrush(Color.White))using(var muted=new SolidBrush(Color.FromArgb(192,216,238)))using(var accent=new SolidBrush(Color.FromArgb(103,228,255)))using(var center=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})using(var left=new StringFormat{Alignment=StringAlignment.Near,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisWord}){
+                string heading=stage==6?"Worship Media Studio is ready":(String.IsNullOrEmpty(status)?"Loading Worship Media Studio…":status);
+                g.DrawString(heading,title,white,new RectangleF(0,h*.725f,w,h*.042f),center);
+                float x=w*.20f,y=h*.772f,bw=w*.60f,bh=Math.Max(7,h*.018f);using(var outer=new SolidBrush(Color.FromArgb(30,44,72)))g.FillRectangle(outer,x,y,bw,bh);using(var progress=new LinearGradientBrush(new RectangleF(x,y,bw,bh),Color.FromArgb(0,224,255),Color.FromArgb(168,85,247),0f))g.FillRectangle(progress,x,y,bw*stage/6f,bh);
                 string current=CurrentTip;int separator=current.IndexOf('|');string category=current.Substring(0,separator),message=current.Substring(separator+1);
-                g.DrawString("TIP  •  "+category,text,gold,new RectangleF(w*.09f,h*.772f,w*.82f,h*.045f),left);
-                g.DrawString(message,text,white,new RectangleF(w*.09f,h*.818f,w*.82f,h*.09f),left);
+                g.DrawString("TIP  •  "+category,text,accent,new RectangleF(w*.09f,h*.802f,w*.82f,h*.038f),left);
+                g.DrawString(message,text,white,new RectangleF(w*.09f,h*.838f,w*.82f,h*.078f),left);
                 string footer=stage==6?"Opening in "+Math.Max(0,(int)Math.Ceiling(introSeconds-elapsed.Elapsed.TotalSeconds))+"s  •  "+messages.Length+" tips":"Preparing Studio  •  "+messages.Length+" tips";
                 g.DrawString(footer,text,muted,new RectangleF(w*.09f,h*.925f,w*.58f,h*.058f),left);
             }

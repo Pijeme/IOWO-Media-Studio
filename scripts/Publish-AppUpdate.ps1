@@ -34,7 +34,7 @@ try{
     $refreshing=$release -and !$release.draft
     if($refreshing -and !$RefreshExisting){throw 'That version is already published. Increase the version or explicitly authorize -RefreshExisting.'}
     if($refreshing){$latest=Invoke-RestMethod -Uri ($api+'/releases/latest') -Headers $headers;if($latest.tag_name -ne $tag){throw 'Only the current latest release can be refreshed without changing its version.'}}
-    if(!$release){$body=@{tag_name=$tag;target_commitish=$Commit;name=('IOWO Media Studio '+$version);body=[IO.File]::ReadAllText($NotesFile);draft=$true;prerelease=$false} | ConvertTo-Json;$release=Invoke-RestMethod -Uri ($api+'/releases') -Headers $headers -Method Post -ContentType 'application/json; charset=utf-8' -Body $body}
+    if(!$release){$body=@{tag_name=$tag;target_commitish=$Commit;name=('Worship Media Studio '+$version);body=[IO.File]::ReadAllText($NotesFile);draft=$true;prerelease=$false} | ConvertTo-Json;$release=Invoke-RestMethod -Uri ($api+'/releases') -Headers $headers -Method Post -ContentType 'application/json; charset=utf-8' -Body $body}
     $upload=$release.upload_url -replace '\{.*$',''
     if(!$upload.StartsWith('https://uploads.github.com/repos/'+$repo+'/releases/')){throw 'Unexpected GitHub upload location.'}
     $assetName=if($refreshing){'IOWO-Media-Studio-Setup.exe.pending-'+[Guid]::NewGuid().ToString('N')}else{'IOWO-Media-Studio-Setup.exe'}

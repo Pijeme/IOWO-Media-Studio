@@ -16,21 +16,21 @@ namespace Iowo {
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,".."));
             Directory.CreateDirectory(Path.Combine(root,".state"));
-            Application.ThreadException+=(s,e)=>{AppLog.Write(Path.Combine(root,".state","startup.log"),e.Exception.ToString());MessageBox.Show(e.Exception.Message,"IOWO Media Studio");};
+            Application.ThreadException+=(s,e)=>{AppLog.Write(Path.Combine(root,".state","startup.log"),e.Exception.ToString());MessageBox.Show(e.Exception.Message,"Worship Media Studio");};
             AppDomain.CurrentDomain.UnhandledException+=(s,e)=>AppLog.Write(Path.Combine(root,".state","startup.log"),Convert.ToString(e.ExceptionObject));
             try { using(var singleInstance=new System.Threading.Mutex(true,"Local\\IOWOLiveStudio",out created)) {
-                if(!created){MessageBox.Show("IOWO Media Studio is already running.");return;}
+                if(!created){MessageBox.Show("Worship Media Studio is already running.");return;}
                 bool splashSmoke=Array.IndexOf(args,"--splash-smoke")>=0,smoke=Array.IndexOf(args,"--smoke")>=0||splashSmoke,screenshot=Array.IndexOf(args,"--song-screenshot")>=0;
                 if(!smoke&&!screenshot&&!EnsureActivation(root))return;
                 if(splashSmoke||(!smoke&&!screenshot))Application.Run(new StudioApplicationContext(root,splashSmoke));
                 else Application.Run(new StudioForm(root,smoke,screenshot));
-            }}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),error.ToString());MessageBox.Show(error.Message,"IOWO Media Studio could not start");}
+            }}catch(Exception error){AppLog.Write(Path.Combine(root,".state","startup.log"),error.ToString());MessageBox.Show(error.Message,"Worship Media Studio could not start");}
         }
         private static bool EnsureActivation(string root){
             var account=new ChurchAccount(Path.Combine(root,".state"));string reason;long expires;
             if(!account.LocalAccess(out reason,out expires)){
                 using(var dialog=new StudioActivationDialog(account,reason)){if(dialog.ShowDialog()!=DialogResult.OK)return false;}
-                if(!account.LocalAccess(out reason,out expires)){MessageBox.Show(reason,"IOWO Media Studio");return false;}
+                if(!account.LocalAccess(out reason,out expires)){MessageBox.Show(reason,"Worship Media Studio");return false;}
                 string first=Path.Combine(root,".state","first-run.pending");if(!File.Exists(Path.Combine(root,".state","installation-complete.txt"))&&!File.Exists(Path.Combine(root,".state","workspace-owner.txt"))&&!File.Exists(first))File.WriteAllText(first,"1");
             }
             if(expires>0){long now=(long)(DateTime.UtcNow-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalSeconds;int days=(int)Math.Ceiling((expires-now)/86400.0);if(days<=30){string file=Path.Combine(root,".state","renewal-reminder.txt"),today=DateTime.Now.ToString("yyyy-MM-dd");if(!File.Exists(file)||File.ReadAllText(file)!=today){File.WriteAllText(file,today);MessageBox.Show("Your license expires in "+days+" day(s). Request a renewal code from Pijeme Franco Walawala on Facebook Messenger. You can enter it in Settings > Church account.","Media Studio renewal",MessageBoxButtons.OK,MessageBoxIcon.Information);}}}
@@ -41,7 +41,7 @@ namespace Iowo {
     internal sealed class StudioApplicationContext : ApplicationContext {
         private readonly string root;private readonly bool test;
         public StudioApplicationContext(string folder,bool smokeTest=false){root=folder;test=smokeTest;var splash=new SplashForm(root,test?0:30);if(test){splash.Opacity=0;splash.ShowInTaskbar=false;}MainForm=splash;splash.Shown+=(s,e)=>Start(splash);splash.Show();}
-        private void Start(SplashForm splash){try{var studio=new StudioForm(root,test,false,splash,test);MainForm=studio;studio.Show();}catch(Exception error){if(test)File.WriteAllText(Path.Combine(root,".state","splash-smoke-error.txt"),error.ToString());else MessageBox.Show(error.Message,"IOWO Media Studio could not start");splash.Close();ExitThread();}}
+        private void Start(SplashForm splash){try{var studio=new StudioForm(root,test,false,splash,test);MainForm=studio;studio.Show();}catch(Exception error){if(test)File.WriteAllText(Path.Combine(root,".state","splash-smoke-error.txt"),error.ToString());else MessageBox.Show(error.Message,"Worship Media Studio could not start");splash.Close();ExitThread();}}
     }
     internal sealed partial class StudioForm : Form {
         private readonly string root;
@@ -81,7 +81,7 @@ namespace Iowo {
         public StudioForm(string folder,bool smokeTest=false,bool captureSong=false,SplashForm startupSplash=null,bool isolatedMailbox=false) {
             isolatedRuntime=isolatedMailbox;
             smoke=smokeTest;songScreenshot=captureSong;splash=startupSplash;if(smoke||songScreenshot||splash!=null){Opacity=0;if(smoke||songScreenshot)ShowInTaskbar=false;}
-            FormClosing+=(s,e)=>{DisposeVoice();if(mediaImport!=null)mediaImport.Cancel();if(nativeSlideTimer!=null||nativeRetiring.Count>0)StopNativePowerPoint(true);if(sermonCancelFile!=null)File.WriteAllText(sermonCancelFile,"cancel");};root=folder;Text="IOWO Media Studio — Prototype";
+            FormClosing+=(s,e)=>{DisposeVoice();if(mediaImport!=null)mediaImport.Cancel();if(nativeSlideTimer!=null||nativeRetiring.Count>0)StopNativePowerPoint(true);if(sermonCancelFile!=null)File.WriteAllText(sermonCancelFile,"cancel");};root=folder;Text="Worship Media Studio";
             try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
             var workingArea=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1240,workingArea.Width);Height=Math.Min(860,workingArea.Height);
@@ -100,7 +100,7 @@ namespace Iowo {
             StartupStep(3,"Local network checked");
             try{Songs();if(Account().AccountName()!=null)Songs().UseAccount(Account().AccountId());}catch(Exception error){libraryStartupError=error.Message;}
             StartupStep(4,String.IsNullOrEmpty(libraryStartupError)?"Song library prepared":"Song library needs attention");
-            startupTimeout.Interval=30000;startupTimeout.Tick+=(s,e)=>{startupTimeout.Stop();FinishStartup();MessageBox.Show("The studio interface is taking longer than expected. Check WebView2 and reopen the application if it remains blank.","IOWO Media Studio");};
+            startupTimeout.Interval=30000;startupTimeout.Tick+=(s,e)=>{startupTimeout.Stop();FinishStartup();MessageBox.Show("The studio interface is taking longer than expected. Check WebView2 and reopen the application if it remains blank.","Worship Media Studio");};
             Load+=async (s,e)=>{if(splash!=null)startupTimeout.Start();splashLyricsSyncTask=RunSplashLyricsSyncAsync();await InitializeBrowser();};
         }
         private string InitialCameraProfile(){
@@ -407,8 +407,8 @@ namespace Iowo {
     internal sealed class StudioActivationDialog : Form {
         private readonly ChurchAccount account;private readonly ComboBox method=new ComboBox();private readonly TextBox username=new TextBox(),secret=new TextBox();private readonly Label userLabel=new Label(),secretLabel=new Label(),status=new Label();private readonly Button activate=new Button(),cancel=new Button();private bool busy;private readonly bool renewOnly;
         public StudioActivationDialog(ChurchAccount account,string reason,bool renewOnly=false){
-            this.account=account;this.renewOnly=renewOnly;Text="IOWO Media Studio — Activation";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ClientSize=new Size(570,380);
-            var title=new Label{Text="Activate IOWO Media Studio",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=20,Top=18,Width=530,Height=40};
+            this.account=account;this.renewOnly=renewOnly;Text="Worship Media Studio — Activation";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ClientSize=new Size(570,380);
+            var title=new Label{Text="Activate Worship Media Studio",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=20,Top=18,Width=530,Height=40};
             var note=new Label{Text=reason,Left=20,Top=65,Width=530,Height=53};
             method.SetBounds(20,120,530,30);method.DropDownStyle=ComboBoxStyle.DropDownList;method.Items.AddRange(new object[]{"IOWO church account (two computers)","External church activation / renewal code"});method.SelectedIndex=renewOnly?1:0;method.Enabled=!renewOnly;
             userLabel.SetBounds(20,163,135,25);username.SetBounds(160,160,390,26);username.MaxLength=200;secretLabel.SetBounds(20,200,135,25);secret.SetBounds(160,197,390,26);secret.MaxLength=500;

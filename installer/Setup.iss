@@ -4,10 +4,10 @@
 #endif
 [Setup]
 AppId=IOWO-Media-Studio-Package
-AppName=IOWO Media Studio
+AppName=Worship Media Studio
 AppVersion={#StudioVersion}
 VersionInfoVersion={#StudioVersion}.0
-AppPublisher=IOWO Media Studio
+AppPublisher=Worship Media Studio
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os

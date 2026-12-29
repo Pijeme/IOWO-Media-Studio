@@ -25,7 +25,7 @@ if((Get-Item -LiteralPath $installer).Length -ne [long]$request.size -or (Get-Fi
 if($ValidateOnly){Write-Output 'Update handoff paths and installer checksum verified.';exit 0}
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 $form=New-Object Windows.Forms.Form
-$form.Text='Updating IOWO Media Studio';$form.ClientSize=New-Object Drawing.Size(580,145);$form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog';$form.MaximizeBox=$false
+$form.Text='Updating Worship Media Studio';$form.ClientSize=New-Object Drawing.Size(580,145);$form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog';$form.MaximizeBox=$false
 if($SelfTest){$form.Opacity=0;$form.ShowInTaskbar=$false}
 $label=New-Object Windows.Forms.Label;$label.SetBounds(18,18,540,60);$label.Text='Waiting for Studio to close...'
 $bar=New-Object Windows.Forms.ProgressBar;$bar.SetBounds(18,92,540,22);$bar.Style='Marquee'
