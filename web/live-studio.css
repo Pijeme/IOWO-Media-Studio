@@ -180,6 +180,18 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .status-silent .automix-badge{background:#243044;color:#94a3b8}
 .automix-note{color:#94a3b8;font-size:10.5px}
 @media(max-width:780px){.automix-grid,.automix-channels{grid-template-columns:1fr}}
+/* Startup Extended Desktop reminder dialog. */
+#displayExtendDialog{width:min(540px,calc(100vw - 28px));background:linear-gradient(180deg,#111a29 0%,#0b121e 100%);border:1px solid #35516d;box-shadow:0 16px 48px #000c}
+#displayExtendDialog p{font-size:12px;line-height:1.5;color:#cbd5e1;margin:8px 0}
+#displayExtendDialog .extend-status{color:#7dd3fc;min-height:16px;font-size:11px}
+#displayExtendDialog .extend-actions{flex-wrap:wrap;gap:8px;margin-top:10px}
+#displayExtendDialog .extend-mute-check{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:11px;color:#94a3b8}
+#displayExtendDialog .extend-mute-check input{width:auto;margin:0}
+/* Eye-catching pulsing glow on "Show screen" when a 2nd screen is ready but not yet active. */
+@keyframes ledShowPulse{0%,100%{box-shadow:0 0 8px rgba(45,212,191,.55),0 0 18px rgba(16,185,129,.35)}50%{box-shadow:0 0 14px rgba(52,211,153,.95),0 0 28px rgba(45,212,191,.6)}}
+#startLed:not(:disabled){background:linear-gradient(135deg,#0f766e,#10b981)!important;border-color:#6ee7b7!important;color:#ffffff!important;font-weight:700;animation:ledShowPulse 1.8s ease-in-out infinite}
+#startLed:not(:disabled):hover{background:linear-gradient(135deg,#115e59,#059669)!important;box-shadow:0 0 16px rgba(110,231,183,.95)}
+#startLed:disabled{animation:none;box-shadow:none}
 
 /* Save the active software mix without opening mixer settings. */
 .mixer-main-toolbar #audioQuickSave{flex:none;background:#1c5047;border:1px solid #60bca9;color:#e0fff5;font-weight:600}.mixer-main-toolbar #audioQuickSave:disabled{opacity:.45}

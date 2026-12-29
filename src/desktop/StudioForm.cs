@@ -217,7 +217,13 @@ namespace Iowo {
             Post(new{type="shortcuts",status=shortcutStatus});
         }
         private void PostDevices(){var saved=devices.Snapshot();Post(new{type="devices",devices=devices.PublicDevices(),phoneTokens=devices.PhoneTokens,fadeDuration=saved.FadeDuration,shortcutsEnabled=saved.ShortcutsEnabled});}
-        private void PostDisplays(){var list=new List<object>();foreach(var screen in Screen.AllScreens)if(!screen.Primary)list.Add(new{id=screen.DeviceName,name=screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height});bool active=ledOutput!=null&&!ledOutput.IsDisposed;Post(new{type="ledDisplays",displays=list,active,selected=ledDevice??"",width=active?ledOutput.RenderWidth:FrameMailbox.Width,height=active?ledOutput.RenderHeight:FrameMailbox.Height,frameInterval=active?ledOutput.FrameInterval:67});}
+        [DllImport("user32.dll")] private static extern int GetDisplayConfigBufferSizes(uint flags,out uint pathCount,out uint modeCount);
+        private static string DisplayTopology(){
+            if(Screen.AllScreens.Length>1)return "extended";
+            try{uint paths,modes;if(GetDisplayConfigBufferSizes(2,out paths,out modes)==0&&paths>1)return "clone";}catch{}
+            return "single";
+        }
+        private void PostDisplays(){var list=new List<object>();foreach(var screen in Screen.AllScreens)if(!screen.Primary)list.Add(new{id=screen.DeviceName,name=screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height});bool active=ledOutput!=null&&!ledOutput.IsDisposed;Post(new{type="ledDisplays",displays=list,topology=DisplayTopology(),interactive=!smoke&&!songScreenshot,active,selected=ledDevice??"",width=active?ledOutput.RenderWidth:FrameMailbox.Width,height=active?ledOutput.RenderHeight:FrameMailbox.Height,frameInterval=active?ledOutput.FrameInterval:67});}
         private async void OnMessage(object sender,CoreWebView2WebMessageReceivedEventArgs args) {
             if(args.Source!="https://studio.iowo.local/studio.html")return;
             try {
@@ -263,6 +269,13 @@ namespace Iowo {
                     if(ledOutput!=null&&!ledOutput.IsDisposed)ledOutput.SubmitFrame(ledShared.Buffer,width,height,acknowledge);else acknowledge();
                 }else if(type=="ledRefresh"){
                     PostDisplays();
+                }else if(type=="ledExtendDisplays"){
+                    string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"DisplaySwitch.exe");
+                    if(!File.Exists(exe))throw new IOException("Windows DisplaySwitch.exe was not found.");
+                    Process.Start(new ProcessStartInfo(exe,"/extend"){UseShellExecute=false,CreateNoWindow=true});
+                    Task.Run(async()=>{await Task.Delay(2000).ConfigureAwait(false);if(!closing&&IsHandleCreated)try{BeginInvoke((Action)PostDisplays);}catch(InvalidOperationException){}});
+                }else if(type=="ledOpenDisplaySettings"){
+                    Process.Start(new ProcessStartInfo("ms-settings:display"){UseShellExecute=true});
                 }else if(type=="ledStop"){
                     if(ledOutput!=null)ledOutput.Close();
                 }else if(type=="ledStart"){

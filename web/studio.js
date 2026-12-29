@@ -303,7 +303,7 @@ function message(m){
   else if(m.type==='accountState'){$('accountStatus').textContent=m.message;$('connectAccount').disabled=!!m.connected;for(const id of ['checkAccount','checkCatalog','syncSongs','disconnectAccount'])$(id).disabled=!m.connected;}
   else if(m.type==='accountBusy'){$('accountStatus').textContent=m.message;for(const id of ['connectAccount','checkAccount','checkCatalog','syncSongs','disconnectAccount'])$(id).disabled=true;}
   else if(m.type==='backgrounds'){backgrounds=Array.isArray(m.items)?m.items:[];const picker=$('backgroundSelect'),selected=picker.value;picker.replaceChildren(option('','Select saved color'));for(const item of backgrounds)picker.appendChild(option(item.id,item.name));picker.value=backgrounds.some(item=>item.id===selected)?selected:'';$('deleteBackground').disabled=!picker.value;if($('backgroundKind').value==='color')$('backgroundStatus').textContent=backgrounds.length+' saved colors';}
-  else if(m.type==='ledDisplays'){ledActive=!!m.active;window.iowoLedTransport?.configure(ledActive);configureLedSize(m.width||1280,m.height||720);lastLedPaint=0;const picker=$('ledDisplay'),selected=m.selected||picker.value;picker.replaceChildren();if(!m.displays.length)picker.appendChild(option('','No second screen'));for(const display of m.displays)picker.appendChild(option(display.id,display.name));if([...picker.options].some(o=>o.value===selected))picker.value=selected;$('startLed').disabled=!!m.active||!picker.value;$('stopLed').disabled=!m.active;picker.disabled=!!m.active;updateBackgroundVideos();}
+  else if(m.type==='ledDisplays'){ledActive=!!m.active;window.iowoLedTransport?.configure(ledActive);configureLedSize(m.width||1280,m.height||720);lastLedPaint=0;const picker=$('ledDisplay'),selected=m.selected||picker.value;picker.replaceChildren();if(!m.displays.length)picker.appendChild(option('','No second screen'));for(const display of m.displays)picker.appendChild(option(display.id,display.name));if([...picker.options].some(o=>o.value===selected))picker.value=selected;$('startLed').disabled=!!m.active||!picker.value;$('stopLed').disabled=!m.active;picker.disabled=!!m.active;updateBackgroundVideos();checkExtendPrompt(m);}
 }
 host.addEventListener('sharedbufferreceived',event=>{if(event.additionalData?.output==='native-slide')return;if(event.additionalData?.output==='led')ledShared=new Uint8Array(event.getBuffer());else shared=new Uint8Array(event.getBuffer());});host.addEventListener('message',event=>message(event.data));
 buildCards();applyDevices(devices);$('standby').onclick=()=>selectTarget(0);$('demoButton').onclick=()=>toggleDemo();$('settingsButton').onclick=openSettings;$('saveSettings').onclick=saveSettings;
@@ -340,6 +340,28 @@ $('checkLan').onclick=()=>{if(pendingPairSlot)pair(pendingPairSlot);};
 $('importPhone').onclick=()=>host.postMessage({type:'importPhone',slot:Number($('legacySlot').value),link:$('legacyLink').value.trim()});
 for(const command of ['start','stop'])$(command+'Camera').onclick=()=>syncVirtualCamera(true);
 $('startLed').onclick=()=>host.postMessage({type:'ledStart',display:$('ledDisplay').value});$('stopLed').onclick=()=>host.postMessage({type:'ledStop'});$('ledDisplay').onfocus=()=>host.postMessage({type:'ledRefresh'});
+let extendPromptShown=false;
+const extendDialog=document.createElement('dialog');extendDialog.id='displayExtendDialog';extendDialog.className='suite-dialog';
+extendDialog.innerHTML='<div class="dialog-heading"><h2 id="extendDialogTitle">Extended Desktop Not Active</h2><button type="button" id="extendDialogClose">Close</button></div><p id="extendDialogMessage"></p><p id="extendDialogStatus" class="extend-status" role="status"></p><div class="suite-row extend-actions"><button type="button" id="extendDisplaysNow" class="primary">Extend Displays Now</button><button type="button" id="openWindowsDisplaySettings">Open Windows Display Settings</button><button type="button" id="refreshExtendDisplays">Refresh</button><button type="button" id="skipExtendDisplays">Continue without 2nd screen</button></div><label class="extend-mute-check"><input type="checkbox" id="suppressExtendPrompt"> Don’t show this reminder on startup</label>';
+document.body.appendChild(extendDialog);
+$('extendDialogClose').onclick=$('skipExtendDisplays').onclick=()=>extendDialog.close();
+$('openWindowsDisplaySettings').onclick=()=>host.postMessage({type:'ledOpenDisplaySettings'});
+$('refreshExtendDisplays').onclick=()=>{$('extendDialogStatus').textContent='Checking connected displays…';host.postMessage({type:'ledRefresh'});};
+$('extendDisplaysNow').onclick=()=>{$('extendDialogStatus').textContent='Switching Windows to Extended Desktop…';$('extendDisplaysNow').disabled=true;host.postMessage({type:'ledExtendDisplays'});setTimeout(()=>{if(extendDialog.open){$('extendDisplaysNow').disabled=false;}},2600);};
+$('suppressExtendPrompt').onchange=()=>{try{if($('suppressExtendPrompt').checked)localStorage.setItem('iowo.skipExtendPrompt','1');else localStorage.removeItem('iowo.skipExtendPrompt');}catch{}};
+extendDialog.addEventListener('close',()=>editing(!!document.querySelector('dialog[open]')));
+function checkExtendPrompt(m){
+ if(m.displays&&m.displays.length){if(extendDialog.open){extendDialog.close();notice('Extended second screen detected and ready! Click Show screen to display.');}return;}
+ if(extendDialog.open){$('extendDisplaysNow').disabled=false;$('extendDialogStatus').textContent=m.topology==='clone'?'Still in Duplicate (mirror) mode. Click Extend Displays Now or open Windows Display Settings.':'Still no extended second screen detected. Check your HDMI/USB-C cable and projector power, then click Refresh.';return;}
+ if(extendPromptShown||m.interactive===false)return;
+ extendPromptShown=true;
+ try{if(localStorage.getItem('iowo.skipExtendPrompt')==='1')return;}catch{}
+ const isClone=m.topology==='clone';
+ $('extendDialogTitle').textContent=isClone?'Second Screen is in Duplicate Mode':'Extended Desktop Not Detected';
+ $('extendDialogMessage').textContent=isClone?'A projector or TV is connected, but Windows is currently mirroring your laptop screen. Switch to Extended Desktop so your audience sees lyrics and slides while you keep controls on your laptop.':'Windows is not currently in Extended Desktop mode. If a projector, TV, or LED wall is connected, click Extend Displays Now below—or plug in your HDMI/USB-C cable and click Refresh.';
+ $('extendDialogStatus').textContent='';$('extendDisplaysNow').disabled=false;
+ setTimeout(()=>{if(!$('ledDisplay').value&&!document.querySelector('dialog[open]')){editing(true);extendDialog.showModal();}},400);
+}
 setInterval(()=>send({type:'ping'}),10000);setInterval(readStats,1000);setInterval(()=>{if(!demo)for(const slot of slots)displaySource(slot);},1000);window.addEventListener('beforeunload',()=>{closed=true;socket?.close();});
 window.iowoTest={select,selectTarget,toggleDemo,render,switcher,canvas,ledCanvas,outputBuffersReady:()=>!!shared&&!!ledShared,applyDevices,devices:()=>devices.map(d=>({...d})),cameraSettingsDirty:()=>settingsDirty,pair,openSettings,saveSettings,activeView,published:()=>totalPublished,connections:()=>[...sources.values()].map(s=>({camera:s.device.slot,deviceId:s.id,live:s.live,state:s.pc?.connectionState,hotspotHost:!!s.hotspotHost,stats:s.lastStats?{frames:s.lastStats.framesDecoded,width:s.lastStats.frameWidth,height:s.lastStats.frameHeight,fps:s.networkFps||0}:null}))};
 paintStandby(ctx);backgroundContext.drawImage(canvas,0,0);requestAnimationFrame(loop);host.postMessage({type:'ready'});
