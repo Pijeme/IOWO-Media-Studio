@@ -362,6 +362,12 @@ namespace Iowo {
                         if (!closing) Post(new { type = "voiceStop", requestId, ok = true });
                         return true;
                     }
+                    case "voiceSetSlot": {
+                        int slot = message.ContainsKey("slot") ? Convert.ToInt32(message["slot"]) : 0;
+                        try { if (audioEngine != null) audioEngine.SetVoiceActiveSlot(slot); } catch { }
+                        if (!closing) Post(new { type = "voiceSetSlot", requestId, ok = true, slot });
+                        return true;
+                    }
                     case "voiceSetVad": {
                         if (message.ContainsKey("vadThreshold"))
                             voiceMic.VadThreshold = (float)Convert.ToDouble(message["vadThreshold"]);

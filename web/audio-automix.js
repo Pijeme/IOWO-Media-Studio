@@ -96,20 +96,32 @@
   if(roleId==='track-l'||roleId==='track-r'||roleId==='playback')return priority==='vocal'?'Backing Track — Vocal Pocket':'Backing Track — Worship Full';
   return ROLE_MAP[roleId]?.preset||null;
  }
- function targetRmsFor(roleId){
+ function isLeadRole(roleId){return roleId==='lead-male'||roleId==='lead-female'||roleId==='pastor'||roleId==='pulpit'||roleId==='lapel';}
+ function isBgvRole(roleId){return roleId==='backing-vocal'||roleId==='backing-male'||roleId==='backing-female'||roleId==='choir';}
+ function targetRmsFor(roleId,bgvCount=1){
   const r=ROLE_MAP[roleId],g=GENRES[genre]||GENRES.contemporary;if(!r||r.id==='unused')return -90;
   let off=r.targetOffset;
   if(r.group==='Drums')off+=g.drumDelta;
   else if(roleId==='bass')off+=g.bassDelta;
   else if(r.group==='Band')off+=g.bandDelta;
-  if(priority==='vocal'&&r.group!=='Vocals')off-=1.5;
-  return -16+off; // Broadcast target: Lead vocal / Pastor around -16 dBFS RMS
+  if(isBgvRole(roleId)){
+   // Attenuate backing vocals by count so multiple BGVs sum cleanly behind 1 lead vocal
+   const sumCut=bgvCount>1?Math.round(10*Math.log10(bgvCount)*10)/10:0;
+   off=Math.min(off,-6)-sumCut;
+   if(priority==='vocal')off-=1.5;
+  }else if(priority==='vocal'){
+   if(isLeadRole(roleId))off+=1.5;
+   else if(r.group!=='Vocals')off-=2.5;
+  }
+  return -16+off; // Broadcast target: Lead vocal / Pastor clearly forward around -14.5 to -16 dBFS RMS
  }
  function applyMix(stats=null){
   const profile=p();if(!profile||!profile.mix?.channels?.length)return;
   if(!undoSnapshot)undoSnapshot=JSON.stringify(profile.mix);
   const mix=profile.mix,rm=ROOMS[room]||ROOMS.medium,gn=GENRES[genre]||GENRES.contemporary;
   const activeIndices=[],bgvIndices=[],groupMembers={Vocals:[],Drums:[],Band:[]};
+  const bgvCount=mix.channels.filter(ch=>isBgvRole(assignments[ch.id]||'unused')).length;
+  const bgvSumCut=bgvCount>1?Math.round(10*Math.log10(bgvCount)*10)/10:0;
   mix.channels.forEach((ch,i)=>{
    const roleId=assignments[ch.id]||'unused',role=ROLE_MAP[roleId]||ROLE_MAP.unused;
    if(roleId==='unused'){ch.mute=true;return;}
@@ -156,7 +168,7 @@
    // Fader leveling: live soundcheck measurement vs smart starting fader
    const st=stats?.[i];
    if(st&&st.activeCount>=4&&st.activeRmsDb>-55){
-    const desired=targetRmsFor(roleId);
+    const desired=targetRmsFor(roleId,bgvCount);
     const neededFader=clamp(desired-st.activeRmsDb,-36,6);
     ch.faderDb=Math.round(neededFader*10)/10;
    }else{
@@ -164,7 +176,13 @@
     if(role.group==='Drums')f+=gn.drumDelta;
     else if(roleId==='bass')f+=gn.bassDelta;
     else if(role.group==='Band')f+=gn.bandDelta;
-    if(priority==='vocal'&&role.group!=='Vocals')f-=1.5;
+    if(isBgvRole(roleId)){
+     f=Math.min(f,-6.5)-bgvSumCut;
+     if(priority==='vocal')f-=1.5;
+    }else if(priority==='vocal'){
+     if(isLeadRole(roleId))f+=1.5;
+     else if(role.group!=='Vocals')f-=2.5;
+    }
     ch.faderDb=Math.round(clamp(f,-30,4)*10)/10;
    }
   });

@@ -31,9 +31,18 @@
   if(st.status==='running'){
    connectPending=false;clearInterval(connectTimer);
    $('audioConnectBar').style.width='100%';
-   $('audioConnectText').textContent='Connected! '+(st.inputChannels||0)+' inputs ready (Master ON).';
-   $('audioConnectHint').textContent='Closing automatically…';
-   setTimeout(()=>{if(connectDlg.open)connectDlg.close();},600);
+   const noHp=/no headphones/i.test(st.message||'');
+   $('audioConnectText').textContent=noHp?'Connected ('+(st.inputChannels||0)+' inputs) — No Headphones Detected':'Connected! '+(st.inputChannels||0)+' inputs ready (Master ON).';
+   $('audioConnectHint').textContent=noHp?'Connect headphones or choose your monitoring output in Mixer Settings.':'Headphones monitoring is active. Closing automatically…';
+   if(noHp){
+    $('audioConnectRetry').hidden=true;
+    let setupBtn=$('audioConnectChooseOut');
+    if(!setupBtn){setupBtn=document.createElement('button');setupBtn.id='audioConnectChooseOut';setupBtn.type='button';setupBtn.className='primary';setupBtn.textContent='Choose Output';setupBtn.onclick=()=>{if(connectDlg.open)connectDlg.close();openSettings();};$('audioConnectClose').before(setupBtn);}
+    setupBtn.hidden=false;
+   }else{
+    const setupBtn=$('audioConnectChooseOut');if(setupBtn)setupBtn.hidden=true;
+    setTimeout(()=>{if(connectDlg.open)connectDlg.close();},650);
+   }
   }else if(st.status==='error'){
    connectPending=false;clearInterval(connectTimer);
    $('audioConnectText').textContent=st.message||'Connection failed. Click Retry Connect.';

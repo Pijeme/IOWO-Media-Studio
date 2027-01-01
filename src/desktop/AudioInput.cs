@@ -12,9 +12,9 @@ namespace Iowo {
         }
         private AsioDriver driver;private AsioCallbacks callbacks;private InputBuffer[] buffers;private GCHandle pinned;
         private AsioSampleType[] types;private float[] samples,floatScratch;private int[] intScratch;private short[] shortScratch;private byte[] byteScratch;
-        private bool created,started;private volatile bool accepting;
+        private bool created,started;private volatile bool accepting;private long startedTick;
         public int Channels {get;private set;}public int Frames {get;private set;}public int SampleRate {get;private set;}
-        public string[] Names {get;private set;}public long Blocks,FramesCaptured;public volatile string Failure;
+        public string[] Names {get;private set;}public long Blocks,FramesCaptured;public volatile string Failure;public volatile int ResyncCount;
         public Action<float[],int> Block;
         public void Prepare(string driverName) {
             if(driver!=null)throw new InvalidOperationException("The ASIO input is already prepared.");
@@ -34,7 +34,7 @@ namespace Iowo {
                 // There are no setSampleRate, setClockSource, outputReady, future or controlPanel calls.
             }catch{Dispose();throw;}
         }
-        public void Start(){if(driver==null||!created)throw new InvalidOperationException("Prepare the selected input first.");accepting=true;driver.Start();started=true;}
+        public void Start(){if(driver==null||!created)throw new InvalidOperationException("Prepare the selected input first.");startedTick=Environment.TickCount;accepting=true;driver.Start();started=true;}
         private void Switch(int index,bool direct) {
             if(!accepting)return;
             try {
@@ -55,7 +55,17 @@ namespace Iowo {
         private int Message(AsioMessageSelector selector,int value,IntPtr message,IntPtr opt){
             if(selector==AsioMessageSelector.kAsioEngineVersion)return 2;
             if(selector==AsioMessageSelector.kAsioSelectorSupported)return value==(int)AsioMessageSelector.kAsioResetRequest||value==(int)AsioMessageSelector.kAsioResyncRequest||value==(int)AsioMessageSelector.kAsioLatenciesChanged?1:0;
-            if(selector==AsioMessageSelector.kAsioResetRequest||selector==AsioMessageSelector.kAsioResyncRequest){Failure="The audio driver requested a reset. Reconnect the selected input.";accepting=false;return 1;}
+            if(selector==AsioMessageSelector.kAsioResyncRequest){
+                // Zoom L-20 and similar USB ASIO drivers routinely emit resync during clock lock/startup.
+                // Count and absorb it instead of immediately tearing down the stream.
+                ResyncCount++;return 1;
+            }
+            if(selector==AsioMessageSelector.kAsioResetRequest){
+                // Ignore transient reset requests during the first 2.5s of driver startup/handshake.
+                int elapsed=unchecked(Environment.TickCount-(int)startedTick);
+                if(elapsed>=0&&elapsed<2500&&Interlocked.Read(ref Blocks)<5){ResyncCount++;return 1;}
+                Failure="The audio driver requested a reset. Reconnect the selected input.";accepting=false;return 1;
+            }
             return 0;
         }
         public void Dispose(){accepting=false;try{if(driver!=null){try{if(started)driver.Stop();}finally{try{if(created)driver.DisposeBuffers();}finally{try{driver.ReleaseComAsioDriver();}finally{driver=null;}}}}}finally{if(pinned.IsAllocated)pinned.Free();created=started=false;if(samples!=null)Array.Clear(samples,0,samples.Length);}}

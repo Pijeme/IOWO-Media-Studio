@@ -247,8 +247,8 @@
           <label>Language Detection
             <select id="voiceLangSelect">
               <option value="auto">Auto-detect (EN / Tagalog / Cebuano)</option>
-              <option value="tl">Tagalog / Bislish (tl)</option>
-              <option value="en">English / Taglish (en)</option>
+              <option value="tl">Tagalog / Cebuano / Bisaya (tl)</option>
+              <option value="en">English (en)</option>
             </select>
           </label>
         </div>
@@ -332,15 +332,106 @@
     </div>
   `);
 
+  function syncCustomChannelPicker(selectEl, channels) {
+    const pickerId = selectEl.id + '_customChPicker';
+    let box = $(pickerId);
+    const val = selectEl.value || '';
+    const selectedText = selectEl.selectedOptions?.[0]?.textContent || '';
+    const isCustom = val.startsWith('studio:channels:') || (channels.length > 0 && /zoom\s*l-?20|asio/i.test(selectedText));
+    if (!channels || !channels.length || !isCustom) {
+      if (box) box.hidden = true;
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = pickerId;
+      box.style.cssText = 'margin-top:6px;padding:8px;border:1px solid #2c4668;border-radius:8px;background:#0a1322;display:grid;gap:6px';
+      selectEl.after(box);
+    }
+    box.hidden = false;
+    const picked = [];
+    for (const s of val.slice('studio:channels:'.length).split(',')) {
+      const n = Number(s.trim());
+      if (Number.isInteger(n) && n >= 0 && picked.length < 1) picked.push(n);
+    }
+    const updateOption = () => {
+      const nextVal = 'studio:channels:' + picked.join(',');
+      const opt = selectEl.querySelector('option[data-custom-channels="1"]');
+      if (opt && picked.length) {
+        const found = channels.find((c, p) => (Number.isInteger(c.index) ? c.index : p) === picked[0]);
+        opt.value = nextVal;
+        opt.textContent = `Studio Mixer · Ch ${picked[0] + 1}${found ? ' · ' + found.name : ''}`;
+        opt.selected = true;
+      } else if (opt) {
+        opt.value = nextVal;
+        opt.textContent = 'Studio Mixer · Choose 1 Channel…';
+        opt.selected = true;
+      }
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const render = () => {
+      box.replaceChildren();
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#7dd3fc;font-weight:700';
+      const title = document.createElement('span');
+      title.textContent = picked.length
+        ? `Following 1 isolated channel: Ch ${picked[0] + 1}`
+        : 'Choose 1 mixer channel to follow:';
+      hdr.appendChild(title);
+      const grid = document.createElement('div');
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:4px;max-height:155px;overflow-y:auto';
+      channels.forEach((ch, pos) => {
+        const key = Number.isInteger(ch.index) ? ch.index : pos;
+        const active = picked[0] === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;padding:4px 7px;min-height:26px;border-radius:6px;text-align:left;border:1px solid ${active?'#10b981':'#243652'};background:${active?'#0e2d26':'#0d1829'};color:#e2e8f0;cursor:pointer`;
+        const name = document.createElement('span');
+        name.textContent = `${key + 1} · ${ch.name}`;
+        name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1';
+        btn.appendChild(name);
+        if (active) {
+          const badge = document.createElement('span');
+          badge.textContent = 'ON';
+          badge.style.cssText = 'font-size:9px;font-weight:800;padding:1px 5px;border-radius:99px;background:#10b981;color:#06101c;flex:none';
+          btn.appendChild(badge);
+        }
+        btn.onclick = () => {
+          picked.length = 0;
+          picked.push(key);
+          updateOption();
+          render();
+        };
+        grid.appendChild(btn);
+      });
+      box.append(hdr, grid);
+    };
+    render();
+  }
+
   function populateMicSelect(selectEl, mics, preferredId, mixerSources) {
     selectEl.replaceChildren();
     const ms = mixerSources || hostInfo?.mixerSources;
+    const mixerChannels = ms?.channels || [];
     if (ms) {
       const studioGrp = document.createElement('optgroup');
       studioGrp.label = 'Studio Audio (Active Mixer / Media)';
       const mediaOpt = new Option('Studio · Media Playback Only', 'studio:media');
       if (preferredId === 'studio:media') mediaOpt.selected = true;
       studioGrp.appendChild(mediaOpt);
+      if (mixerChannels.length) {
+        const initIds = (preferredId || '').startsWith('studio:channels:')
+          ? preferredId.slice('studio:channels:'.length).split(',').map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n >= 0).slice(0, 3)
+          : [];
+        const customVal = 'studio:channels:' + initIds.join(',');
+        const customOpt = new Option(
+          initIds.length ? `Studio Mixer · Ch ${initIds[0] + 1}` : 'Studio Mixer · Choose 1 Channel…',
+          customVal
+        );
+        customOpt.dataset.customChannels = '1';
+        if ((preferredId || '').startsWith('studio:channels:')) customOpt.selected = true;
+        studioGrp.appendChild(customOpt);
+      }
       for (const g of (ms.groups || [])) {
         const val = 'studio:group:' + g.id;
         const opt = new Option(`Studio Mixer · Group: ${g.name} (${g.members} ch)`, val);
@@ -365,6 +456,11 @@
     }
     selectEl.appendChild(micGrp);
     if (!selectEl.value && mics && mics.length) selectEl.value = mics[0].Id;
+    if (!selectEl.dataset.customChWired) {
+      selectEl.dataset.customChWired = '1';
+      selectEl.addEventListener('change', () => syncCustomChannelPicker(selectEl, hostInfo?.mixerSources?.channels || []));
+    }
+    syncCustomChannelPicker(selectEl, mixerChannels);
   }
 
   async function refreshStatus() {
@@ -484,7 +580,7 @@
 
     const langMap = {
       auto: 'Automatically handles mixed English, Tagalog, and Cebuano (recommended for Filipino preaching).',
-      tl: 'Biased toward Tagalog & Bislish phrases in Latin letters.',
+      tl: 'Biased toward Tagalog, Cebuano & Bisaya phrases in Latin letters (stops Asian/European hallucinations).',
       en: 'Best if the preacher speaks almost exclusively in English.'
     };
 

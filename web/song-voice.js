@@ -164,8 +164,8 @@
           <label>Language Detection
             <select id="svLangSelect">
               <option value="auto">Auto-detect (EN / Tagalog / Cebuano)</option>
-              <option value="tl">Tagalog / Bislish (tl)</option>
-              <option value="en">English / Taglish (en)</option>
+              <option value="tl">Tagalog / Cebuano / Bisaya (tl)</option>
+              <option value="en">English (en)</option>
             </select>
           </label>
           <label>Compute Engine
@@ -245,14 +245,105 @@
     </div>
   `);
 
+  function syncCustomChannelPicker(selectEl, channels) {
+    const pickerId = selectEl.id + '_customChPicker';
+    let box = $(pickerId);
+    const val = selectEl.value || '';
+    const selectedText = selectEl.selectedOptions?.[0]?.textContent || '';
+    const isCustom = val.startsWith('studio:channels:') || (channels.length > 0 && /zoom\s*l-?20|asio/i.test(selectedText));
+    if (!channels || !channels.length || !isCustom) {
+      if (box) box.hidden = true;
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = pickerId;
+      box.style.cssText = 'margin-top:6px;padding:8px;border:1px solid #2c4668;border-radius:8px;background:#0a1322;display:grid;gap:6px';
+      selectEl.after(box);
+    }
+    box.hidden = false;
+    const picked = [];
+    for (const s of val.slice('studio:channels:'.length).split(',')) {
+      const n = Number(s.trim());
+      if (Number.isInteger(n) && n >= 0 && picked.length < 1) picked.push(n);
+    }
+    const updateOption = () => {
+      const nextVal = 'studio:channels:' + picked.join(',');
+      const opt = selectEl.querySelector('option[data-custom-channels="1"]');
+      if (opt && picked.length) {
+        const found = channels.find((c, p) => (Number.isInteger(c.index) ? c.index : p) === picked[0]);
+        opt.value = nextVal;
+        opt.textContent = `Studio Mixer · Ch ${picked[0] + 1}${found ? ' · ' + found.name : ''}`;
+        opt.selected = true;
+      } else if (opt) {
+        opt.value = nextVal;
+        opt.textContent = 'Studio Mixer · Choose 1 Channel…';
+        opt.selected = true;
+      }
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const render = () => {
+      box.replaceChildren();
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#7dd3fc;font-weight:700';
+      const title = document.createElement('span');
+      title.textContent = picked.length
+        ? `Following 1 isolated channel: Ch ${picked[0] + 1}`
+        : 'Choose 1 mixer channel to follow:';
+      hdr.appendChild(title);
+      const grid = document.createElement('div');
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:4px;max-height:155px;overflow-y:auto';
+      channels.forEach((ch, pos) => {
+        const key = Number.isInteger(ch.index) ? ch.index : pos;
+        const active = picked[0] === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;padding:4px 7px;min-height:26px;border-radius:6px;text-align:left;border:1px solid ${active?'#10b981':'#243652'};background:${active?'#0e2d26':'#0d1829'};color:#e2e8f0;cursor:pointer`;
+        const name = document.createElement('span');
+        name.textContent = `${key + 1} · ${ch.name}`;
+        name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1';
+        btn.appendChild(name);
+        if (active) {
+          const badge = document.createElement('span');
+          badge.textContent = 'ON';
+          badge.style.cssText = 'font-size:9px;font-weight:800;padding:1px 5px;border-radius:99px;background:#10b981;color:#06101c;flex:none';
+          btn.appendChild(badge);
+        }
+        btn.onclick = () => {
+          picked.length = 0;
+          picked.push(key);
+          updateOption();
+          render();
+        };
+        grid.appendChild(btn);
+      });
+      box.append(hdr, grid);
+    };
+    render();
+  }
+
   function populateSources(selectEl, preferredId) {
     selectEl.replaceChildren();
     const ms = hostInfo?.mixerSources;
+    const mixerChannels = ms?.channels || [];
     const studioGrp = document.createElement('optgroup');
     studioGrp.label = 'Studio Audio (Mixer Groups & Media)';
     const mediaOpt = new Option('Studio · Media Playback Only', 'studio:media');
     if (preferredId === 'studio:media') mediaOpt.selected = true;
     studioGrp.appendChild(mediaOpt);
+    if (mixerChannels.length) {
+      const initIds = (preferredId || '').startsWith('studio:channels:')
+        ? preferredId.slice('studio:channels:'.length).split(',').map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n >= 0).slice(0, 3)
+        : [];
+      const customVal = 'studio:channels:' + initIds.join(',');
+      const customOpt = new Option(
+        initIds.length ? `Studio Mixer · Ch ${initIds[0] + 1}` : 'Studio Mixer · Choose 1 Channel…',
+        customVal
+      );
+      customOpt.dataset.customChannels = '1';
+      if ((preferredId || '').startsWith('studio:channels:')) customOpt.selected = true;
+      studioGrp.appendChild(customOpt);
+    }
     if (ms && Array.isArray(ms.groups)) {
       for (const g of ms.groups) {
         const val = 'studio:group:' + g.id;
@@ -285,13 +376,20 @@
       const worshipOpt = [...selectEl.options].find(o => /worship|vocal/i.test(o.textContent));
       if (worshipOpt) selectEl.value = worshipOpt.value;
     }
+    if (!selectEl.dataset.customChWired) {
+      selectEl.dataset.customChWired = '1';
+      selectEl.addEventListener('change', () => syncCustomChannelPicker(selectEl, hostInfo?.mixerSources?.channels || []));
+    }
+    syncCustomChannelPicker(selectEl, mixerChannels);
   }
 
   function updateGuide() {
     const panel = $('svGuidePanel');
     if (!panel) return;
     const src = $('svSourceSelect').value || '';
-    const srcTip = src.startsWith('studio:group:')
+    const srcTip = src.startsWith('studio:channels:')
+      ? 'Taps only the 1–3 mixer input channels you selected (ignoring drums and instruments).'
+      : src.startsWith('studio:group:')
       ? 'Best for live worship! Taps only the channels in this Mixer Group (e.g. lead + backup vocals) while ignoring drums and instruments.'
       : src === 'studio:media'
         ? 'Taps Studio Media Playback directly — ideal for testing with worship MP3/video tracks or vocal backing tracks.'
@@ -382,34 +480,33 @@
 
   function buildOpenSongPrompt() {
     const st = SW.state();
-    const words = [];
+    const parts = [];
     const seen = new Set();
-    const addText = t => {
-      for (const w of String(t || '').split(/\s+/)) {
-        const clean = w.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, '');
-        if (clean.length >= 2 && !seen.has(clean.toLowerCase())) {
-          seen.add(clean.toLowerCase());
-          words.push(clean);
-        }
+    const addLine = t => {
+      const clean = String(t || '').replace(/\s+/g, ' ').trim();
+      const key = clean.toLowerCase();
+      if (clean.length >= 3 && !seen.has(key)) {
+        seen.add(key);
+        parts.push(clean);
       }
     };
     if (st && st.title) {
-      addText(st.title);
+      addLine(st.title + '.');
       for (const sec of (st.sections || [])) {
-        for (const line of (sec.lyrics || [])) addText(line);
+        for (const line of (sec.lyrics || [])) addLine(line);
       }
     }
-    // Also add titles & key lines from the active setlist so transitions between songs are recognized immediately
+    // Add titles & chorus/opening lines from other setlist songs so song transitions are caught immediately
     if (cfg.scope === 'setlist' && setlistLyricsCache.length) {
       for (const s of setlistLyricsCache) {
         if (st && s.songId === st.selectedId) continue;
-        addText(s.title);
-        for (const sec of (s.sections || []).slice(0, 3)) {
-          for (const line of (sec.lyrics || []).slice(0, 4)) addText(line);
+        addLine(s.title + '.');
+        for (const sec of (s.sections || []).slice(0, 2)) {
+          for (const line of (sec.lyrics || []).slice(0, 2)) addLine(line);
         }
       }
     }
-    return words.length ? ('Worship lyrics: ' + words.join(' ')).slice(0, 760) : '';
+    return parts.length ? parts.join(' ').slice(0, 760) : '';
   }
 
   function syncSongPrompt() {
@@ -433,15 +530,22 @@
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '')
+      .replace(/ti([aeiou])/g, 's$1') // presentia -> presensia
+      .replace(/sh|ch|zh/g, 's')     // loksho / presesha -> lokso / presesa
+      .replace(/x/g, 'ks')           // loxo -> lokso
+      .replace(/wh/g, 'w')           // why -> wi
       .replace(/ph/g, 'p')
-      .replace(/h/g, '')          // drop silent/breathy h (paghigugma -> pagigugma, dinhi -> dini)
-      .replace(/[ou]/g, 'u')      // Filipino/Cebuano o <-> u (kaayohan/kaayuhan, hitop/hitup, kanako/kanaku)
-      .replace(/[ei]/g, 'i')      // e <-> i (kebayran/kabayran, dinhi/denhi)
+      .replace(/ng/g, 'n')           // ang akong <-> ang akon
+      .replace(/h/g, '')             // drop silent/breathy h (paghigugma -> pagigugma, dinhi -> dini)
+      .replace(/[ou]/g, 'u')         // Filipino/Cebuano o <-> u
+      .replace(/[ei]/g, 'i')         // e <-> i
+      .replace(/y/g, 'i')            // way <-> wai
       .replace(/[cq]/g, 'k')
       .replace(/f/g, 'p')
       .replace(/v/g, 'b')
+      .replace(/d/g, 't')            // Dahunog <-> Tahunog
       .replace(/z/g, 's')
-      .replace(/(.)\1+/g, '$1');  // collapse doubled letters
+      .replace(/(.)\1+/g, '$1');     // collapse doubled letters
   }
 
   function trigrams(s) {
@@ -800,9 +904,9 @@
     const text = String(msg.text || '').trim();
     const hasSubstance = phoneticNorm(text).length >= 4;
     if (hasSubstance) {
-      recentChunks = recentChunks.filter(c => now - c.t <= 6500);
+      recentChunks = recentChunks.filter(c => now - c.t <= 8000);
       recentChunks.push({ t: now, text });
-      if (recentChunks.length > 2) recentChunks.shift();
+      if (recentChunks.length > 3) recentChunks.shift();
     }
 
     if (hasSubstance && now >= manualOverrideUntil && now - lastAdvanceAt >= 1400) {
