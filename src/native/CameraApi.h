@@ -103,12 +103,15 @@ inline void CameraTrace(const char* text) {
 inline void CameraTraceId(const char* text,REFIID id) {
     wchar_t wide[40];StringFromGUID2(id,wide,40);char line[250];snprintf(line,sizeof(line),"%s %ls",text,wide);CameraTrace(line);
 }
-inline HRESULT OpenVirtualCamera(IOWOVirtualCamera** camera) {
+inline HRESULT OpenVirtualCameraByName(LPCWSTR friendlyName,IOWOVirtualCamera** camera) {
     HMODULE module=LoadLibraryExW(L"mfsensorgroup.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
     if(!module) return HRESULT_FROM_WIN32(GetLastError());
     using CreateFn=HRESULT(WINAPI*)(int,int,int,LPCWSTR,LPCWSTR,const GUID*,ULONG,IOWOVirtualCamera**);
     auto create=reinterpret_cast<CreateFn>(GetProcAddress(module,"MFCreateVirtualCamera"));
     // Keep this system module loaded while the returned COM interface is alive.
     if(!create) return HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);
-    return create(0,1,0,L"IOWO Virtual Camera",SOURCE_ID,nullptr,0,camera);
+    return create(0,1,0,friendlyName,SOURCE_ID,nullptr,0,camera);
+}
+inline HRESULT OpenVirtualCamera(IOWOVirtualCamera** camera) {
+    return OpenVirtualCameraByName(L"WMS Virtual Camera",camera);
 }

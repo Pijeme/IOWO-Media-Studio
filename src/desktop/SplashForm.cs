@@ -142,7 +142,7 @@ namespace Iowo {
             "AUDIO & MIXING|Use the actual Facebook recording to verify the final broadcast audio.",
             "FACEBOOK & REMOTES|Live > Facebook Live & Monitoring offers the built-in browser and external Chrome.",
             "FACEBOOK & REMOTES|Chrome is a useful fallback if the built-in Facebook browser cannot sign in or access devices.",
-            "FACEBOOK & REMOTES|Select IOWO Virtual Camera in Facebook Live Producer on a supported Windows 11 PC.",
+            "FACEBOOK & REMOTES|Select WMS Virtual Camera in Facebook Live Producer on a supported Windows 11 PC.",
             "FACEBOOK & REMOTES|Check the Facebook camera preview and microphone before starting a broadcast.",
             "FACEBOOK & REMOTES|Do not close or reload the browser while it is broadcasting.",
             "FACEBOOK & REMOTES|Verify the mobile replay stays in landscape after a test broadcast.",

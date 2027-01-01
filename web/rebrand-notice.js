@@ -56,7 +56,7 @@
   </div>
   <ul class="rebrand-points">
    <li><strong>New Look &amp; Shortcut:</strong> Your Desktop shortcut, app icon, splash screen, header logo, and default Standby screen now display <strong>Worship Media Studio</strong>.</li>
-   <li class="is-important"><strong>Facebook Live Camera Stays the Same:</strong> In Facebook Live Producer (or OBS), continue selecting <code>IOWO Virtual Camera</code>. We intentionally kept the virtual camera driver name unchanged so your broadcast setup keeps working with no reconfiguration needed.</li>
+   <li class="is-important"><strong>Virtual Camera Updated:</strong> In v0.2.24+, the virtual webcam is now named <code>WMS Virtual Camera</code> (previously <code>IOWO Virtual Camera</code>) to match Worship Media Studio.</li>
    <li><strong>Everything Else Is Preserved:</strong> All your songs, worship setlists, offline Bible library, mixer profiles, paired phones, and church account remain exactly as you left them.</li>
   </ul>
   <div class="rebrand-actions">

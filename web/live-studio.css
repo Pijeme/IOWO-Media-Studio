@@ -159,7 +159,15 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .automix-checks label{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;margin:0}
 .automix-checks input{width:auto;margin:0}
 .automix-channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:220px;overflow:auto;padding:6px;background:#0a111c;border:1px solid #233349;border-radius:6px}
-.automix-row{display:grid;grid-template-columns:minmax(0,1fr) 46px 175px;align-items:center;gap:6px;padding:5px 7px;background:#111b2b;border:1px solid #223147;border-radius:5px}
+.automix-ch-hdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0}
+.automix-ch-hdr h3{margin:0}
+.automix-solo-hint{font-size:10.5px;color:#94a3b8}
+.automix-clear-solo{margin-left:auto;padding:3px 9px;font-size:10.5px;font-weight:700;background:#3f2a09;border:1px solid #f59e0b;color:#fde68a;border-radius:4px;cursor:pointer}
+.automix-clear-solo:hover{background:#5c3d0c;color:#fff}
+.automix-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 56px 168px;align-items:center;gap:6px;padding:5px 7px;background:#111b2b;border:1px solid #223147;border-radius:5px}
+.automix-solo-btn{padding:3px 6px;font-size:10px;font-weight:700;border-radius:4px;border:1px solid #334862;background:#0d1624;color:#cbd5e1;cursor:pointer;white-space:nowrap;text-align:center}
+.automix-solo-btn:hover{border-color:#f59e0b;color:#fde68a}
+.automix-solo-btn.is-active,.automix-solo-btn[aria-pressed="true"]{background:#d97706;border-color:#fbbf24;color:#0b111b;box-shadow:0 0 8px rgba(245,158,11,.45)}
 .automix-ch-name{font-size:11px;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .automix-mini-vu{height:7px;background:#070c14;border:1px solid #27384e;border-radius:3px;overflow:hidden}
 .automix-mini-vu i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#eab308 80%,#ef4444)}
@@ -172,7 +180,7 @@ body.audio-expanded[data-workspace=live]>main{grid-template-rows:minmax(0,1fr) 4
 .automix-actions .automix-recheck{background:#184556;border-color:#53c6de;color:#dcf9ff}
 .automix-report{display:flex;flex-direction:column;gap:5px;padding:8px;background:#0b121e;border:1px solid #24354c;border-radius:6px;max-height:190px;overflow:auto}
 .automix-report-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.automix-report-row{display:grid;grid-template-columns:82px 135px minmax(0,1fr);align-items:center;gap:8px;padding:4px 6px;border-radius:4px;font-size:11px;background:#101927}
+.automix-report-row{display:grid;grid-template-columns:82px 135px minmax(0,1fr) 56px;align-items:center;gap:8px;padding:4px 6px;border-radius:4px;font-size:11px;background:#101927}
 .automix-badge{text-align:center;font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;letter-spacing:.03em}
 .status-ok .automix-badge{background:#134e3a;color:#6ee7b7}
 .status-quiet .automix-badge{background:#5c4314;color:#fde68a}

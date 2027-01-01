@@ -72,6 +72,17 @@ try{
             $shortcut=$shell.CreateShortcut((Join-Path $programs 'Virtual Audio Setup.lnk'));$shortcut.TargetPath=Join-Path $PSHOME 'powershell.exe';$shortcut.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+(Join-Path $Destination 'scripts\Setup-VBCable.ps1')+'" -SkipIfInstalled';$shortcut.WorkingDirectory=$Destination;$shortcut.Save()
         }finally{[void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)}
     }
+    # If a previous virtual camera is already installed on Windows 11, update it cleanly
+    # to remove the legacy 'IOWO Virtual Camera' name and register 'WMS Virtual Camera'.
+    $legacyCam=Join-Path $env:ProgramFiles 'IOWO Live Studio\IOWOCamera.exe'
+    $installCamScript=Join-Path $Destination 'scripts\Install-Camera.ps1'
+    if(!$fresh -and (Test-Path -LiteralPath $legacyCam -PathType Leaf) -and (Test-Path -LiteralPath $installCamScript -PathType Leaf)){
+        $winBuild=[int](Get-CimInstance Win32_OperatingSystem).BuildNumber
+        if($winBuild -ge 22000){
+            Report 'finalizing' 96 'Updating virtual camera to WMS Virtual Camera...'
+            try{& $installCamScript}catch{Write-Warning ('Virtual camera rename skipped: '+$_.Exception.Message)}
+        }
+    }
     Report 'finalizing' 98 'Saving installation status...'
     Set-Content -LiteralPath (Join-Path $state 'installation-complete.txt') -Value (Get-Date -Format o) -Encoding ASCII
     Report 'complete' 100 'Studio is installed. Camera/network and optional audio setup can now be completed.' $true $true

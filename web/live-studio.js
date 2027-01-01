@@ -26,6 +26,8 @@
   else if(m.type==='audioMeters'){meters=m;if(typeof m.mediaLocalActive==='boolean')state.mediaLocalActive=m.mediaLocalActive;if(typeof m.mediaOutputError==='string')state.mediaOutputError=m.mediaOutputError;if(m.status&&m.status!==state.status){state.status=m.status;state.message=m.message;window.dispatchEvent(new Event('audiostatechange'));}if(m.running&&m.sampleRate){state.sampleRate=m.sampleRate;state.bufferFrames=m.blockFrames;}const bars=$('globalAudio').querySelectorAll('.compact-vu i');bars[0].style.setProperty('--level',level(m.left||0)+'%');bars[1].style.setProperty('--level',level(m.right||0)+'%');if(m.status==='error')notice(m.message,true);window.dispatchEvent(new Event('audiometerschange'));}
   else if(m.type==='audioListenCount'){state.listeners=m.count;window.dispatchEvent(new Event('audiometerschange'));}
   else if(m.type==='audioError')notice(m.message,true);
+  else if(m.type==='remoteAutoMixOpen'){window.iowoAudioAutoMix?.open?.();}
+  else if(m.type==='remoteAutoMix'){window.iowoAudioAutoMix?.remote?.(m.payload);}
  });
  window.addEventListener('workspacechange',()=>{section.hidden=document.body.dataset.workspace!=='live';if(section.hidden)document.body.classList.remove('audio-expanded');});
  section.addEventListener('focusin',e=>{if(e.target.matches('input,select,textarea'))send('editingSettings',{open:true});});section.addEventListener('focusout',()=>queueMicrotask(()=>send('editingSettings',{open:!!document.querySelector('dialog[open]')||!!document.activeElement?.matches('input,select,textarea')})));

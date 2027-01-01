@@ -142,7 +142,7 @@ namespace Iowo {
             string script=Path.Combine(root,"scripts","Install-Camera.ps1");
             if(!File.Exists(script)){Post(new{type="virtualCameraInstallResult",ok=false,busy=false,message="Camera installation script is missing. Reinstall the official Studio update."});return;}
             virtualCameraInstallRunning=true;
-            Post(new{type="virtualCameraInstallResult",busy=true,message="Installing IOWO Virtual Camera. Approve the Windows administrator prompt."});
+            Post(new{type="virtualCameraInstallResult",busy=true,message="Installing WMS Virtual Camera. Approve the Windows administrator prompt."});
             try{
                 var info=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+script+"\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardError=true};
                 var result=await Task.Run(()=>{using(var process=Process.Start(info)){var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();process.WaitForExit();Task.WaitAll(output,error);return Tuple.Create(process.ExitCode,output.Result,error.Result);}});

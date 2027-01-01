@@ -10,7 +10,9 @@
   {id:'lapel',label:'Lapel / Headset Mic',group:'Vocals',color:'#7dd3fc',pan:0,fader:-1,targetOffset:-.5,preset:'Lapel / Headset Mic',gate:false,reverb:-16,delay:-90},
   {id:'lead-male',label:'Lead Vocal — Male',group:'Vocals',color:'#34d399',pan:0,fader:0,targetOffset:0,preset:'Worship Lead — Male',gate:false,reverb:-5,delay:-10},
   {id:'lead-female',label:'Lead Vocal — Female',group:'Vocals',color:'#2dd4bf',pan:0,fader:0,targetOffset:0,preset:'Worship Lead — Female',gate:false,reverb:-4,delay:-9},
-  {id:'backing-vocal',label:'Backing Vocal',group:'Vocals',color:'#5eead4',pan:.22,fader:-4.5,targetOffset:-4,preset:'Backing Vocals / Choir',gate:false,reverb:-4,delay:-90},
+  {id:'backing-male',label:'Backing Vocal — Male',group:'Vocals',color:'#5eead4',pan:.22,fader:-4.5,targetOffset:-4,preset:'Backing Vocal — Male',gate:false,reverb:-4,delay:-90},
+  {id:'backing-female',label:'Backing Vocal — Female',group:'Vocals',color:'#5eead4',pan:-.22,fader:-4.5,targetOffset:-4,preset:'Backing Vocal — Female',gate:false,reverb:-4,delay:-90},
+  {id:'backing-vocal',label:'Backing Vocal (General)',group:'Vocals',color:'#5eead4',pan:.22,fader:-4.5,targetOffset:-4,preset:'Backing Vocals / Choir',gate:false,reverb:-4,delay:-90},
   {id:'choir',label:'Choir / Congregation',group:'Vocals',color:'#99f6e4',pan:0,fader:-6,targetOffset:-5.5,preset:'Backing Vocals / Choir',gate:false,reverb:-3,delay:-90},
   {id:'kick',label:'Kick / Bass Drum',group:'Drums',color:'#f59e0b',pan:0,fader:-3,targetOffset:-2.5,preset:'Kick Drum — Punchy Worship',gate:true,reverb:-90,delay:-90},
   {id:'snare',label:'Snare Drum',group:'Drums',color:'#fb923c',pan:0,fader:-3.5,targetOffset:-3,preset:'Snare Drum — Crisp Top',gate:true,reverb:-8,delay:-90},
@@ -62,6 +64,8 @@
   if(/lapel|headset|lav/.test(n))return 'lapel';
   if(/lead.*fem|fem.*voc|sopran|alto/.test(n))return 'lead-female';
   if(/lead.*voc|male.*voc|worship.*voc|vox|vocal 1|mic 1/.test(n))return 'lead-male';
+  if(/back.*fem|bgv.*fem|fem.*back|fem.*bgv/.test(n))return 'backing-female';
+  if(/back.*male|bgv.*male|male.*back|male.*bgv/.test(n))return 'backing-male';
   if(/back.*voc|bgv|vocal|mic/.test(n))return 'backing-vocal';
   if(/choir|congreg/.test(n))return 'choir';
   if(/e[\s-]*drum|v[\s-]*drum|roland|alesis|dtx|elec.*drum/.test(n))return /\br\b|right/.test(n)?'edrum-r':/\bl\b|left/.test(n)?'edrum-l':'edrum-mono';
@@ -112,7 +116,7 @@
    activeIndices.push(i);
    ch.mute=false;
    if(role.group&&groupMembers[role.group])groupMembers[role.group].push(ch.id);
-   if(roleId==='backing-vocal')bgvIndices.push(i);
+   if(roleId==='backing-vocal'||roleId==='backing-male'||roleId==='backing-female')bgvIndices.push(i);
    if(renameChannels){
     const countSame=activeIndices.filter(idx=>(assignments[mix.channels[idx].id]||'')===roleId).length;
     ch.name=countSame>1?(role.label.split(' — ')[0]+' '+countSame):role.label.split(' — ')[0];
@@ -191,11 +195,13 @@
   if(m.faderDb<-18)m.faderDb=-3;
   profileChanged();iowoAudioMixer.render();window.dispatchEvent(new Event('audiogroupschange'));
  }
+ function postRemoteStatus(status){try{chrome.webview.postMessage({type:'remoteAutoMixStatus',status});}catch{}}
  function startMeasurement(mode,seconds){
   if(measuring)stopMeasurement();
-  if(L.state().status!=='running'){notice('Connect an audio input first to run live soundcheck or re-check.',true);return;}
+  if(L.state().status!=='running'){const msg='Connect an audio input first to run live soundcheck or re-check.';notice(msg,true);postRemoteStatus({phase:'error',mode,message:msg});return;}
   const chs=channels(),samples=chs.map(()=>({activeRmsSum:0,activeCount:0,postRmsSum:0,postCount:0,peak:0,clips:0,minFloor:1}));
-  const started=performance.now(),totalMs=seconds*1000;
+  const started=performance.now(),totalMs=seconds*1000;let lastPush=0;
+  postRemoteStatus({phase:'running',mode,progress:0,remaining:seconds,message:mode==='soundcheck'?'Listening to band & vocals…':'Checking live broadcast balance…'});
   const onMeter=()=>{
    const m=L.meters();if(!m?.channels)return;
    m.channels.forEach((row,i)=>{
@@ -211,7 +217,9 @@
    const elapsed=performance.now()-started,pct=Math.min(100,elapsed/totalMs*100),rem=Math.max(0,Math.ceil((totalMs-elapsed)/1000));
    const bar=$('automixProgressBar'),lbl=$('automixProgressText');
    if(bar)bar.style.width=pct+'%';
-   if(lbl)lbl.textContent=(mode==='soundcheck'?'Listening to band & vocals… ':'Checking live broadcast balance… ')+rem+'s left';
+   const msg=(mode==='soundcheck'?'Listening to band & vocals… ':'Checking live broadcast balance… ')+rem+'s left';
+   if(lbl)lbl.textContent=msg;
+   if(performance.now()-lastPush>350){lastPush=performance.now();postRemoteStatus({phase:'running',mode,progress:Math.round(pct),remaining:rem,message:msg});}
    if(elapsed>=totalMs){
     stopMeasurement();
     const stats=samples.map(s=>({
@@ -226,9 +234,11 @@
      applyMix(stats);
      lastReport=buildReport(stats,true);
      notice('Auto Mix applied from live soundcheck! Review the balance check below.');
+     postRemoteStatus({phase:'done',mode,progress:100,remaining:0,message:'Auto Mix applied from live soundcheck!',report:lastReport,canUndo:!!undoSnapshot});
     }else{
      lastReport=buildReport(stats,false);
      notice('Live balance check complete.');
+     postRemoteStatus({phase:'done',mode,progress:100,remaining:0,message:'Live balance check complete.',report:lastReport,canUndo:!!undoSnapshot});
     }
     renderDialog();
    }
@@ -267,6 +277,38 @@
   }
   if(adjusted){profileChanged();iowoAudioMixer.render();notice('Re-balanced '+adjusted+' channel(s) toward broadcast target.');renderDialog();}
  }
+ function toggleSolo(ch){
+  if(!ch)return;
+  const next=!ch.solo;
+  ch.solo=next;
+  profileChanged();
+  iowoAudioMixer.render();
+  syncSoloButtons();
+ }
+ function clearAllSolo(){
+  let changed=false;
+  for(const ch of channels()){
+   if(ch.solo){ch.solo=false;changed=true;}
+  }
+  if(changed){
+   profileChanged();
+   iowoAudioMixer.render();
+   syncSoloButtons();
+   notice('All Solo / PFL buttons cleared — headphones back to main mix.');
+  }
+ }
+ function syncSoloButtons(){
+  const chs=channels(),anySolo=chs.some(c=>!!c.solo);
+  body.querySelectorAll('[data-am-solo]').forEach(el=>{
+   const ch=chs[Number(el.dataset.amSolo)];
+   const active=!!ch?.solo;
+   el.setAttribute('aria-pressed',String(active));
+   el.classList.toggle('is-active',active);
+   el.textContent=active?'Solo ON':'Solo';
+  });
+  const clr=$('automixClearSolo');
+  if(clr){clr.hidden=!anySolo;}
+ }
  function renderDialog(){
   body.replaceChildren();
   const chs=channels();
@@ -295,17 +337,28 @@
   );
   body.appendChild(opts);
   // Section 2: Channel role table
-  body.appendChild(node('h3','4. Assign Your Channels'));
+  const chHdr=node('div','',{class:'automix-ch-hdr'});
+  chHdr.append(
+   node('h3','4. Assign Your Channels'),
+   node('span','Solo = Headphone PFL only (broadcast stays unchanged)',{class:'automix-solo-hint'})
+  );
+  const clearSoloBtn=node('button','Clear All Solo',{id:'automixClearSolo',type:'button',class:'automix-clear-solo'});
+  clearSoloBtn.hidden=!chs.some(c=>!!c.solo);
+  clearSoloBtn.onclick=clearAllSolo;
+  chHdr.appendChild(clearSoloBtn);
+  body.appendChild(chHdr);
   const table=node('div','',{class:'automix-channels'});
   chs.forEach((ch,i)=>{
    const row=node('div','',{class:'automix-row'});
    const name=node('span',(ch.input+1)+' · '+(ch.name||ch.driverName),{class:'automix-ch-name'});
    const meter=node('span','',{class:'automix-mini-vu','data-am-vu':i});meter.appendChild(node('i'));
+   const solo=node('button',ch.solo?'Solo ON':'Solo',{type:'button',class:'automix-solo-btn'+(ch.solo?' is-active':''),'data-am-solo':i,'aria-pressed':String(!!ch.solo),title:'Solo this channel in headphones (PFL) — live broadcast mix stays unchanged'});
+   solo.onclick=()=>toggleSolo(ch);
    const sel=node('select',{'aria-label':'Role for '+ch.name});
    for(const r of ROLES)sel.appendChild(new Option(r.label,r.id));
    sel.value=assignments[ch.id]||'unused';
    sel.onchange=()=>{assignments[ch.id]=sel.value;};
-   row.append(name,meter,sel);table.appendChild(row);
+   row.append(name,meter,solo,sel);table.appendChild(row);
   });
   body.appendChild(table);
   // Live progress bar if measuring
@@ -338,7 +391,10 @@
    for(const r of lastReport){
     const item=node('div','',{class:'automix-report-row status-'+r.status});
     const badge=node('span',r.status==='ok'?'BALANCED':r.status==='quiet'?'TOO QUIET':r.status==='hot'?'TOO LOUD':'NO SIGNAL',{class:'automix-badge'});
-    item.append(badge,node('strong',r.name),node('span',r.note,{class:'automix-note'}));
+    const ch=chs[r.index];
+    const solo=node('button',ch?.solo?'Solo ON':'Solo',{type:'button',class:'automix-solo-btn'+(ch?.solo?' is-active':''),'data-am-solo':r.index,'aria-pressed':String(!!ch?.solo),title:'Solo this channel in headphones (PFL)'});
+    solo.onclick=()=>toggleSolo(ch);
+    item.append(badge,node('strong',r.name),node('span',r.note,{class:'automix-note'}),solo);
     rep.appendChild(item);
    }
    body.appendChild(rep);
@@ -360,5 +416,47 @@
  if(arrange)arrange.before(btn);
  function syncBtn(){btn.disabled=!channels().length;}
  window.addEventListener('audiostatechange',syncBtn);syncBtn();
- window.iowoAudioAutoMix={open:()=>{renderDialog();L.open(dlg);}};
+ function applyRemoteOptions(opts){
+  if(!opts||typeof opts!=='object')return;
+  if(opts.room&&ROOMS[opts.room])room=opts.room;
+  if(opts.genre&&GENRES[opts.genre])genre=opts.genre;
+  if(opts.priority==='vocal'||opts.priority==='balanced')priority=opts.priority;
+  if(typeof opts.createGroups==='boolean')createGroups=opts.createGroups;
+  if(typeof opts.renameChannels==='boolean')renameChannels=opts.renameChannels;
+  if(typeof opts.autoPan==='boolean')autoPan=opts.autoPan;
+  if(opts.assignments&&typeof opts.assignments==='object'){
+   for(const ch of channels()){
+    const roleId=opts.assignments[ch.id];
+    if(roleId&&ROLE_MAP[roleId])assignments[ch.id]=roleId;
+   }
+  }
+ }
+ function handleRemote(payload){
+  const act=payload?.action||'open';
+  if(act==='open'){renderDialog();if(!dlg.open)L.open(dlg);return;}
+  applyRemoteOptions(payload);
+  if(act==='apply'){
+   applyMix(null);lastReport=null;
+   notice('Auto Mix applied from Remote! Run Re-Check when the band plays.');
+   postRemoteStatus({phase:'applied',message:'Instant Auto Mix applied! Tap Re-Check (6s) when the band plays.',canUndo:!!undoSnapshot});
+   if(dlg.open)renderDialog();
+  }else if(act==='soundcheck'){
+   startMeasurement('soundcheck',12);
+   notice('Remote started Live Soundcheck (12s)…');
+  }else if(act==='recheck'){
+   startMeasurement('recheck',6);
+   notice('Remote started Live Balance Re-Check (6s)…');
+  }else if(act==='rebalance'){
+   applyRebalance();
+   postRemoteStatus({phase:'done',message:'Re-balanced flagged channels toward broadcast target.',report:lastReport||[],canUndo:!!undoSnapshot});
+  }else if(act==='undo'){
+   const prof=p();if(!prof||!undoSnapshot){postRemoteStatus({phase:'error',message:'Nothing to undo yet.'});return;}
+   prof.mix=JSON.parse(undoSnapshot);undoSnapshot=null;lastReport=null;
+   profileChanged();iowoAudioMixer.render();window.dispatchEvent(new Event('audiogroupschange'));
+   notice('Reverted to previous mix from Remote.');
+   postRemoteStatus({phase:'undone',message:'Reverted to previous mix.',canUndo:false});
+   if(dlg.open)renderDialog();
+  }
+ }
+ window.iowoAudioAutoMix={open:()=>{renderDialog();L.open(dlg);},remote:handleRemote};
 })();

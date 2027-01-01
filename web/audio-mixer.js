@@ -3,7 +3,46 @@
  const L=iowoLiveStudio,$=id=>document.getElementById(id),{node,send,notice,profileChanged}=L;let signature='',selected=-1,autoSelected=false,processingSelection=null,bank='all',arranging=false,sideMaster=false,sideKind='eq',sideKey='',sideInputs=[],selectedGroup=null,showOrganization=false;
  $('live-mixer').innerHTML='<div class="audio-toolbar"><select id="audioInput" aria-label="Audio input device"></select><select id="audioInputMode" aria-label="Audio input mode"><option value="multitrack">Independent multitrack mix</option><option value="master">Hardware stereo master</option><option value="stereo">Standard stereo input</option></select><button id="audioRefresh">Refresh</button><button id="audioProbe">Inspect ASIO channels</button><button id="audioStart" class="primary">Start input</button><button id="audioStop">Stop</button></div><div class="audio-toolbar audio-profiles"><select id="audioProfile" aria-label="Saved audio profile"></select><button id="audioSaveProfile">Save as new</button><button id="audioUpdateProfile">Update</button><button id="audioLoadProfile">Load</button><button id="audioRenameProfile">Rename</button><button id="audioDefaultProfile">Set default</button><button id="audioDeleteProfile">Delete</button><button id="audioResetMix">Reset mixer</button><select id="audioGroup" aria-label="Channel group"><option value="">All groups</option><option>Preaching</option><option>Worship Vocals</option><option>Instruments</option><option>Drums</option><option>Playback</option><option>Other Audio</option></select><select id="audioFilter" aria-label="Channel filter"><option value="all">All channels</option><option value="active">Unmuted channels</option><option value="selected">Selected channel</option></select><select id="audioMeterMode" aria-label="Meter source"><option value="raw">Raw input meters</option><option value="pre">Pre-fader meters</option><option value="post">Post-fader meters</option></select></div><div class="audio-console"><div id="audioChannels" class="audio-channels" aria-label="Input channel strips"></div><aside id="audioProcessorSide" class="audio-processor-side" aria-label="Selected channel processing"></aside><aside id="audioMedia" class="audio-master audio-media"></aside><aside id="audioMaster" class="audio-master"></aside></div>';
  const p=()=>L.state().profile,channels=()=>p()?.mix.channels||[],groups=()=>p()?.mix.groups||[],getGroup=id=>groups().find(g=>g.id===id);
- function changeInput(connect=false){const device=$('audioInput').value;if(device)send(connect?'audioConnect':'audioSelect',{device,mode:(device==='media'||device.startsWith('phone:'))?'multitrack':$('audioInputMode').value});}
+ const connectDlg=L.dialog('audioConnectDialog','Connecting Audio Device');
+ connectDlg.innerHTML='<div class="dialog-heading"><h2>Connecting Audio Device</h2></div><div class="audio-connect-body"><p id="audioConnectText" style="margin:0 0 10px;font-size:13px">Initializing driver…</p><div style="height:10px;border-radius:99px;background:#0a1524;border:1px solid #2b4360;overflow:hidden"><div id="audioConnectBar" style="height:100%;width:18%;background:linear-gradient(90deg,#0ea5e9,#34d399);transition:width .3s ease"></div></div><p id="audioConnectHint" style="margin:8px 0 0;font-size:11px;color:#94a3b8">Please wait while the ASIO driver wakes up. Do not switch devices yet.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button id="audioConnectRetry" type="button" class="primary" hidden>Retry Connect</button><button id="audioConnectClose" type="button" data-dialog-close="">Close</button></div></div>';
+ let connectTimer=null,connectPending=false;
+ function showConnectProgress(device){
+  if(!device||device==='media'||device==='simulation')return;
+  connectPending=true;
+  const label=$('audioInput').selectedOptions[0]?.textContent||device;
+  $('audioConnectText').textContent='Connecting to '+label+'…';
+  $('audioConnectHint').textContent='Waking up driver & routing broadcast output. Please wait…';
+  $('audioConnectBar').style.width='28%';
+  $('audioConnectRetry').hidden=true;
+  if(!connectDlg.open)try{connectDlg.showModal();}catch{}
+  clearInterval(connectTimer);
+  let pct=28;
+  connectTimer=setInterval(()=>{
+   if(!connectPending){clearInterval(connectTimer);return;}
+   pct=Math.min(88,pct+10);
+   $('audioConnectBar').style.width=pct+'%';
+   if(pct>=58)$('audioConnectHint').textContent='Waiting for first audio block from driver (retrying automatically if needed)…';
+  },650);
+ }
+ $('audioConnectRetry').onclick=()=>{const device=$('audioInput').value;if(device){showConnectProgress(device);send('audioConnect',{device,mode:(device==='media'||device.startsWith('phone:'))?'multitrack':$('audioInputMode').value});}};
+ window.addEventListener('audiostatechange',()=>{
+  if(!connectPending)return;
+  const st=L.state();
+  if(st.status==='running'){
+   connectPending=false;clearInterval(connectTimer);
+   $('audioConnectBar').style.width='100%';
+   $('audioConnectText').textContent='Connected! '+(st.inputChannels||0)+' inputs ready (Master ON).';
+   $('audioConnectHint').textContent='Closing automatically…';
+   setTimeout(()=>{if(connectDlg.open)connectDlg.close();},600);
+  }else if(st.status==='error'){
+   connectPending=false;clearInterval(connectTimer);
+   $('audioConnectText').textContent=st.message||'Connection failed. Click Retry Connect.';
+   $('audioConnectHint').textContent='Make sure the mixer is powered on and USB is connected.';
+   $('audioConnectBar').style.width='100%';
+   $('audioConnectRetry').hidden=false;
+  }
+ });
+ function changeInput(connect=false){const device=$('audioInput').value;if(device){if(connect)showConnectProgress(device);send(connect?'audioConnect':'audioSelect',{device,mode:(device==='media'||device.startsWith('phone:'))?'multitrack':$('audioInputMode').value});}}
  function drawDevices(){const selected=p()?.device||$('audioInput').value,options=[new Option('Choose an audio source',''),new Option('Media playback only · no microphone','media')],catalogue=L.devices();for(const driver of catalogue.asio.filter(d=>d.architecture==='x64'&&d.libraryPresent))options.push(new Option(driver.name+' · ASIO','asio:'+driver.name));for(const endpoint of catalogue.endpoints.filter(d=>d.direction==='input'&&d.state==='Active'))options.push(new Option(endpoint.name+' · Windows','wasapi:'+endpoint.id));for(const phone of devices.filter(d=>d.paired))options.push(new Option(phone.slot+' · '+phone.name+' · Phone microphone','phone:'+phone.id));if(selected?.startsWith('phone:')&&!options.some(o=>o.value===selected))options.push(new Option('Saved phone microphone (pair phone to reconnect)',selected));options.push(new Option('SIMULATED inputs · no hardware','simulation'));$('audioInput').replaceChildren(...options);$('audioInput').value=selected;$('audioInputMode').hidden=selected==='media'||!!selected?.startsWith('phone:');
   if(!selected&&!autoSelected){const zoom=options.find(o=>o.value.startsWith('asio:')&&/ZOOM L-20/i.test(o.value));if(zoom){autoSelected=true;$('audioInput').value=zoom.value;changeInput();}}
  }

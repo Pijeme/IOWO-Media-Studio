@@ -28,8 +28,17 @@
  const hint=$('outputHint');visual.replaceChildren(preview,program,sources,hint);
  const monitor=isFacebook?node('section','',{id:'streamingMonitor',hidden:'','aria-label':'Phone sound'}):null;
  if(isFacebook){
-  monitor.append($('remoteListen'),$('remoteListenStatus'));$('controls').after(monitor);
-  const audioPanel=$('streamingAudioPanel');const mixerToolbar=node('div','',{class:'streaming-mixer-toolbar'});mixerToolbar.append($('remoteAudioStatus'),$('remoteAudioBanks'));const delayBox=audioPanel.querySelector('.remote-delay'),delayHelp=audioPanel.querySelector('p:last-child');const delayDialog=node('dialog','',{id:'streamingDelayDialog',class:'presentation-dialog streaming-dialog'}),delayHeading=node('div','',{class:'panel-heading'});delayHeading.append(node('h2','Broadcast audio delay'),button('Close',()=>delayDialog.close()));delayDialog.append(delayHeading,delayBox,delayHelp);document.body.appendChild(delayDialog);mixerToolbar.appendChild(button('Audio delay / Sync',()=>delayDialog.showModal(),{id:'streamingDelayButton'}));audioPanel.prepend(mixerToolbar);
+  monitor.append($('remoteListen'),$('remoteListenStatus'));
+  const audioPanel=$('streamingAudioPanel'),headerMeta=node('div','',{id:'streamingHeaderMeta'});
+  const delayBox=audioPanel.querySelector('.remote-delay'),delayHelp=audioPanel.querySelector('p:last-child');
+  const delayDialog=node('dialog','',{id:'streamingDelayDialog',class:'presentation-dialog streaming-dialog'}),delayHeading=node('div','',{class:'panel-heading'});
+  delayHeading.append(node('h2','Broadcast audio delay'),button('Close',()=>delayDialog.close()));
+  delayDialog.append(delayHeading,delayBox,delayHelp);document.body.appendChild(delayDialog);
+  const delayBtn=button('Audio delay / Sync',()=>delayDialog.showModal(),{id:'streamingDelayButton'});
+  headerMeta.append($('remoteAudioStatus'),delayBtn);
+  header.insertBefore(headerMeta,tabs);
+  const oldToolbar=audioPanel.querySelector('.streaming-mixer-toolbar');
+  if(oldToolbar){oldToolbar.append(monitor);oldToolbar.insertBefore($('remoteAudioBanks'),monitor);}
   audioPanel.querySelector('.remote-listen-row')?.remove();audioPanel.querySelector('.remote-listen-reference')?.remove();
   const tabletReference=node('aside','',{id:'streamingTabletReference'});tabletReference.append(node('strong','PROGRAM / LIVE'),node('img','',{id:'streamingTabletProgram',alt:'Current live program'}),node('small','Periodic visual preview · use Facebook to check sync'));audioPanel.querySelector('.remote-console').appendChild(tabletReference);
  }

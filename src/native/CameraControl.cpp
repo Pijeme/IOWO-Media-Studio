@@ -11,6 +11,9 @@ int wmain(int argc,wchar_t** argv) {
             if(SUCCEEDED(hr))hr=activation->ActivateObject(IID_IMFMediaSource,reinterpret_cast<void**>(source.put()));
             if(source)source->Shutdown();
             if(activation)activation->ShutdownObject();
+        } else if(SUCCEEDED(hr) && std::wstring(argv[1])==L"remove-legacy"){
+            Ptr<IOWOVirtualCamera> legacy;hr=OpenVirtualCameraByName(L"IOWO Virtual Camera",legacy.put());
+            if(SUCCEEDED(hr)){legacy->Stop();hr=legacy->Remove();}
         } else if(SUCCEEDED(hr)){
             Ptr<IOWOVirtualCamera> camera;hr=OpenVirtualCamera(camera.put());
             if(FAILED(hr))fprintf(stderr,"MFCreateVirtualCamera failed before the requested operation (0x%08lx).\n",static_cast<unsigned long>(hr));
@@ -22,7 +25,7 @@ int wmain(int argc,wchar_t** argv) {
             }
         }
     }
-    printf("IOWO Virtual Camera: %ls %s (0x%08lx)\n",argv[1],SUCCEEDED(hr)?"OK":"FAILED",static_cast<unsigned long>(hr));
+    printf("WMS Virtual Camera: %ls %s (0x%08lx)\n",argv[1],SUCCEEDED(hr)?"OK":"FAILED",static_cast<unsigned long>(hr));
     if(hr==E_ACCESSDENIED)fprintf(stderr,"Check Windows camera privacy settings and the installed media-source file permissions.\n");
     MFShutdown();CoUninitialize();return SUCCEEDED(hr)?0:1;
 }

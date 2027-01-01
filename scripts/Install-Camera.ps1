@@ -50,10 +50,12 @@ try{
     [IO.Directory]::SetAccessControl($installRoot,$binaryAcl)
     $clsid='HKLM:\SOFTWARE\Classes\CLSID\{B3F62FE1-8641-4C64-A913-80B48E145A72}'
     New-Item -Path "$clsid\InprocServer32" -Force | Out-Null
-    Set-Item -LiteralPath $clsid -Value 'IOWO Virtual Camera Media Source'
+    Set-Item -LiteralPath $clsid -Value 'WMS Virtual Camera Media Source'
     Set-Item -LiteralPath "$clsid\InprocServer32" -Value $sourcePath
     New-ItemProperty -LiteralPath "$clsid\InprocServer32" -Name ThreadingModel -Value Both -PropertyType String -Force | Out-Null
+    # Cleanly remove the legacy 'IOWO Virtual Camera' entry so users do not see duplicates.
+    try{& "$installRoot\IOWOCamera.exe" remove-legacy | Out-Null}catch{}
     & "$installRoot\IOWOCamera.exe" probe
     if($LASTEXITCODE -ne 0){throw 'Installed camera COM source could not be activated.'}
-    Write-Output 'Camera component installed. Open Studio and click Start virtual camera.'
+    Write-Output 'WMS Virtual Camera installed. Restart your laptop once so browsers and streaming apps refresh the new camera name.'
 }finally{Stop-Transcript | Out-Null}
